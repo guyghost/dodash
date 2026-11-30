@@ -665,8 +665,8 @@ export function App({
                 adxWarmupMultiplier: 2,
               },
               risk: {
-                atrStopLossMultiple: 2,
-                atrTakeProfitMultiple: 3,
+                atrStopLossMultiple: timeframe === "FIVE_MINUTE" ? 1.8 : 2,
+                atrTakeProfitMultiple: timeframe === "FIVE_MINUTE" ? 2.5 : 3,
               },
               broker: {
                 feeBps: 6,

@@ -1419,7 +1419,7 @@ describe("runTradingCycle", () => {
         maxMarketStalenessMs: 420_000,
         maxDecisionNotional: 1_000,
         indicators: {
-          rsiPeriod: 5,
+          rsiPeriod: 14,
           emaFastPeriod: 3,
           emaSlowPeriod: 5,
           atrPeriod: 3,
@@ -1447,11 +1447,11 @@ describe("runTradingCycle", () => {
       });
       if (!parsed.ok) throw new Error("invalid config");
       const config = parsed.value;
-      // 21 bougies en oscillation autour de 100 puis cassure haussière mesurée à 100.45 (sous RSI 68 et < 2.2x ATR)
+      // 21 bougies en oscillation autour de 100 puis cassure haussière mesurée à 100.41 (sous RSI 66 et < 1.95x ATR)
       const closes = [
         100, 100.2, 99.8, 100.1, 99.9, 100.2, 99.8, 100.1, 99.9, 100.2,
         99.8, 100.1, 99.9, 100.2, 99.8, 100.1, 99.9, 100.2, 99.8, 100.1,
-        100.0, 100.45,
+        100.0, 100.41,
       ];
       const candles: readonly Candle[] = closes.map((close, index) => ({
         start: index * 300_000,
@@ -1577,6 +1577,67 @@ describe("runTradingCycle", () => {
       expect(openResult.artifacts?.paperProtection).toEqual(
         openResult.machine.context.paperProtection,
       );
+
+      // 3) Amendement v11 (INV-AR15) : un altcoin (SOL-USD) est bloqué à l'achat si le leader BTC-USD est baissier (emaFast < emaSlow, rsi < 48)
+      const solParsed = parseAgentConfiguration({
+        ...config,
+        productId: "SOL-USD",
+      });
+      if (!solParsed.ok) throw new Error("invalid SOL config");
+      const solConfig = solParsed.value;
+      const solCandles: readonly Candle[] = candles.map((c) => ({ ...c }));
+      const blockedByBtc = await runTradingCycle({
+        agentId: "agent-v11-sol-btc-block",
+        configuration: solConfig,
+        machine: readyMachine("agent-v11-sol-btc-block", solConfig.strategyIds),
+        artifacts: null,
+        previousIndicators: null,
+        leaderIndicators: {
+          ...openResult.previousIndicators!,
+          rsi: 38,
+          emaFast: 59_200,
+          emaSlow: 59_600,
+        },
+        portfolio: { cash: 10_000, positionQuantity: 0, averagePrice: 0 },
+        dailyPnl: 0,
+        lastTradeAt: now - 1_200_000,
+        triggeredAt: now,
+        cycleId: "cycle-v11-sol-btc-block",
+        now: () => now,
+        triggerAlarm: true,
+        effects: {
+          reconcileAccount: async (p, observedAt) =>
+            ok({
+              snapshotId: `s:${observedAt}`,
+              observedAt,
+              portfolio: p,
+              accountEquity: p.cash,
+              otherExposureNotional: 0,
+            }),
+          fetchMarketData: async () =>
+            ok({
+              productId: solConfig.productId,
+              timeframe: solConfig.timeframe,
+              candles: solCandles,
+              source: "coinbase",
+              cached: false,
+            }),
+          ensureSchedule: async () => ok({ nextWakeAt: now + 300_000 }),
+          checkpoint: async () => ok(undefined),
+          persistMachine: async () => undefined,
+          persistOrderIntent: async () => ok(undefined),
+          authorize: async () => ok({ issuedAt: now, expiresAt: now + 60_000 }),
+          submitOrder: async () => {
+            throw new Error("BTC leader filter should block altcoin BUY");
+          },
+          reconcileOrder: async () => {
+            throw new Error("no reconcile expected");
+          },
+          cancelCurrentEffect: async () => ok(undefined),
+          persistCycle: async () => ok(undefined),
+        },
+      });
+      expect(blockedByBtc.machine.context.outcome).toBe("NO_ACTION");
     });
   });
 });

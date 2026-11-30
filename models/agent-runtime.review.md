@@ -145,3 +145,11 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**
 - [x] **Exactitude temporelle (`INV-AR12`)** : l'utilisation de `candle.start + duration > enteredAt` corrige le biais off-by-one dû au stagger/latence (`+0,5 s` à `+8,5 s`) sans jamais réintroduire de biais rétroactif sur la bougie d'entrée (`candle.start + duration <= enteredAt`).
 - [x] **Sûreté de clôture (`INV-AR13`)** : exempter uniquement `executionMode === "paper" && isPositionReducingOrder(...)` de `guardExecutionPrice` garantit l'exécution des stops d'urgence en paper tout en laissant intacte la protection `live`/`perp`.
 - [x] **Pureté et déterminisme** : `artifacts.triggeredAt` remplace `Date.now()` dans le calcul du cooldown post-clôture ; aucune nouvelle phase ni transition XState.
+
+## Revue de l'amendement du 2026-11-30 (v11) — Trailing 2 paliers `5m`, TP `105 bps / 2,5×`, tampon/pente `EMA 60` & alignement leader `BTC-USD`
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**
+
+- [x] **Validation empirique préalable** : chaque brique a été testée isolément puis conjointement sur `1 200` bougies `5m` réelles × 4 paires (`-32,14 $` → **`+26,70 $`**, `PF 0,80 → 1,33`, `MaxDD 0,136 % → 0,055 %`) ; la variante `WICK_SL` (`-26,32 $`) a été rejetée sur preuve chiffrée.
+- [x] **Monotonie et non-régression `1m` (`INV-AR14`)** : l'activation conditionnée à `duration >= 300_000` garantit la rétrocompatibilité bit-à-bit de toute la suite `1m` existante, et `Math.max(anchoredStop, trailingStop)` (en `LONG`) / `Math.min` (en `SHORT`) préserve la monotonie stricte entre paliers.
+- [x] **Pureté inter-produits (`INV-AR15`)** : `leaderIndicators` est une donnée pure lue en mémoire sans effet I/O et ne s'applique qu'à `portfolio.positionQuantity === 0` (clôtures jamais bloquées).

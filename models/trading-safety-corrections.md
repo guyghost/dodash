@@ -53,3 +53,7 @@ La projection d'historique reconnaît les protections des ouvertures LONG et SHO
 ## Amendement 2026-11-26 (v10) — Ancrage du stop initial face aux variations d'ATR et borne post-entrée exacte
 
 Pour une même position (`carried !== null`), tant que le seuil de trailing (`peakGainBps >= 75`) n'est pas atteint, `resolvePaperPositionProtection` conserve exactement `carried.stopLossPrice` (ni élargi si l'ATR monte, ni resserré prématurément si l'ATR baisse). La fenêtre de bougies post-entrée inclut toute bougie clôturée strictement après `enteredAt` (`candle.start + duration > enteredAt`), et `paperProtection` est initialisé immédiatement à `ORDER_CONFIRMED` sur le portefeuille post-fill (ou remis à `null` à la clôture).
+
+## Amendement 2026-11-30 (v11) — Trailing progressif 2 paliers sur horizon `>= 5m`
+
+Lorsque `duration >= 300_000` (`FIVE_MINUTE` et plus), le trailing paper s'active en deux paliers monotones : palier 1 dès `60 bps` (plancher `+22 bps`, recul `max(1,25× ATR, 32 bps)`), palier 2 dès `90 bps` (plancher `+55 bps`, recul `max(1,0× ATR, 25 bps)`). Les horizons `< 5m` conservent les seuils v7/v10 (`75 bps`, `+10 bps`, `max(1,5× ATR, 40 bps)`).

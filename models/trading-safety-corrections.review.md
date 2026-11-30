@@ -41,3 +41,9 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**.
 
 - L'ancrage strict du stop initial sous `peakGainBps < 75` et l'initialisation immédiate à `ORDER_CONFIRMED` renforcent les invariants 3 et 4 (le plan est établi dès l'entrée avec l'ATR réel d'entrée, puis ne bouge que de manière monotone lorsque le trailing s'active).
 - La borne `candle.start + duration > enteredAt` préserve la rétrocompatibilité avec les entrées mono-bougie (`duration === 0`) tout en corrigeant l'omission de la première bougie `5m` en production.
+
+## Revue de l'amendement du 2026-11-30 (v11)
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**.
+
+- Le trailing 2 paliers en `>= 5m` respecte strictement l'invariant 3 (monotonie du stop pour une même position) et n'affecte pas les horizons `< 5m`.

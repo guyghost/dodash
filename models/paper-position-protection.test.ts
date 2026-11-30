@@ -140,4 +140,37 @@ describe("durable paper position protection", () => {
 		});
 		expect(result?.extremePrice).toBe(101.2);
 	});
+
+	it("applies 2-tier progressive trailing on >= 5m while keeping 1m unchanged (v11 INV-AR14)", () => {
+		const FIVE_MIN = 300_000;
+		const t0 = 1_700_000_100_000;
+		const base = {
+			positionQuantity: 1,
+			averagePrice: 100,
+			enteredAt: t0,
+			timeframeMs: FIVE_MIN,
+			atr: 0.1,
+			risk: {
+				stopLossBps: 50,
+				takeProfitBps: 105,
+				atrStopLossMultiple: 1.8,
+				atrTakeProfitMultiple: 2.5,
+			},
+		};
+		// Tier 1 (+65 bps >= 60 bps): locks at least +22 bps (100.22), trails by 32 bps (100.65 - 0.322 = 100.328)
+		const tier1 = resolvePaperPositionProtection(null, {
+			...base,
+			candles: [{ start: t0 + FIVE_MIN, high: 100.65, low: 100.1, close: 100.5 }],
+		});
+		expect(tier1?.stopLossPrice).toBeGreaterThan(100.22);
+		expect(tier1?.stopLossPrice).toBeLessThan(100.5);
+
+		// Tier 2 (+95 bps >= 90 bps): tightens trail to 25 bps (100.95 - 0.252 = 100.698 >= +55 bps)
+		const tier2 = resolvePaperPositionProtection(tier1, {
+			...base,
+			candles: [{ start: t0 + 2 * FIVE_MIN, high: 100.95, low: 100.6, close: 100.8 }],
+		});
+		expect(tier2!.stopLossPrice).toBeGreaterThan(tier1!.stopLossPrice);
+		expect(tier2!.stopLossPrice).toBeGreaterThanOrEqual(100.55);
+	});
 });

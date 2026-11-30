@@ -473,6 +473,25 @@ export const runTradingCycle = async (
                   const rsiExitFloorBps = isOneMinute ? 5 : 15;
                   const candleDurationMs =
                     timeframeMilliseconds[input.configuration.timeframe];
+                  const effectivePaperProtectionRisk =
+                    input.configuration.timeframe === "FIVE_MINUTE"
+                      ? {
+                          ...input.configuration.risk,
+                          takeProfitBps: Math.min(
+                            input.configuration.risk.takeProfitBps,
+                            105,
+                          ),
+                          ...(input.configuration.risk.atrTakeProfitMultiple ===
+                          undefined
+                            ? {}
+                            : {
+                                atrTakeProfitMultiple: Math.min(
+                                  input.configuration.risk.atrTakeProfitMultiple,
+                                  2.5,
+                                ),
+                              }),
+                        }
+                      : input.configuration.risk;
                   const protection = allowPaperShort
                     ? resolvePaperPositionProtection(session.context.paperProtection ?? null, {
                         positionQuantity: portfolio.positionQuantity,
@@ -481,7 +500,7 @@ export const runTradingCycle = async (
                         candles: artifacts.market?.candles ?? [],
                         timeframeMs: candleDurationMs,
                         ...(artifacts.indicators?.atr === undefined ? {} : { atr: artifacts.indicators.atr }),
-                        risk: input.configuration.risk,
+                        risk: effectivePaperProtectionRisk,
                       })
                     : null;
                   if (allowPaperShort) {
@@ -627,28 +646,53 @@ export const runTradingCycle = async (
                       effectiveSignals = Object.freeze([]);
                     } else {
                       // Filtre de tendance multi-horizon (EMA 180 en 1m = 3h,
-                      // EMA 60 en >= 5m = 5h+) + régime directionnel (+DI/-DI/ADX)
-                      // + Anti-Climax Chase (v8) + suppression contre-EMA 0,4x (v10).
+                      // EMA 60 en >= 5m = 5h+ avec tampon 15 bps + pente v11)
+                      // + alignement leader BTC-USD (v11) + Anti-Climax Chase.
                       const candles = artifacts.market?.candles ?? [];
                       const trendEmaPeriod = isOneMinute ? 180 : 60;
                       let trendEma: number | null = null;
+                      let prevTrendEma: number | null = null;
                       if (candles.length >= trendEmaPeriod) {
                         const k = 2 / (trendEmaPeriod + 1);
                         let ema = candles[0]!.close;
                         for (let i = 1; i < candles.length; i += 1) {
+                          prevTrendEma = ema;
                           ema = candles[i]!.close * k + ema * (1 - k);
                         }
                         trendEma = ema;
                       }
-                      const trendBull =
-                        trendEma !== null && last.close >= trendEma;
-                      const trendBear =
-                        trendEma !== null && last.close < trendEma;
+                      const blockByTrendForBuy =
+                        trendEma !== null &&
+                        (isOneMinute
+                          ? last.close < trendEma
+                          : last.close < trendEma * 1.0015 ||
+                            (prevTrendEma !== null && trendEma < prevTrendEma));
+                      const blockByTrendForSell =
+                        trendEma !== null &&
+                        (isOneMinute
+                          ? last.close >= trendEma
+                          : last.close >= trendEma * 0.9985 ||
+                            (prevTrendEma !== null && trendEma > prevTrendEma));
+                      const leader =
+                        input.configuration.productId !== "BTC-USD"
+                          ? (input.leaderIndicators ?? null)
+                          : null;
+                      const btcBearBlock =
+                        leader !== null &&
+                        leader.emaFast < leader.emaSlow &&
+                        leader.rsi < 48;
+                      const btcBullBlock =
+                        leader !== null &&
+                        leader.emaFast > leader.emaSlow &&
+                        leader.rsi > 52;
                       const ind = artifacts.indicators;
                       const atrVal =
                         ind.atr !== undefined && Number.isFinite(ind.atr) && ind.atr > 0
                           ? ind.atr
                           : 0;
+                      const climaxRsiHigh = isOneMinute ? 68 : 66;
+                      const climaxRsiLow = isOneMinute ? 32 : 34;
+                      const climaxAtrMult = isOneMinute ? 2.2 : 1.95;
                       const isBearishRegime =
                         ind.minusDi !== undefined &&
                         ind.plusDi !== undefined &&
@@ -678,6 +722,14 @@ export const runTradingCycle = async (
                           adjusted.push(sig);
                           continue;
                         }
+                        if (
+                          !isOneMinute &&
+                          sig.strategyId === "ema-cross" &&
+                          ind.trendStrength < 18 &&
+                          signals.filter((s) => s.side === sig.side).length === 1
+                        ) {
+                          continue;
+                        }
                         const isMomentumSig =
                           sig.strategyId === "breakout" ||
                           sig.strategyId === "ema-cross";
@@ -685,10 +737,16 @@ export const runTradingCycle = async (
                         if (sig.side === "BUY") {
                           const isClimaxBuy =
                             isMomentumSig &&
-                            (ind.rsi > 68 ||
+                            (ind.rsi > climaxRsiHigh ||
                               (atrVal > 0 &&
-                                last.close > ind.emaSlow + atrVal * 2.2));
-                          if (trendBear || isBearishRegime || isClimaxBuy) {
+                                last.close >
+                                  ind.emaSlow + atrVal * climaxAtrMult));
+                          if (
+                            btcBearBlock ||
+                            blockByTrendForBuy ||
+                            isBearishRegime ||
+                            isClimaxBuy
+                          ) {
                             multiplier = null;
                           } else if (isBullishRegime) {
                             multiplier = 1.15;
@@ -701,10 +759,16 @@ export const runTradingCycle = async (
                         } else if (sig.side === "SELL") {
                           const isClimaxSell =
                             isMomentumSig &&
-                            (ind.rsi < 32 ||
+                            (ind.rsi < climaxRsiLow ||
                               (atrVal > 0 &&
-                                last.close < ind.emaSlow - atrVal * 2.2));
-                          if (trendBull || isBullishRegime || isClimaxSell) {
+                                last.close <
+                                  ind.emaSlow - atrVal * climaxAtrMult));
+                          if (
+                            btcBullBlock ||
+                            blockByTrendForSell ||
+                            isBullishRegime ||
+                            isClimaxSell
+                          ) {
                             multiplier = null;
                           } else if (isBearishRegime) {
                             multiplier = 1.15;
@@ -1016,6 +1080,25 @@ export const runTradingCycle = async (
             const allowPaperProtection =
               input.configuration.executionMode === "paper" &&
               input.configuration.strategyOptions?.positionAware === true;
+            const postFillProtectionRisk =
+              input.configuration.timeframe === "FIVE_MINUTE"
+                ? {
+                    ...input.configuration.risk,
+                    takeProfitBps: Math.min(
+                      input.configuration.risk.takeProfitBps,
+                      105,
+                    ),
+                    ...(input.configuration.risk.atrTakeProfitMultiple ===
+                    undefined
+                      ? {}
+                      : {
+                          atrTakeProfitMultiple: Math.min(
+                            input.configuration.risk.atrTakeProfitMultiple,
+                            2.5,
+                          ),
+                        }),
+                  }
+                : input.configuration.risk;
             const postFillProtection = allowPaperProtection
               ? portfolio.positionQuantity !== 0 &&
                 portfolio.averagePrice > 0 &&
@@ -1029,7 +1112,7 @@ export const runTradingCycle = async (
                     ...(current.indicators?.atr === undefined
                       ? {}
                       : { atr: current.indicators.atr }),
-                    risk: input.configuration.risk,
+                    risk: postFillProtectionRisk,
                   })
                 : null
               : undefined;

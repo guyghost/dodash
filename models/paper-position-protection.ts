@@ -138,25 +138,42 @@ export const resolvePaperPositionProtection = (
 				);
 	const peakGainBps =
 		(Math.abs(extremePrice - input.averagePrice) / input.averagePrice) * 10_000;
-	const trailingDistance = Math.max(atr * 1.5, extremePrice * 0.004);
+	const isMultiMinute = duration >= 300_000;
+	const trailActivateBps = isMultiMinute ? 60 : 75;
+	const trailMinLockBps = isMultiMinute
+		? peakGainBps >= 90
+			? 55
+			: 22
+		: 10;
+	const trailingDistance = isMultiMinute
+		? peakGainBps >= 90
+			? Math.max(atr * 1.0, extremePrice * 0.0025)
+			: Math.max(atr * 1.25, extremePrice * 0.0032)
+		: Math.max(atr * 1.5, extremePrice * 0.004);
 	const baseStop =
 		side === "LONG"
 			? input.averagePrice - stopDistance
 			: input.averagePrice + stopDistance;
 	const anchoredStop = carried?.stopLossPrice ?? baseStop;
 	const trailingStop =
-		peakGainBps < 75
+		peakGainBps < trailActivateBps
 			? anchoredStop
 			: side === "LONG"
-				? Math.max(input.averagePrice * 1.001, extremePrice - trailingDistance)
-				: Math.min(input.averagePrice * 0.999, extremePrice + trailingDistance);
+				? Math.max(
+						input.averagePrice * (1 + trailMinLockBps / 10_000),
+						extremePrice - trailingDistance,
+					)
+				: Math.min(
+						input.averagePrice * (1 - trailMinLockBps / 10_000),
+						extremePrice + trailingDistance,
+					);
 	return normalizePaperPositionProtection({
 		side,
 		averagePrice: input.averagePrice,
 		enteredAt: input.enteredAt,
 		extremePrice,
 		stopLossPrice:
-			peakGainBps < 75
+			peakGainBps < trailActivateBps
 				? anchoredStop
 				: side === "LONG"
 					? Math.max(anchoredStop, trailingStop)

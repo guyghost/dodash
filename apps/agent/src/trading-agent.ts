@@ -2091,6 +2091,10 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			machine: product.machine,
 			artifacts,
 			previousIndicators: product.previousIndicators,
+			leaderIndicators:
+				productId === "BTC-USD"
+					? null
+					: (session.products["BTC-USD"]?.previousIndicators ?? null),
 			portfolio: product.portfolio,
 			dailyPnl: dailyRiskAtStart.dailyPnl,
 			dailyRiskWindow: dailyRiskAtStart.window,

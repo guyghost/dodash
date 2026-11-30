@@ -218,6 +218,7 @@ export interface RunTradingCycleInput {
 	readonly machine: PersistedTradingMachine;
 	readonly artifacts: CycleArtifacts | null;
 	readonly previousIndicators: IndicatorSnapshot | null;
+	readonly leaderIndicators?: IndicatorSnapshot | null;
 	readonly portfolio: PaperPortfolio;
 	readonly dailyPnl: number;
 	readonly dailyRiskWindow?: DailyRiskWindow | null;

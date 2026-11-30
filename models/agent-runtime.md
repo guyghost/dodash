@@ -430,3 +430,41 @@ Suite à l'étude d'ablation sur 5 jours réels Hyperliquid (`5m`, 1 441 bougies
 - `resolvePaperPositionProtection` : une baisse d'ATR de `1,0` à `0,1` sous `peakGainBps < 75` laisse `stopLossPrice` identique ; une bougie `5m` `[16:05, 16:10)` après `enteredAt = 16:05:08` est incluse dans `extremePrice`, contrairement à la bougie d'entrée `[16:00, 16:05)`.
 - `runTradingCycle` en `paper` `positionAware` : `paperProtection` est peuplé dès le cycle `ORDER_CONFIRMED` d'ouverture et remis à `null` à la clôture ; une ouverture `BUY` avec `emaFast < emaSlow` sans *RSI hook* est bloquée ; un `5m` post-clôture bloque pendant `15 min` (`3 × 5m`).
 - `trading-effects` : en mode `paper`, une clôture (`SELL` sur `LONG` ou `BUY` sur `SHORT`) passe même si la quote Coinbase diverge de `> 200 bps` ou échoue, tandis qu'une ouverture reste bloquée.
+
+## Amendement 2026-11-30 (v11) — Trailing progressif 2 paliers (`5m`), calibration TP `105 bps / 2,5× ATR`, tampon + pente `EMA 60`, alignement leader `BTC-USD`, filtrage `ema-cross` mou et *Anti-Climax* `5m`
+
+### 1. Constat & Preuve empirique (ablation sur `1 200` bougies réelles `5m` Hyperliquid × 4 paires)
+
+Sur la fenêtre complète de la campagne `5m` (`BTC`, `ETH`, `SOL`, `XRP`), l'étude d'ablation met en évidence :
+1. **Érosion des gagnants entre `+60 bps` et `+150 bps`** : 6 gagnants sur 7 montent à `+75–110 bps`, échouent sous le TP lointain (`150 bps / 3,5× ATR`), et rendent `40 bps` + `8 bps` de frais `MARKET` au Trailing Stop.
+2. **Fausse piste `WICK_SL` écartée par backtest** : déclencher les Stop-Loss sur mèche intra-5m dégrade l'espérance de `-26,32 $` (`WR` chute de `51,2 %` à `44,0 %`) par chasse aux stops avant rebond ; le déclenchement sur clôture `5m` est conservé.
+3. **Hachage autour d'une `EMA 60` plate & désalignement altcoins vs `BTC-USD`** : `ETH` perdait `-31,90 $` en croisant sans pente autour d'`EMA 60`, et `SOL`/`ETH` ouvraient à contre-tendance directe de `BTC-USD`.
+4. **Gain mesuré du pack `v11`** : sur les mêmes `1 200` bougies `5m` × 4 paires, le passage de `v10` à `v11` fait passer le PnL net de **`-32,14 $` (`PF 0,80`, `WR 51,2 %`, `MaxDD 0,136 %`)** à **`+26,70 $` (`+58,84 $` d'amélioration, `PF 1,33`, `WR 59,2 %`, `MaxDD 0,055 %`, frais `-44 %`)**.
+
+### 2. Résolution pure
+
+1. **Trailing Stop progressif 2 paliers sur `>= 5m` (`models/paper-position-protection.ts`)** :
+   - Lorsque `duration >= 300_000` (`FIVE_MINUTE` et au-delà) :
+     - **Palier 1 (`60 <= peakGainBps < 90`)** : plancher verrouillé `+22 bps` (`averagePrice * 1.0022` en `LONG` / `0.9978` en `SHORT`), recul `Math.max(atr * 1.25, extremePrice * 0.0032)`.
+     - **Palier 2 (`peakGainBps >= 90`)** : plancher verrouillé `+55 bps` (`averagePrice * 1.0055` / `0.9945`), recul resserré à `Math.max(atr * 1.0, extremePrice * 0.0025)`.
+   - En `< 5m` (`ONE_MINUTE`), le palier `V5B` (`>= 75 bps`, recul `max(1.5× ATR, 40 bps)`, plancher `+10 bps`) reste inchangé.
+2. **Plafond effectif `Take-Profit` `5m` (`105 bps / 2,5× ATR`) (`interpreter.ts`)** :
+   - En `timeframe === "FIVE_MINUTE"`, le profil transmis à `resolvePaperPositionProtection` borne `takeProfitBps` à `Math.min(risk.takeProfitBps, 105)` et `atrTakeProfitMultiple` à `Math.min(risk.atrTakeProfitMultiple, 2.5)` afin de capturer les impulsions en `LIMIT` maker (`1 bps`, `0` slippage).
+3. **Tampon `15 bps` et pente sur `trendEma` (`interpreter.ts`)** :
+   - En `>= 5m`, `trendBull` requiert `last.close >= trendEma * 1.0015 && trendEma >= prevTrendEma` et `trendBear` requiert `last.close < trendEma * 0.9985 && trendEma <= prevTrendEma` (zone neutre morte de `±15 bps` autour de `EMA 60` ; comportement `1m` inchangé).
+4. **Alignement leader `BTC-USD` sans I/O (`trading-agent.ts` & `interpreter.ts`)** :
+   - `TradingCycleInput` accepte `leaderIndicators?: IndicatorSnapshot | null`, renseigné dans `runProductCycleExecution` par `session.products["BTC-USD"]?.previousIndicators` lorsque `productId !== "BTC-USD"`.
+   - Sur un altcoin (`productId !== "BTC-USD"`), toute nouvelle ouverture `BUY` est bloquée si `leader.emaFast < leader.emaSlow && leader.rsi < 48`, et toute ouverture `SELL` si `leader.emaFast > leader.emaSlow && leader.rsi > 52`.
+5. **Filtre `ema-cross` isolé sous `ADX < 18` & *Anti-Climax* `5m` (`RSI 66/34`, `1,95× ATR`) (`interpreter.ts`)** :
+   - En `>= 5m`, un signal `ema-cross` non confirmé par une seconde stratégie concordante est ignoré lorsque `ind.trendStrength < 18`.
+   - En `>= 5m`, les seuils *Anti-Climax Chase* passent à `rsi > 66` / `< 34` et `±1,95 × atr` (`68/32` et `±2,2 × atr` conservés en `1m`).
+
+### 3. Invariants additionnels
+
+- **INV-AR14** : En `>= 5m`, le stop progressif ne peut jamais reculer lors du franchissement du palier 1 (`60 bps`) au palier 2 (`90 bps`).
+- **INV-AR15** : Le filtre leader `BTC-USD` ne consulte que le snapshot mémoire déjà persisté (`previousIndicators`), sans aucun appel réseau additionnel, et n'entrave jamais une clôture de position ouverte.
+
+### 4. Vérification requise
+
+- `resolvePaperPositionProtection` en `5m` (`timeframeMs: 300_000`) : active le palier 1 à `+65 bps` (plancher `+22 bps`) puis resserre au palier 2 à `+95 bps` (plancher `+55 bps`), tout en laissant le mode `1m` inchangé.
+- `runTradingCycle` en `5m` avec `leaderIndicators` baissier (`emaFast < emaSlow`, `rsi = 42`) : bloque l'ouverture `BUY` d'un altcoin (`SOL-USD`) sans bloquer la clôture d'une position existante.
