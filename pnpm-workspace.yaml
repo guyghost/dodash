@@ -31,6 +31,11 @@ overrides:
   follow-redirects: ">=1.16.1"
   # source-map-js — déni de service de la boucle d'événements (agents>vite>postcss).
   source-map-js: ^1.2.2
+  # Audit du 2026-12-02 (pnpm audit --audit-level=high), transitifs sans changement de majeure :
+  # GHSA-ghv9-86vm-4v8m — cross-spawn < 7.1.0 (agents>@modelcontextprotocol/*).
+  "cross-spawn@>=7 <8": ^7.1.0
+  # GHSA-37g9-w4hg-h9qr — ws < 8.23.0 (miniflare / ethers).
+  "ws@>=8 <9": ^8.23.0
 allowBuilds:
   core-js-pure: false
   esbuild: true

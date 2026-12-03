@@ -1447,17 +1447,17 @@ describe("runTradingCycle", () => {
       });
       if (!parsed.ok) throw new Error("invalid config");
       const config = parsed.value;
-      // 21 bougies en oscillation autour de 100 puis cassure haussière mesurée à 100.41 (sous RSI 66 et < 1.95x ATR)
+      // 21 bougies en oscillation autour de 100 puis cassure haussière franche à 100.50 (closePos >= 0.65, >= +0.12x ATR, sous RSI 66 et < 1.95x ATR)
       const closes = [
         100, 100.2, 99.8, 100.1, 99.9, 100.2, 99.8, 100.1, 99.9, 100.2,
         99.8, 100.1, 99.9, 100.2, 99.8, 100.1, 99.9, 100.2, 99.8, 100.1,
-        100.0, 100.41,
+        100.0, 100.5,
       ];
       const candles: readonly Candle[] = closes.map((close, index) => ({
         start: index * 300_000,
-        open: close - 0.05,
-        high: index === closes.length - 1 ? close + 0.2 : Math.min(100.4, close + 0.2),
-        low: close - 0.2,
+        open: index === closes.length - 1 ? 100.1 : close - 0.05,
+        high: index === closes.length - 1 ? 100.55 : Math.min(100.4, close + 0.2),
+        low: index === closes.length - 1 ? 100.05 : close - 0.2,
         close,
         volume: 20,
       }));
@@ -1638,6 +1638,161 @@ describe("runTradingCycle", () => {
         },
       });
       expect(blockedByBtc.machine.context.outcome).toBe("NO_ACTION");
+
+      // 4) Amendement v12 (INV-AR18) : rejette un faux breakout 5m à mèche haute de rejet (closePos < 0.65)
+      const wickFakeoutCandles: readonly Candle[] = candles.map((c, idx) =>
+        idx === candles.length - 1
+          ? {
+              ...c,
+              open: 100.35,
+              high: 100.85,
+              low: 100.25,
+              close: 100.41, // closePos = (100.41 - 100.25) / 0.60 = 0.267 < 0.65
+            }
+          : c,
+      );
+      const blockedFakeout = await runTradingCycle({
+        agentId: "agent-v12-bo-fakeout",
+        configuration: config,
+        machine: readyMachine("agent-v12-bo-fakeout", config.strategyIds),
+        artifacts: null,
+        previousIndicators: null,
+        portfolio: { cash: 10_000, positionQuantity: 0, averagePrice: 0 },
+        dailyPnl: 0,
+        lastTradeAt: now - 1_200_000,
+        triggeredAt: now,
+        cycleId: "cycle-v12-bo-fakeout",
+        now: () => now,
+        triggerAlarm: true,
+        effects: {
+          reconcileAccount: async (p, observedAt) =>
+            ok({
+              snapshotId: `s:${observedAt}`,
+              observedAt,
+              portfolio: p,
+              accountEquity: p.cash,
+              otherExposureNotional: 0,
+            }),
+          fetchMarketData: async () =>
+            ok({
+              productId: config.productId,
+              timeframe: config.timeframe,
+              candles: wickFakeoutCandles,
+              source: "coinbase",
+              cached: false,
+            }),
+          ensureSchedule: async () => ok({ nextWakeAt: now + 300_000 }),
+          checkpoint: async () => ok(undefined),
+          persistMachine: async () => undefined,
+          persistOrderIntent: async () => ok(undefined),
+          authorize: async () => ok({ issuedAt: now, expiresAt: now + 60_000 }),
+          submitOrder: async () => {
+            throw new Error("wick fakeout breakout should be rejected");
+          },
+          reconcileOrder: async () => {
+            throw new Error("no reconcile expected");
+          },
+          cancelCurrentEffect: async () => ok(undefined),
+          persistCycle: async () => ok(undefined),
+        },
+      });
+      expect(blockedFakeout.machine.context.outcome).toBe("NO_ACTION");
+
+      // 5) Amendement v12 (INV-AR17) : un altcoin (XRP-USD) en SHORT ouvert sort proprement en LIMIT (PAPER_LEADER_REVERSAL)
+      // lorsque BTC-USD bascule en impulsion haussière forte (emaFast > emaSlow, rsi >= 58, plusDi > minusDi * 1.25)
+      const xrpParsed = parseAgentConfiguration({
+        ...config,
+        productId: "XRP-USD",
+      });
+      if (!xrpParsed.ok) throw new Error("invalid XRP config");
+      const xrpConfig = xrpParsed.value;
+      const xrpFlatCandles: readonly Candle[] = Array.from(
+        { length: 22 },
+        (_, idx) => ({
+          start: idx * 300_000,
+          open: 1.0,
+          high: 1.001,
+          low: 0.999,
+          close: 1.0, // ni SL (1.005) ni TP (0.9895) ne sont touchés
+          volume: 100,
+        }),
+      );
+      const xrpNow = xrpFlatCandles.at(-1)!.start + 300_000;
+      const leaderExitIntents: OrderIntent[] = [];
+      const xrpLeaderExit = await runTradingCycle({
+        agentId: "agent-v12-xrp-leader-exit",
+        configuration: xrpConfig,
+        machine: readyMachine(
+          "agent-v12-xrp-leader-exit",
+          xrpConfig.strategyIds,
+        ),
+        artifacts: null,
+        previousIndicators: null,
+        leaderIndicators: {
+          ...openResult.previousIndicators!,
+          rsi: 62,
+          emaFast: 60_250,
+          emaSlow: 59_900,
+          plusDi: 32,
+          minusDi: 18,
+        },
+        portfolio: { cash: 10_500, positionQuantity: -500, averagePrice: 1.0 },
+        dailyPnl: 0,
+        lastTradeAt: xrpNow - 900_000,
+        triggeredAt: xrpNow,
+        cycleId: "cycle-v12-xrp-leader-exit",
+        now: () => xrpNow,
+        triggerAlarm: true,
+        effects: {
+          reconcileAccount: async (p, observedAt) =>
+            ok({
+              snapshotId: `s:${observedAt}`,
+              observedAt,
+              portfolio: p,
+              accountEquity: p.cash + p.positionQuantity * 1.0,
+              otherExposureNotional: 0,
+            }),
+          fetchMarketData: async () =>
+            ok({
+              productId: xrpConfig.productId,
+              timeframe: xrpConfig.timeframe,
+              candles: xrpFlatCandles,
+              source: "coinbase",
+              cached: false,
+            }),
+          ensureSchedule: async () => ok({ nextWakeAt: xrpNow + 300_000 }),
+          checkpoint: async () => ok(undefined),
+          persistMachine: async () => undefined,
+          persistOrderIntent: async (_id, intent) => {
+            leaderExitIntents.push(intent);
+            return ok(undefined);
+          },
+          authorize: async () =>
+            ok({ issuedAt: xrpNow, expiresAt: xrpNow + 60_000 }),
+          submitOrder: async (intent, _r, _a, price, p, at) => {
+            const executed = executePaperOrder(p, intent, price, at, {
+              ...xrpConfig.broker,
+              allowShort: true,
+            });
+            if (!executed.ok) throw new Error(executed.error.code);
+            return {
+              status: "CONFIRMED",
+              exchangeOrderId: executed.value.trade.fill.exchangeOrderId,
+              fill: executed.value.trade.fill,
+              portfolio: executed.value.portfolio,
+            };
+          },
+          reconcileOrder: async () => {
+            throw new Error("no reconcile expected");
+          },
+          cancelCurrentEffect: async () => ok(undefined),
+          persistCycle: async () => ok(undefined),
+        },
+      });
+      expect(xrpLeaderExit.machine.context.outcome).toBe("ORDER_CONFIRMED");
+      expect(xrpLeaderExit.portfolio.positionQuantity).toBe(0);
+      expect(leaderExitIntents[0]?.side).toBe("BUY");
+      expect(leaderExitIntents[0]?.type).toBe("LIMIT");
     });
   });
 });

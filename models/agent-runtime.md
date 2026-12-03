@@ -468,3 +468,43 @@ Sur la fenêtre complète de la campagne `5m` (`BTC`, `ETH`, `SOL`, `XRP`), l'é
 
 - `resolvePaperPositionProtection` en `5m` (`timeframeMs: 300_000`) : active le palier 1 à `+65 bps` (plancher `+22 bps`) puis resserre au palier 2 à `+95 bps` (plancher `+55 bps`), tout en laissant le mode `1m` inchangé.
 - `runTradingCycle` en `5m` avec `leaderIndicators` baissier (`emaFast < emaSlow`, `rsi = 42`) : bloque l'ouverture `BUY` d'un altcoin (`SOL-USD`) sans bloquer la clôture d'une position existante.
+
+## Amendement 2026-12-02 (v12) — Filtre anti-fakeout `breakout` (`corps >= 65 %`, `+0,12× ATR`, `ADX >= 18`), sortie anticipée `PAPER_LEADER_REVERSAL` (`BTC-USD`), *Time-Decay Stop* `16b/24b` et seuil `ema-cross` `ADX >= 22`
+
+### 1. Constat & Preuve empirique (`1 250` bougies `5m` Hyperliquid × 4 paires, dont `48 h` live post-`v11`)
+
+Sur la fenêtre `28 nov. 02:25 UTC → 2 déc. 10:35 UTC` (`4,34 jours`), l'attribution par stratégie et motif de sortie met en évidence :
+1. **Concentration des pertes sur les fausses cassures `breakout` (`-43,41 $` contre `+3,97 $` sur `ema-cross`)** : en `5m`, `breakout` déclenche sur un simple dépassement d'un tick suivi d'une mèche de rejet ou sous faible `ADX`, générant `-140,47 $` de `PAPER_STOP_LOSS`.
+2. **Exposition passive des altcoins ouverts lors d'un retournement franc de `BTC-USD`** : un `SHORT` altcoin déjà ouvert subit passivement un retournement haussier fort de `BTC-USD` jusqu'à son plein Stop-Loss `MARKET`.
+3. **Fausse piste `LOSS_CD` écartée par backtest** : allonger le cooldown après pertes consécutives (`15m → 30m → 60m`) dégrade le PnL net de `-37,21 $` à `-44,46 $` en faisant manquer la cassure directionnelle de sortie de range ; le cooldown réactif de `3` bougies (`15 min`) est conservé.
+4. **Gain mesuré du pack `v12` (`C5`)** :
+   - Sur `4,34 jours` (`1 250` barres × 4 paires) : de **`-37,21 $` (`PF 0,72`, `WR 48,4 %`, `MaxDD 0,149 %`, frais `20,98 $`)** à **`+17,44 $` (`+54,65 $` de swing net, `PF 1,24`, `WR 53,5 %`, `MaxDD 0,078 %`, frais `-48 %` à `10,90 $`, Stop-Loss `-63 %`)**.
+   - Sur les `48 h` live post-`v11` (`576` barres) : de **`-39,19 $` (`PF 0,63`)** à **`+5,85 $` (`+45,04 $` de swing net, `PF 1,07`)**, avec `breakout` (`+3,33 $`) et `ema-cross` (`+0,29 $`) tous deux positifs et `100 %` des `PAPER_TAKE_PROFIT` préservés.
+
+### 2. Résolution pure
+
+1. **Filtre qualité `breakout` et relèvement `ADX` `ema-cross` en `>= 5m` (`interpreter.ts`)** :
+   - En `!isOneMinute`, un signal `breakout` d'ouverture requiert simultanément :
+     - `ind.trendStrength >= 18` ;
+     - une clôture directionnelle franche dans le tiers extrême de la bougie (`closePos >= 0.65` en `BUY`, `closePos <= 0.35` en `SELL`, où `closePos = barRange > 0 ? (last.close - last.low) / barRange : 0.5`) ;
+     - lorsque `atrVal > 0` et `candles.length >= 21`, une marge de dépassement d'au moins `0,12 × atrVal` au-delà du plus haut (`BUY`) ou plus bas (`SELL`) des `20` bougies précédentes (`candles.slice(-21, -1)`).
+   - En `!isOneMinute`, le seuil `ind.trendStrength` requis pour un `ema-cross` non confirmé passe de `18` à `22`.
+2. **Sortie anticipée `PAPER_LEADER_REVERSAL` sur retournement fort de `BTC-USD` (`interpreter.ts`)** :
+   - En `!isOneMinute`, pour une position ouverte sur un altcoin (`productId !== "BTC-USD"`), lorsque ni le Stop-Loss ni le Take-Profit ne sont déclenchés sur la bougie courante et que `leaderIndicators` (`BTC-USD`) porte `plusDi` et `minusDi` finis avec :
+     - face à un `LONG` : `leader.emaFast < leader.emaSlow && leader.rsi <= 42 && leader.minusDi > leader.plusDi * 1.25` ;
+     - face à un `SHORT` : `leader.emaFast > leader.emaSlow && leader.rsi >= 58 && leader.plusDi > leader.minusDi * 1.25` ;
+     l'interpréteur émet un signal de clôture intégrale `reasonCode: "PAPER_LEADER_REVERSAL"` exécuté sans forcer `MARKET` (`LIMIT_PASSIVE` lorsque configuré).
+3. ***Time-Decay Stop* 2 paliers sur positions stagnantes en `>= 5m` (`models/paper-position-protection.ts`)** :
+   - En `duration >= 300_000` et `peakGainBps < 38`, la distance initiale de Stop-Loss est resserrée de manière monotone à `0,70×` dès `16` bougies post-entrée (`>= 80 min` en `5m`), puis à `0,45×` dès `24` bougies post-entrée (`>= 120 min` en `5m`).
+
+### 3. Invariants additionnels
+
+- **INV-AR16** : Le resserrement temporel (*Time-Decay Stop*) est strictement monotone (ne desserre jamais `anchoredStop`), ne s'active qu'en `duration >= 300_000` après `>= 16` bougies post-entrée sous `peakGainBps < 38`, et laisse intact `INV-AR11` avant `16` bougies.
+- **INV-AR17** : `PAPER_LEADER_REVERSAL` est strictement subordonné à `PAPER_TAKE_PROFIT`, `PAPER_TRAILING_STOP` et `PAPER_STOP_LOSS` (un TP ou SL touché sur la même bougie conserve sa priorité et son mode d'exécution), ne s'applique jamais à `BTC-USD` lui-même, et reste inerte si `leaderIndicators` est absent.
+- **INV-AR18** : Le filtre anti-fakeout `breakout` ne s'applique qu'aux nouvelles ouvertures en `>= 5m` (`portfolio.positionQuantity === 0 && !isOneMinute`) ; aucune clôture ni suite `ONE_MINUTE` n'est affectée.
+
+### 4. Vérification requise
+
+- `resolvePaperPositionProtection` en `5m` (`timeframeMs: 300_000`) avec `peakGainBps < 38` : conserve le stop initial à `10` bougies, le resserre à `0,70×` à `16` bougies et à `0,45×` à `24` bougies (en `LONG` comme en `SHORT`), sans jamais le desserrer si l'ATR bondit ensuite.
+- `runTradingCycle` en `5m` : rejette une ouverture `breakout` à mèche de rejet (`closePos < 0,65` en `BUY`) ou marge `< 0,12× ATR`, tout en autorisant une cassure franche (`closePos >= 0,65`, `>= +0,12× ATR`, `ADX >= 18`).
+- `runTradingCycle` en `5m` sur un altcoin (`XRP-USD`) en position `SHORT` ouverte : déclenche une clôture `BUY` `PAPER_LEADER_REVERSAL` en `LIMIT` passive lorsque `BTC-USD` bascule en impulsion haussière forte (`emaFast > emaSlow`, `rsi >= 58`, `plusDi > minusDi * 1,25`).

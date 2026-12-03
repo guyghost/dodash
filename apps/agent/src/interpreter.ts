@@ -519,6 +519,25 @@ export const runTradingCycle = async (
                     const isPostEntryCandle =
                       input.lastTradeAt !== null &&
                       last.start + candleDurationMs > input.lastTradeAt;
+                    const openLeader =
+                      !isOneMinute &&
+                      input.configuration.productId !== "BTC-USD"
+                        ? (input.leaderIndicators ?? null)
+                        : null;
+                    const leaderReversalHit =
+                      openLeader !== null &&
+                      openLeader.plusDi !== undefined &&
+                      openLeader.minusDi !== undefined &&
+                      Number.isFinite(openLeader.plusDi) &&
+                      Number.isFinite(openLeader.minusDi)
+                        ? isLongPosition
+                          ? openLeader.emaFast < openLeader.emaSlow &&
+                            openLeader.rsi <= 42 &&
+                            openLeader.minusDi > openLeader.plusDi * 1.25
+                          : openLeader.emaFast > openLeader.emaSlow &&
+                            openLeader.rsi >= 58 &&
+                            openLeader.plusDi > openLeader.minusDi * 1.25
+                        : false;
 
                     if (isLongPosition) {
                       const hitTpOnClose = last.close >= takeProfitPrice;
@@ -530,14 +549,17 @@ export const runTradingCycle = async (
                       if (
                         last.close <= stopLossPrice ||
                         hitTpOnClose ||
-                        hitTpOnWick
+                        hitTpOnWick ||
+                        leaderReversalHit
                       ) {
                         const exitReason =
                           hitTpOnClose || hitTpOnWick
                             ? "PAPER_TAKE_PROFIT"
-                            : stopLossPrice > portfolio.averagePrice
-                              ? "PAPER_TRAILING_STOP"
-                              : "PAPER_STOP_LOSS";
+                            : last.close <= stopLossPrice
+                              ? stopLossPrice > portfolio.averagePrice
+                                ? "PAPER_TRAILING_STOP"
+                                : "PAPER_STOP_LOSS"
+                              : "PAPER_LEADER_REVERSAL";
                         const exitSignal = createSignal({
                           strategyId:
                             input.configuration.strategyIds[0] ?? "rsi-reversion",
@@ -583,14 +605,17 @@ export const runTradingCycle = async (
                       if (
                         last.close >= stopLossPrice ||
                         hitTpOnClose ||
-                        hitTpOnWick
+                        hitTpOnWick ||
+                        leaderReversalHit
                       ) {
                         const exitReason =
                           hitTpOnClose || hitTpOnWick
                             ? "PAPER_TAKE_PROFIT"
-                            : stopLossPrice < portfolio.averagePrice
-                              ? "PAPER_TRAILING_STOP"
-                              : "PAPER_STOP_LOSS";
+                            : last.close >= stopLossPrice
+                              ? stopLossPrice < portfolio.averagePrice
+                                ? "PAPER_TRAILING_STOP"
+                                : "PAPER_STOP_LOSS"
+                              : "PAPER_LEADER_REVERSAL";
                         const exitSignal = createSignal({
                           strategyId:
                             input.configuration.strategyIds[0] ?? "rsi-reversion",
@@ -717,6 +742,21 @@ export const runTradingCycle = async (
                         last.close < last.open;
 
                       const adjusted: Signal[] = [];
+                      const breakoutHistory =
+                        !isOneMinute && candles.length >= 21
+                          ? candles.slice(-21, -1)
+                          : null;
+                      const highest20 =
+                        breakoutHistory !== null
+                          ? Math.max(...breakoutHistory.map((c) => c.high))
+                          : null;
+                      const lowest20 =
+                        breakoutHistory !== null
+                          ? Math.min(...breakoutHistory.map((c) => c.low))
+                          : null;
+                      const barRange = last.high - last.low;
+                      const closePos =
+                        barRange > 0 ? (last.close - last.low) / barRange : 0.5;
                       for (const sig of signals) {
                         if (sig.side === "HOLD") {
                           adjusted.push(sig);
@@ -725,10 +765,32 @@ export const runTradingCycle = async (
                         if (
                           !isOneMinute &&
                           sig.strategyId === "ema-cross" &&
-                          ind.trendStrength < 18 &&
+                          ind.trendStrength < 22 &&
                           signals.filter((s) => s.side === sig.side).length === 1
                         ) {
                           continue;
+                        }
+                        if (!isOneMinute && sig.strategyId === "breakout") {
+                          if (ind.trendStrength < 18) continue;
+                          if (sig.side === "BUY") {
+                            if (closePos < 0.65) continue;
+                            if (
+                              highest20 !== null &&
+                              atrVal > 0 &&
+                              last.close < highest20 + atrVal * 0.12
+                            ) {
+                              continue;
+                            }
+                          } else if (sig.side === "SELL") {
+                            if (closePos > 0.35) continue;
+                            if (
+                              lowest20 !== null &&
+                              atrVal > 0 &&
+                              last.close > lowest20 - atrVal * 0.12
+                            ) {
+                              continue;
+                            }
+                          }
                         }
                         const isMomentumSig =
                           sig.strategyId === "breakout" ||

@@ -173,4 +173,74 @@ describe("durable paper position protection", () => {
 		expect(tier2!.stopLossPrice).toBeGreaterThan(tier1!.stopLossPrice);
 		expect(tier2!.stopLossPrice).toBeGreaterThanOrEqual(100.55);
 	});
+
+	it.each([1, -1])(
+		"tightens stale >= 5m positions monotonically at 16 and 24 bars when peakGainBps < 38 while keeping < 16 bars and 1m unchanged (v12 INV-AR16) for quantity %s",
+		(quantity) => {
+			const FIVE_MIN = 300_000;
+			const t0 = 1_700_000_100_000;
+			const makeFlatBars = (count: number) =>
+				Array.from({ length: count }, (_, idx) => ({
+					start: t0 + idx * FIVE_MIN,
+					high: 100.2,
+					low: 99.8,
+					close: 100,
+				}));
+			const baseCfg = {
+				positionQuantity: quantity,
+				averagePrice: 100,
+				enteredAt: t0,
+				timeframeMs: FIVE_MIN,
+				atr: 0.5,
+				risk: {
+					stopLossBps: 50,
+					takeProfitBps: 105,
+					atrStopLossMultiple: 2.0, // stopDistance = max(0.50, 1.00) = 1.00
+					atrTakeProfitMultiple: 2.5,
+				},
+			};
+
+			// At 10 bars (< 16): initial stop unchanged (99.0 for LONG, 101.0 for SHORT)
+			const p10 = resolvePaperPositionProtection(null, {
+				...baseCfg,
+				candles: makeFlatBars(10),
+			});
+			expect(p10?.stopLossPrice).toBeCloseTo(quantity > 0 ? 99.0 : 101.0);
+
+			// At 16 bars (>= 16): tightened to 0.70x stopDistance (99.30 for LONG, 100.70 for SHORT)
+			const p16 = resolvePaperPositionProtection(p10, {
+				...baseCfg,
+				candles: makeFlatBars(16),
+			});
+			expect(p16?.stopLossPrice).toBeCloseTo(quantity > 0 ? 99.3 : 100.7);
+
+			// At 24 bars (>= 24): tightened to 0.45x stopDistance (99.55 for LONG, 100.45 for SHORT)
+			const p24 = resolvePaperPositionProtection(p16, {
+				...baseCfg,
+				candles: makeFlatBars(24),
+			});
+			expect(p24?.stopLossPrice).toBeCloseTo(quantity > 0 ? 99.55 : 100.45);
+
+			// Monotonicity: if ATR spikes to 3.0 on bar 25, stop never loosens back
+			const p25Spike = resolvePaperPositionProtection(p24, {
+				...baseCfg,
+				atr: 3.0,
+				candles: makeFlatBars(25),
+			});
+			expect(p25Spike?.stopLossPrice).toBeCloseTo(p24!.stopLossPrice);
+
+			// 1m horizon (< 300_000 ms) remains untouched even at 30 bars
+			const p1m = resolvePaperPositionProtection(null, {
+				...baseCfg,
+				timeframeMs: 60_000,
+				candles: Array.from({ length: 30 }, (_, idx) => ({
+					start: t0 + idx * 60_000,
+					high: 100.2,
+					low: 99.8,
+					close: 100,
+				})),
+			});
+			expect(p1m?.stopLossPrice).toBeCloseTo(quantity > 0 ? 99.0 : 101.0);
+		},
+	);
 });

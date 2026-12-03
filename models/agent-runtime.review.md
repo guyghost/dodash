@@ -153,3 +153,12 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**
 - [x] **Validation empirique préalable** : chaque brique a été testée isolément puis conjointement sur `1 200` bougies `5m` réelles × 4 paires (`-32,14 $` → **`+26,70 $`**, `PF 0,80 → 1,33`, `MaxDD 0,136 % → 0,055 %`) ; la variante `WICK_SL` (`-26,32 $`) a été rejetée sur preuve chiffrée.
 - [x] **Monotonie et non-régression `1m` (`INV-AR14`)** : l'activation conditionnée à `duration >= 300_000` garantit la rétrocompatibilité bit-à-bit de toute la suite `1m` existante, et `Math.max(anchoredStop, trailingStop)` (en `LONG`) / `Math.min` (en `SHORT`) préserve la monotonie stricte entre paliers.
 - [x] **Pureté inter-produits (`INV-AR15`)** : `leaderIndicators` est une donnée pure lue en mémoire sans effet I/O et ne s'applique qu'à `portfolio.positionQuantity === 0` (clôtures jamais bloquées).
+
+## Revue de l'amendement du 2026-12-02 (v12) — Filtre anti-fakeout `breakout`, sortie `PAPER_LEADER_REVERSAL` (`BTC-USD`), *Time-Decay Stop* `16b/24b` & `ema-cross` `ADX >= 22`
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**
+
+- [x] **Validation empirique préalable & rejet sans biais** : l'ablation sur `1 250` bougies `5m` réelles × 4 paires (`4,34 j` + focus `48 h` live post-`v11`) a écarté le cooldown progressif post-perte (`-37,21 $ → -44,46 $`) et validé le pack `C5` (`-37,21 $ → +17,44 $` sur `4,34 j`, `-39,19 $ → +5,85 $` sur `48 h` live, `MaxDD` divisé par 2 à `0,078 %`).
+- [x] **Monotonie et pureté temporelle (`INV-AR16`)** : le décompte `barsHeld` s'appuie sur les bougies post-entrée et l'écart temporel déterministe `(last.start + duration - enteredAt) / duration` (robuste même au-delà de la fenêtre glissante de `200` bougies), et borne toujours `anchoredStop` par `Math.max`/`Math.min`.
+- [x] **Priorité stricte des protections (`INV-AR17`)** : `PAPER_LEADER_REVERSAL` n'intervient qu'après vérification de `hitTpOnClose`, `hitTpOnWick` et `stopLossPrice`, utilise uniquement `input.leaderIndicators` en mémoire (zéro I/O), et ne s'active jamais sur `BTC-USD` ni en `1m`.
+- [x] **Isolation `1m` / `live` (`INV-AR18`)** : l'ensemble des règles `v12` est strictement borné à `allowPaperShort && !isOneMinute` (`duration >= 300_000`), laissant `ONE_MINUTE`, `live` et les surfaces publiques gelées inchangés.

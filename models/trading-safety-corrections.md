@@ -57,3 +57,7 @@ Pour une même position (`carried !== null`), tant que le seuil de trailing (`pe
 ## Amendement 2026-11-30 (v11) — Trailing progressif 2 paliers sur horizon `>= 5m`
 
 Lorsque `duration >= 300_000` (`FIVE_MINUTE` et plus), le trailing paper s'active en deux paliers monotones : palier 1 dès `60 bps` (plancher `+22 bps`, recul `max(1,25× ATR, 32 bps)`), palier 2 dès `90 bps` (plancher `+55 bps`, recul `max(1,0× ATR, 25 bps)`). Les horizons `< 5m` conservent les seuils v7/v10 (`75 bps`, `+10 bps`, `max(1,5× ATR, 40 bps)`).
+
+## Amendement 2026-12-02 (v12) — Resserrement temporel monotone (*Time-Decay Stop*) sur positions stagnantes en `>= 5m`
+
+Lorsque `duration >= 300_000` et que l'excursion favorable maximale reste sous `+38 bps` (`peakGainBps < 38`), `resolvePaperPositionProtection` resserre de manière monotone la distance initiale de Stop-Loss à `0,70×` dès `16` bougies post-entrée (`>= 80 min` en `5m`), puis à `0,45×` dès `24` bougies post-entrée (`>= 120 min` en `5m`), borné par `Math.max(anchoredStop, decayedStop)` en `LONG` et `Math.min(anchoredStop, decayedStop)` en `SHORT`. En deçà de `16` bougies ou lorsque `duration < 300_000`, l'ancrage initial v10 reste strictement inchangé.

@@ -154,7 +154,22 @@ export const resolvePaperPositionProtection = (
 		side === "LONG"
 			? input.averagePrice - stopDistance
 			: input.averagePrice + stopDistance;
-	const anchoredStop = carried?.stopLossPrice ?? baseStop;
+	let anchoredStop = carried?.stopLossPrice ?? baseStop;
+	if (isMultiMinute && peakGainBps < 38) {
+		const barsHeld = candles.length;
+		const decayFactor =
+			barsHeld >= 24 ? 0.45 : barsHeld >= 16 ? 0.7 : 1;
+		if (decayFactor < 1) {
+			const decayedStop =
+				side === "LONG"
+					? input.averagePrice - stopDistance * decayFactor
+					: input.averagePrice + stopDistance * decayFactor;
+			anchoredStop =
+				side === "LONG"
+					? Math.max(anchoredStop, decayedStop)
+					: Math.min(anchoredStop, decayedStop);
+		}
+	}
 	const trailingStop =
 		peakGainBps < trailActivateBps
 			? anchoredStop

@@ -47,3 +47,9 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**.
 Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**.
 
 - Le trailing 2 paliers en `>= 5m` respecte strictement l'invariant 3 (monotonie du stop pour une même position) et n'affecte pas les horizons `< 5m`.
+
+## Revue de l'amendement du 2026-12-02 (v12)
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**.
+
+- Le resserrement temporel (*Time-Decay Stop* `0,70×` à `16` bougies, `0,45×` à `24` bougies sous `peakGainBps < 38` en `duration >= 300_000`) respecte strictement l'invariant 3 (monotonie par `Math.max` / `Math.min` sur `anchoredStop`) et préserve intégralement `INV-AR11` avant `16` bougies ainsi que les horizons `< 5m`.
