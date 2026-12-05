@@ -162,3 +162,11 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**
 - [x] **Monotonie et pureté temporelle (`INV-AR16`)** : le décompte `barsHeld` s'appuie sur les bougies post-entrée et l'écart temporel déterministe `(last.start + duration - enteredAt) / duration` (robuste même au-delà de la fenêtre glissante de `200` bougies), et borne toujours `anchoredStop` par `Math.max`/`Math.min`.
 - [x] **Priorité stricte des protections (`INV-AR17`)** : `PAPER_LEADER_REVERSAL` n'intervient qu'après vérification de `hitTpOnClose`, `hitTpOnWick` et `stopLossPrice`, utilise uniquement `input.leaderIndicators` en mémoire (zéro I/O), et ne s'active jamais sur `BTC-USD` ni en `1m`.
 - [x] **Isolation `1m` / `live` (`INV-AR18`)** : l'ensemble des règles `v12` est strictement borné à `allowPaperShort && !isOneMinute` (`duration >= 300_000`), laissant `ONE_MINUTE`, `live` et les surfaces publiques gelées inchangés.
+
+## Revue de l'amendement du 2026-12-05 (v13 — N8) — Assouplissement contrôlé de l'*Anti-Climax* sous fort `ADX` (`>= 36`, `DI >= 1,7×`)
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**
+
+- [x] **Preuve multi-régime et robustesse de voisinage** : validé sur `1 624` bougies `5m` réelles × 4 paires (`5,64 j`), améliorant simultanément le régime haché (`+16,23 $ → +27,36 $`), le régime krach (`-5,79 $ → +16,49 $`, `PF 1,50`), le PnL global (`+14,49 $ → +47,89 $`, `PF 1,42`) et le Max Drawdown (`0,078 % → 0,067 %`), sur un plateau stable (`ADX 33..38`, `DI 1,5..1,7×`).
+- [x] **Plafonnement du risque en zone étendue (`INV-AR19`)** : le maintien de `multiplier = 1,0×` (sans sur-pondération `1,15×`) dans la bande d'extension `[66, 76]` / `[24, 34]` et `[1,95×, 2,8× ATR]`, couplé au *Risk-Based Sizing* par ATR et au plafond dur au-delà de `76/24` et `2,8× ATR`, borne strictement le risque de capitulation tardive.
+- [x] **Pureté et zéro régression `1m` / `live`** : calcul 100 % pur sur le snapshot `artifacts.indicators` déjà résolu, aucune modification d'état XState, d'I/O ni des horizons `< 5m`.

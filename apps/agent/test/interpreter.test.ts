@@ -1793,6 +1793,155 @@ describe("runTradingCycle", () => {
       expect(xrpLeaderExit.portfolio.positionQuantity).toBe(0);
       expect(leaderExitIntents[0]?.side).toBe("BUY");
       expect(leaderExitIntents[0]?.type).toBe("LIMIT");
+
+      // 6) Amendement v13 (INV-AR19 — N8) : en cascade baissière forte (ADX >= 36, minusDi > plusDi * 1.7, emaFast < emaSlow),
+      // autorise un SHORT momentum dans la bande 24 <= RSI < 34 (bloqué en v12), mais bloque toujours RSI < 24
+      const v13Parsed = parseAgentConfiguration({
+        ...config,
+        indicators: {
+          ...config.indicators,
+          rsiMode: "WILDER",
+          trendStrengthPeriod: 3,
+          adxWarmupMultiplier: 2,
+        },
+      });
+      if (!v13Parsed.ok) throw new Error("invalid v13 config");
+      const v13Config = v13Parsed.value;
+      const cascadeCloses = [
+        100, 100.3, 99.9, 100.2, 99.8, 100.2, 99.8, 100.1, 99.9, 100.2,
+        99.9, 100.1, 99.8, 100.0, 99.8, 99.6, 99.4, 99.25, 99.1, 98.95, 98.8,
+        98.55,
+      ];
+      const cascadeCandles: readonly Candle[] = cascadeCloses.map(
+        (close, idx) => ({
+          start: idx * 300_000,
+          open: close + 0.12,
+          high: close + 0.15,
+          low: close - 0.05,
+          close,
+          volume: 25,
+        }),
+      );
+      const cascadeNow = cascadeCandles.at(-1)!.start + 300_000;
+      const cascadeOpen = await runTradingCycle({
+        agentId: "agent-v13-cascade-short",
+        configuration: v13Config,
+        machine: readyMachine("agent-v13-cascade-short", v13Config.strategyIds),
+        artifacts: null,
+        previousIndicators: null,
+        portfolio: { cash: 10_000, positionQuantity: 0, averagePrice: 0 },
+        dailyPnl: 0,
+        lastTradeAt: cascadeNow - 1_200_000,
+        triggeredAt: cascadeNow,
+        cycleId: "cycle-v13-cascade-short",
+        now: () => cascadeNow,
+        triggerAlarm: true,
+        effects: {
+          reconcileAccount: async (p, observedAt) =>
+            ok({
+              snapshotId: `s:${observedAt}`,
+              observedAt,
+              portfolio: p,
+              accountEquity: p.cash,
+              otherExposureNotional: 0,
+            }),
+          fetchMarketData: async () =>
+            ok({
+              productId: v13Config.productId,
+              timeframe: v13Config.timeframe,
+              candles: cascadeCandles,
+              source: "coinbase",
+              cached: false,
+            }),
+          ensureSchedule: async () => ok({ nextWakeAt: cascadeNow + 300_000 }),
+          checkpoint: async () => ok(undefined),
+          persistMachine: async () => undefined,
+          persistOrderIntent: async () => ok(undefined),
+          authorize: async () =>
+            ok({ issuedAt: cascadeNow, expiresAt: cascadeNow + 60_000 }),
+          submitOrder: async (intent, _r, _a, price, p, at) => {
+            const executed = executePaperOrder(p, intent, price, at, {
+              ...v13Config.broker,
+              allowShort: true,
+            });
+            if (!executed.ok) throw new Error(executed.error.code);
+            return {
+              status: "CONFIRMED",
+              exchangeOrderId: executed.value.trade.fill.exchangeOrderId,
+              fill: executed.value.trade.fill,
+              portfolio: executed.value.portfolio,
+            };
+          },
+          reconcileOrder: async () => {
+            throw new Error("no reconcile expected");
+          },
+          cancelCurrentEffect: async () => ok(undefined),
+          persistCycle: async () => ok(undefined),
+        },
+      });
+      expect(cascadeOpen.artifacts?.indicators?.rsi).toBeLessThan(34);
+      expect(cascadeOpen.artifacts?.indicators?.rsi).toBeGreaterThanOrEqual(24);
+      expect(cascadeOpen.machine.context.outcome).toBe("ORDER_CONFIRMED");
+      expect(cascadeOpen.portfolio.positionQuantity).toBeLessThan(0);
+
+      // Capitulation extrême (RSI < 24) reste bloquée même sous ADX = 100
+      const capitulationCandles: readonly Candle[] = cascadeCandles.map(
+        (c, idx) =>
+          idx === cascadeCandles.length - 1
+            ? { ...c, low: 96.8, close: 96.9 }
+            : c,
+      );
+      const blockedCapitulation = await runTradingCycle({
+        agentId: "agent-v13-capitulation-block",
+        configuration: v13Config,
+        machine: readyMachine(
+          "agent-v13-capitulation-block",
+          v13Config.strategyIds,
+        ),
+        artifacts: null,
+        previousIndicators: null,
+        portfolio: { cash: 10_000, positionQuantity: 0, averagePrice: 0 },
+        dailyPnl: 0,
+        lastTradeAt: cascadeNow - 1_200_000,
+        triggeredAt: cascadeNow,
+        cycleId: "cycle-v13-capitulation-block",
+        now: () => cascadeNow,
+        triggerAlarm: true,
+        effects: {
+          reconcileAccount: async (p, observedAt) =>
+            ok({
+              snapshotId: `s:${observedAt}`,
+              observedAt,
+              portfolio: p,
+              accountEquity: p.cash,
+              otherExposureNotional: 0,
+            }),
+          fetchMarketData: async () =>
+            ok({
+              productId: v13Config.productId,
+              timeframe: v13Config.timeframe,
+              candles: capitulationCandles,
+              source: "coinbase",
+              cached: false,
+            }),
+          ensureSchedule: async () => ok({ nextWakeAt: cascadeNow + 300_000 }),
+          checkpoint: async () => ok(undefined),
+          persistMachine: async () => undefined,
+          persistOrderIntent: async () => ok(undefined),
+          authorize: async () =>
+            ok({ issuedAt: cascadeNow, expiresAt: cascadeNow + 60_000 }),
+          submitOrder: async () => {
+            throw new Error("extreme capitulation RSI < 24 should remain blocked");
+          },
+          reconcileOrder: async () => {
+            throw new Error("no reconcile expected");
+          },
+          cancelCurrentEffect: async () => ok(undefined),
+          persistCycle: async () => ok(undefined),
+        },
+      });
+      expect(blockedCapitulation.artifacts?.indicators?.rsi).toBeLessThan(24);
+      expect(blockedCapitulation.machine.context.outcome).toBe("NO_ACTION");
     });
   });
 });

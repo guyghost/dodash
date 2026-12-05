@@ -715,9 +715,35 @@ export const runTradingCycle = async (
                         ind.atr !== undefined && Number.isFinite(ind.atr) && ind.atr > 0
                           ? ind.atr
                           : 0;
-                      const climaxRsiHigh = isOneMinute ? 68 : 66;
-                      const climaxRsiLow = isOneMinute ? 32 : 34;
-                      const climaxAtrMult = isOneMinute ? 2.2 : 1.95;
+                      const baseClimaxRsiHigh = isOneMinute ? 68 : 66;
+                      const baseClimaxRsiLow = isOneMinute ? 32 : 34;
+                      const baseClimaxAtrMult = isOneMinute ? 2.2 : 1.95;
+                      const isStrongBullCascade =
+                        !isOneMinute &&
+                        ind.plusDi !== undefined &&
+                        ind.minusDi !== undefined &&
+                        ind.trendStrength >= 36 &&
+                        ind.plusDi > ind.minusDi * 1.7 &&
+                        ind.emaFast > ind.emaSlow;
+                      const isStrongBearCascade =
+                        !isOneMinute &&
+                        ind.minusDi !== undefined &&
+                        ind.plusDi !== undefined &&
+                        ind.trendStrength >= 36 &&
+                        ind.minusDi > ind.plusDi * 1.7 &&
+                        ind.emaFast < ind.emaSlow;
+                      const climaxRsiHigh = isStrongBullCascade
+                        ? 76
+                        : baseClimaxRsiHigh;
+                      const climaxRsiLow = isStrongBearCascade
+                        ? 24
+                        : baseClimaxRsiLow;
+                      const climaxAtrBull = isStrongBullCascade
+                        ? 2.8
+                        : baseClimaxAtrMult;
+                      const climaxAtrBear = isStrongBearCascade
+                        ? 2.8
+                        : baseClimaxAtrMult;
                       const isBearishRegime =
                         ind.minusDi !== undefined &&
                         ind.plusDi !== undefined &&
@@ -797,12 +823,18 @@ export const runTradingCycle = async (
                           sig.strategyId === "ema-cross";
                         let multiplier: number | null = 1;
                         if (sig.side === "BUY") {
+                          const inExtendedClimaxBuy =
+                            isMomentumSig &&
+                            (ind.rsi > baseClimaxRsiHigh ||
+                              (atrVal > 0 &&
+                                last.close >
+                                  ind.emaSlow + atrVal * baseClimaxAtrMult));
                           const isClimaxBuy =
                             isMomentumSig &&
                             (ind.rsi > climaxRsiHigh ||
                               (atrVal > 0 &&
                                 last.close >
-                                  ind.emaSlow + atrVal * climaxAtrMult));
+                                  ind.emaSlow + atrVal * climaxAtrBull));
                           if (
                             btcBearBlock ||
                             blockByTrendForBuy ||
@@ -810,6 +842,8 @@ export const runTradingCycle = async (
                             isClimaxBuy
                           ) {
                             multiplier = null;
+                          } else if (inExtendedClimaxBuy) {
+                            multiplier = 1;
                           } else if (isBullishRegime) {
                             multiplier = 1.15;
                           } else if (ind.emaFast < ind.emaSlow) {
@@ -819,12 +853,18 @@ export const runTradingCycle = async (
                                 : null;
                           }
                         } else if (sig.side === "SELL") {
+                          const inExtendedClimaxSell =
+                            isMomentumSig &&
+                            (ind.rsi < baseClimaxRsiLow ||
+                              (atrVal > 0 &&
+                                last.close <
+                                  ind.emaSlow - atrVal * baseClimaxAtrMult));
                           const isClimaxSell =
                             isMomentumSig &&
                             (ind.rsi < climaxRsiLow ||
                               (atrVal > 0 &&
                                 last.close <
-                                  ind.emaSlow - atrVal * climaxAtrMult));
+                                  ind.emaSlow - atrVal * climaxAtrBear));
                           if (
                             btcBullBlock ||
                             blockByTrendForSell ||
@@ -832,6 +872,8 @@ export const runTradingCycle = async (
                             isClimaxSell
                           ) {
                             multiplier = null;
+                          } else if (inExtendedClimaxSell) {
+                            multiplier = 1;
                           } else if (isBearishRegime) {
                             multiplier = 1.15;
                           } else if (ind.emaFast > ind.emaSlow) {

@@ -508,3 +508,33 @@ Sur la fenêtre `28 nov. 02:25 UTC → 2 déc. 10:35 UTC` (`4,34 jours`), l'attr
 - `resolvePaperPositionProtection` en `5m` (`timeframeMs: 300_000`) avec `peakGainBps < 38` : conserve le stop initial à `10` bougies, le resserre à `0,70×` à `16` bougies et à `0,45×` à `24` bougies (en `LONG` comme en `SHORT`), sans jamais le desserrer si l'ATR bondit ensuite.
 - `runTradingCycle` en `5m` : rejette une ouverture `breakout` à mèche de rejet (`closePos < 0,65` en `BUY`) ou marge `< 0,12× ATR`, tout en autorisant une cassure franche (`closePos >= 0,65`, `>= +0,12× ATR`, `ADX >= 18`).
 - `runTradingCycle` en `5m` sur un altcoin (`XRP-USD`) en position `SHORT` ouverte : déclenche une clôture `BUY` `PAPER_LEADER_REVERSAL` en `LIMIT` passive lorsque `BTC-USD` bascule en impulsion haussière forte (`emaFast > emaSlow`, `rsi >= 58`, `plusDi > minusDi * 1,25`).
+
+## Amendement 2026-12-05 (v13 — N8) — Assouplissement contrôlé de l'*Anti-Climax* en cascade directionnelle forte (`ADX >= 36`, `DI >= 1,7×`)
+
+### 1. Constat & Preuve empirique (`1 624` bougies `5m` Hyperliquid × 4 paires / `5,64 jours`)
+
+1. **Blocage offensif observé en production lors du krach du `2026-12-03` (`-14,4 %` intraday sur `BTC-USD`)** : pendant `9` heures de baisse directionnelle continue (`58 658 $ → 50 823 $`), le `RSI` `5m` est demeuré entre `18` et `33`, amenant le plafond *Anti-Climax* fixe (`rsi < 34 || close < emaSlow - 1,95 × atr`) à bloquer `100 %` des entrées `SHORT` de continuation.
+2. **Validation multi-régime et stabilité de plateau (`N1..N8`)** : sur `1 624` bougies `5m` × 4 paires scindées entre régime haché (`28 nov. → 2 déc.`, `1 250` barres) et régime krach (`2 déc. 11:10 → 3 déc. 17:45`, `370` barres), l'ensemble du voisinage `ADX ∈ [33, 38]`, `DI ∈ [1,5×, 1,7×]` surperforme `v12`. La variante `N8` (`ADX >= 36`, `DI >= 1,7×` → `RSI 76/24`, `2,8× ATR`, taille nominale `1,0×` dans la zone étendue) fait passer :
+   - **Fenêtre complète (`5,64 j`)** : de **`+14,49 $` (`PF 1,13`, `WR 51,8 %`, `MaxDD 0,078 %`)** à **`+47,89 $` (`+33,40 $` net, `PF 1,42`, `WR 54,3 %`, `MaxDD 0,067 %`)**, avec les **4 paires positives** (`BTC +8,29 $`, `ETH +21,65 $`, `SOL +8,50 $`, `XRP +5,82 $`).
+   - **Sous-fenêtre Range / Chop (`4,34 j`)** : de `+16,23 $` à **`+27,36 $`** (`PF 1,33`).
+   - **Sous-fenêtre Live `v12` + Krach (`30,5 h`)** : de `-5,79 $` (`PF 0,57`) à **`+16,49 $`** (`+22,28 $` de swing, `PF 1,50`, `MaxDD 0,043 %` inchangé).
+   - **Rejet documenté de `adx >= prevAdx` (`R3`)** : en pleine cascade (`ADX = 42–55`), la respiration d'une bougie à l'autre filtrait `80 %` des continuations gagnantes (`-3,25 $` vs `+16,49 $`).
+
+### 2. Résolution pure (`interpreter.ts`)
+
+En `!isOneMinute` (`>= 5m`) :
+1. **Détection d'impulsion directionnelle forte (`N8`)** :
+   - `isStrongBullCascade = ind.plusDi !== undefined && ind.minusDi !== undefined && ind.trendStrength >= 36 && ind.plusDi > ind.minusDi * 1.7 && ind.emaFast > ind.emaSlow` ;
+   - `isStrongBearCascade = ind.minusDi !== undefined && ind.plusDi !== undefined && ind.trendStrength >= 36 && ind.minusDi > ind.plusDi * 1.7 && ind.emaFast < ind.emaSlow`.
+2. **Bornes *Anti-Climax* conditionnelles** :
+   - En `BUY` : `climaxRsiHigh = isStrongBullCascade ? 76 : 66`, `climaxAtrBull = isStrongBullCascade ? 2.8 : 1.95` (contre `68` et `2.2` en `1m`).
+   - En `SELL` : `climaxRsiLow = isStrongBearCascade ? 24 : 34`, `climaxAtrBear = isStrongBearCascade ? 2.8 : 1.95` (contre `32` et `2.2` en `1m`).
+   - Lorsqu'un signal momentum (`breakout` ou `ema-cross`) n'est admis que grâce à cette extension (`ind.rsi > 66` ou `> emaSlow + 1,95 × atr` en `BUY` ; `ind.rsi < 34` ou `< emaSlow - 1,95 × atr` en `SELL`), son `multiplier` reste nominal (`1,0×`) sans appliquer le sur-pondérateur `1,15×`.
+
+### 3. Invariant additionnel
+
+- **INV-AR19** : En dehors d'une impulsion confirmée (`ADX < 36` ou `DI <= 1,7×` ou `EMA9/21` non alignées) ainsi qu'en `ONE_MINUTE`, les bornes *Anti-Climax* et multiplicateurs de taille restent strictement identiques à `v12` ; dans la zone étendue (`66 < RSI <= 76` ou `24 <= RSI < 34`, `1,95× < extension <= 2,8× ATR`), le multiplicateur d'exposition n'excède jamais `1,0×` et tout `RSI > 76` / `< 24` ou extension `> 2,8× ATR` demeure bloqué.
+
+### 4. Vérification requise
+
+- `runTradingCycle` en `5m` sur cascade baissière forte (`ADX >= 36`, `minusDi > plusDi * 1,7`, `emaFast < emaSlow`, `24 <= RSI < 34`) : autorise l'ouverture `SELL` d'un signal momentum alors qu'elle était bloquée sous `ADX < 36`, tout en continuant de bloquer une capitulation extrême (`RSI < 24` ou `< emaSlow - 2,8 × ATR`).
