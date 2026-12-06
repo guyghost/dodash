@@ -14,7 +14,7 @@
     "lint": "biome lint .",
     "prepare": "simple-git-hooks",
     "coverage": "turbo run test:coverage",
-    "scan:secrets": "node --test scripts/scan-secrets.test.mjs scripts/ci-workflow-security.test.mjs scripts/architecture-boundaries.test.mjs && node scripts/scan-secrets.mjs",
+    "scan:secrets": "node --test scripts/scan-secrets.test.mjs scripts/ci-workflow-security.test.mjs scripts/dependabot-config.test.mjs scripts/architecture-boundaries.test.mjs && node scripts/scan-secrets.mjs",
     "test:release-evidence": "pnpm --filter @dodash/models build && node --test scripts/generate-release-evidence.test.mjs",
     "test:runtime": "npm --prefix apps/agent run test:runtime",
     "test:paper-release-manifest": "node --test scripts/paper-release-manifest.test.mjs",
