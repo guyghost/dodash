@@ -93,7 +93,6 @@ const combined = [...byHour.values()].map((e) => ({
 const step = Math.max(1, Math.ceil(combined.length / 30));
 console.table(combined.filter((_, i) => i % step === 0 || i === combined.length - 1));
 const last = combined[combined.length - 1];
-const first = combined[0];
 console.log(`Total initial ~20000 → dernier ${fmt.format(last.total)} (${fmt.format(last.total - 20000)} USD, ${fmt.format((100 * (last.total - 20000)) / 20000)} %) | BTC ${fmt.format(last.btc - 10000)} | ETH ${fmt.format(last.eth - 10000)}`);
 const trough = combined.reduce((m, e) => (e.total < m.total ? e : m), combined[0]);
 console.log(`Creux combiné: ${fmt.format(trough.total)} le ${trough.hour} UTC (drawdown ${fmt.format(20000 - trough.total)} USD)`);

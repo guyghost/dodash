@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
 /**
  * Rapport de calibration du signal de tendance IA
  * (models/ai-trend-signal.md §8-§9) — pagination de la limite 288 bougies
