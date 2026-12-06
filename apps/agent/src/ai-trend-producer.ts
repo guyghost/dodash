@@ -287,7 +287,14 @@ export const collectTrendSignal = async (
 		result.inputTokens === undefined
 			? { latencyMs: result.latencyMs }
 			: { latencyMs: result.latencyMs, inputTokens: result.inputTokens };
-	deps.persist(signal, meta, "SHADOW", "v1", null, deps.timeframe);
+	deps.persist({
+		signal,
+		meta,
+		collection: "SHADOW",
+		questionVersion: "v1",
+		thresholdBps: null,
+		timeframe: deps.timeframe,
+	});
 	deps.log({
 		event: "ai_trend_signal_persisted",
 		productId: deps.productId,
@@ -306,15 +313,18 @@ export type AiTrendCollection = "SHADOW" | "RETROSPECTIVE";
 /** Version de la question (§9) : v1 = CHOICE unique, v2 = batterie d'événements. */
 export type AiTrendQuestionVersion = "v1" | "v2";
 
-/** Persistance unifiée du signal (INV 16 : θ persisté à la production). */
-export type TrendPersistFn = (
-	signal: AiTrendSignal,
-	meta: TrendSignalMeta,
-	collection: AiTrendCollection,
-	questionVersion: AiTrendQuestionVersion,
-	thresholdBps: number | null,
-	timeframe: string,
-) => void;
+/** Ligne persistée (INV 16 : θ persisté à la production). Un seul objet aux
+ * champs requis : `timeframe` fait partie de la clé de la ligne. */
+export interface AiTrendSignalRecord {
+	readonly signal: AiTrendSignal;
+	readonly meta: TrendSignalMeta;
+	readonly collection: AiTrendCollection;
+	readonly questionVersion: AiTrendQuestionVersion;
+	readonly thresholdBps: number | null;
+	readonly timeframe: string;
+}
+
+export type TrendPersistFn = (record: AiTrendSignalRecord) => void;
 
 /** §9 : horizon de la batterie v2, en bougies de la grille du signal. */
 export const AI_TREND_V2_HORIZON = 15;
@@ -552,14 +562,14 @@ export const collectTrendSignalV2 = async (
 		result.inputTokens === undefined
 			? { latencyMs: result.latencyMs }
 			: { latencyMs: result.latencyMs, inputTokens: result.inputTokens };
-	deps.persist(
+	deps.persist({
 		signal,
 		meta,
-		"SHADOW",
-		"v2",
-		features.thresholdBps,
-		deps.timeframe,
-	);
+		collection: "SHADOW",
+		questionVersion: "v2",
+		thresholdBps: features.thresholdBps,
+		timeframe: deps.timeframe,
+	});
 	deps.log({
 		event: "ai_trend_signal_persisted",
 		productId: deps.productId,
