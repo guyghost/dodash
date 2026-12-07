@@ -21,6 +21,10 @@
       "complexity": {
         "useLiteralKeys": "off"
       },
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error"
+      },
       "nursery": {
         "noFloatingPromises": "error",
         "noMisusedPromises": "error"

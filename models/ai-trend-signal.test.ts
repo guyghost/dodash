@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { AiTrendBias, AiTrendSignal } from "./ai-trend-signal.js";
 import {
-	AI_TREND_THRESHOLD_K,
 	applyTrendModulation,
 	buildRetrospectiveTrendState,
 	composeTrendFromBatteryV2,

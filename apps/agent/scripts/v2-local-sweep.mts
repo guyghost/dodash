@@ -7,7 +7,7 @@
  *   npx tsx scripts/v2-local-sweep.mts <fromMs> <toMs> [stepMinutes]
  */
 import { writeFileSync, appendFileSync, existsSync, readFileSync } from "node:fs";
-import { resolveTrendThresholdBps, composeTrendFromBatteryV2, resolveVolScaledOutcome, mapOpenAiQuestions } from "@dodash/models";
+import { composeTrendFromBatteryV2, resolveVolScaledOutcome, mapOpenAiQuestions } from "@dodash/models";
 import {
 	computeTrendFeaturesV2,
 	buildTrendQuestionsV2,
