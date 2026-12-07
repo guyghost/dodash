@@ -9,7 +9,6 @@ import {
 } from "@dodash/domain";
 import {
 	type AiTrendBias,
-	type AiTrendSignal,
 	acceptPaperValuationMark,
 	applyPaperBookCommand,
 	assessLiveTradingAgentIdentity,
@@ -55,11 +54,10 @@ import type { AiTrendCollection } from "./ai-trend-producer.js";
 import {
 	AI_TREND_CANDLE_LIMIT,
 	AI_TREND_SIGNALS_SCHEMA,
-	type AiTrendQuestionVersion,
+	type AiTrendSignalRecord,
 	collectTrendSignal,
 	collectTrendSignalV2,
 	resolveTrendTimeframe,
-	type TrendSignalMeta,
 } from "./ai-trend-producer.js";
 import {
 	collectRetrospectiveTrendSignals,
@@ -2540,27 +2538,12 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			nowMs: Date.now,
 			decide: (request) =>
 				requestGatewayDecision("jev", request, { gatewayKey }),
-			persist: (
-				signal,
-				meta,
-				collection,
-				questionVersion,
-				thresholdBps,
-				timeframe,
-			) =>
-				this.persistAiTrendSignal(
-					signal,
-					meta,
-					collection,
-					questionVersion,
-					thresholdBps,
-					timeframe,
-				),
+			persist: (record) => this.persistAiTrendSignal(record),
 			log: (entry) =>
 				console.log(JSON.stringify({ agentId: this.name, ...entry })),
 		});
 		// §9 A/B : la batterie v2 est collectée en parallèle de la v1 sur les
-		// mêmes bougies (revue PR #27 — l'appel avait disparu du merge squash).
+		// mêmes bougies.
 		if (this.env.AI_TREND_V2 === "true") {
 			await collectTrendSignalV2({
 				productId: configuration.productId,
@@ -2571,30 +2554,24 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				nowMs: Date.now,
 				decide: (request) =>
 					requestGatewayDecision("jev", request, { gatewayKey }),
-				persist: (signal, meta, collection, questionVersion, thresholdBps) =>
-					this.persistAiTrendSignal(
-						signal,
-						meta,
-						collection,
-						questionVersion,
-						thresholdBps,
-					),
+				persist: (record) => this.persistAiTrendSignal(record),
 				log: (entry) =>
 					console.log(JSON.stringify({ agentId: this.name, ...entry })),
 			});
 		}
 	}
 
-	/** INV 8 : une ligne par (product_id, candle_closed_at), la production la
-	 * plus récente gagne. */
-	private persistAiTrendSignal(
-		signal: AiTrendSignal,
-		meta: TrendSignalMeta,
-		collection: AiTrendCollection = "SHADOW",
-		questionVersion: AiTrendQuestionVersion = "v1",
-		thresholdBps: number | null = null,
-		timeframe: string = "ONE_MINUTE",
-	): void {
+	/** Clé `(product_id, candle_closed_at, question_version, timeframe)` (INV 8) :
+	 * les lignes SHADOW ne sont jamais réécrites (INV 12) ; seules les lignes
+	 * RETROSPECTIVE existantes sont mises à jour en cas de conflit. */
+	private persistAiTrendSignal({
+		signal,
+		meta,
+		collection,
+		questionVersion,
+		thresholdBps,
+		timeframe,
+	}: AiTrendSignalRecord): void {
 		const now = Date.now();
 		this.sql`
       INSERT INTO ai_trend_signals (
@@ -2685,8 +2662,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 						decide: (request) =>
 							requestGatewayDecision("jev", request, { gatewayKey }),
 						loadExisting: async () => loadExisting("v1"),
-						persist: (signal, meta, collection) =>
-							this.persistAiTrendSignal(signal, meta, collection),
+						persist: (record) => this.persistAiTrendSignal(record),
 						nowMs: Date.now,
 						log: (entry) =>
 							console.log(JSON.stringify({ agentId: this.name, ...entry })),
@@ -2744,14 +2720,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 					gatewayKey: scope.gatewayKey,
 				}),
 			loadExisting: async () => scope.loadExisting("v2"),
-			persist: (signal, meta, collection, questionVersion, thresholdBps) =>
-				this.persistAiTrendSignal(
-					signal,
-					meta,
-					collection,
-					questionVersion,
-					thresholdBps,
-				),
+			persist: (record) => this.persistAiTrendSignal(record),
 			nowMs: Date.now,
 			log: (entry) =>
 				console.log(JSON.stringify({ agentId: this.name, ...entry })),

@@ -210,8 +210,8 @@ describe("ai trend producer — SHADOW collection", () => {
 		const log = vi.fn();
 		const outcome = await collectTrendSignal(deps({ persist, log }));
 		expect(outcome).toEqual({ kind: "PERSISTED" });
-		expect(persist).toHaveBeenCalledWith(
-			{
+		expect(persist).toHaveBeenCalledWith({
+			signal: {
 				kind: "AI_TREND",
 				productId: "BTC-USD",
 				candleClosedAt: 24 * HOUR,
@@ -220,12 +220,12 @@ describe("ai trend producer — SHADOW collection", () => {
 				probability: 0.75,
 				provider: "jev",
 			},
-			{ latencyMs: 120, inputTokens: 500 },
-			"SHADOW",
-			"v1",
-			null,
-			"ONE_HOUR",
-		);
+			meta: { latencyMs: 120, inputTokens: 500 },
+			collection: "SHADOW",
+			questionVersion: "v1",
+			thresholdBps: null,
+			timeframe: "ONE_HOUR",
+		});
 		expect(log).toHaveBeenCalledWith(
 			expect.objectContaining({
 				event: "ai_trend_signal_persisted",
@@ -347,8 +347,9 @@ describe("ai trend producer — question v2 (§9)", () => {
 			log: () => {},
 		});
 		expect(outcome).toEqual({ kind: "PERSISTED" });
-		const [signal, , collection, questionVersion, thresholdBps, timeframe] =
-			persist.mock.calls[0] ?? [];
+		const { signal, collection, questionVersion, thresholdBps, timeframe } =
+			persist.mock.calls[0]![0];
+		expect(timeframe).toBe("ONE_MINUTE");
 		expect(signal.bias).toBe("NEUTRAL");
 		expect(signal.probability).toBeCloseTo(0.5, 8);
 		expect(collection).toBe("SHADOW");

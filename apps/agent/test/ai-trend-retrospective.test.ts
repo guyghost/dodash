@@ -206,8 +206,8 @@ describe("ai trend retrospective — collection", () => {
 			planError: null,
 		});
 		expect(persist).toHaveBeenCalledTimes(2);
-		expect(persist).toHaveBeenLastCalledWith(
-			{
+		expect(persist).toHaveBeenLastCalledWith({
+			signal: {
 				kind: "AI_TREND",
 				productId: "BTC-USD",
 				candleClosedAt: 24 * HOUR,
@@ -216,12 +216,12 @@ describe("ai trend retrospective — collection", () => {
 				probability: 0.8,
 				provider: "jev",
 			},
-			{ latencyMs: 100, inputTokens: 400 },
-			"RETROSPECTIVE",
-			"v1",
-			null,
-			"ONE_HOUR",
-		);
+			meta: { latencyMs: 100, inputTokens: 400 },
+			collection: "RETROSPECTIVE",
+			questionVersion: "v1",
+			thresholdBps: null,
+			timeframe: "ONE_HOUR",
+		});
 	});
 
 	it("never re-queries a SHADOW row and honors force for RETROSPECTIVE rows", async () => {
@@ -336,8 +336,9 @@ describe("ai trend retrospective — collecteur v2 (§9)", () => {
 		});
 		expect(report.collected).toBe(2);
 		expect(fetchWindow).toHaveBeenCalledTimes(1);
-		const [signal, , collection, questionVersion, thresholdBps] =
-			persist.mock.calls[0] ?? [];
+		const { signal, collection, questionVersion, thresholdBps, timeframe } =
+			persist.mock.calls[0]![0];
+		expect(timeframe).toBe("ONE_HOUR");
 		expect(signal.bias).toBe("UP");
 		expect(collection).toBe("RETROSPECTIVE");
 		expect(questionVersion).toBe("v2");

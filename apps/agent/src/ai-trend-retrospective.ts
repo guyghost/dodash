@@ -26,7 +26,6 @@ import {
 import {
 	type AiDecisionRequest,
 	type AiDecisionResult,
-	type AiTrendSignal,
 	buildRetrospectiveTrendState,
 	composeTrendFromBatteryV2,
 	type TrendStateBuild,
@@ -42,7 +41,6 @@ import {
 	resolveTrendFromAnswers,
 	runDecisionWithMachine,
 	type TrendPersistFn,
-	type TrendSignalMeta,
 } from "./ai-trend-producer.js";
 
 /** Bounded batch per invocation: one grid candle = one Jev call. */
@@ -203,14 +201,7 @@ export interface RetrospectiveCollectDeps {
 		attempt: number,
 	) => Promise<AiDecisionResult>;
 	readonly loadExisting: () => Promise<ReadonlyMap<number, AiTrendCollection>>;
-	readonly persist: (
-		signal: AiTrendSignal,
-		meta: TrendSignalMeta,
-		collection: AiTrendCollection,
-		questionVersion: "v1" | "v2",
-		thresholdBps: number | null,
-		timeframe: string,
-	) => void;
+	readonly persist: TrendPersistFn;
 	readonly nowMs: () => number;
 	readonly log: (entry: Record<string, unknown>) => void;
 }
@@ -329,8 +320,8 @@ export const collectRetrospectiveTrendSignals = async (
 			counters.unavailable += 1;
 			continue;
 		}
-		deps.persist(
-			{
+		deps.persist({
+			signal: {
 				kind: "AI_TREND",
 				productId: deps.productId,
 				candleClosedAt,
@@ -339,14 +330,15 @@ export const collectRetrospectiveTrendSignals = async (
 				probability: trend.probability,
 				provider: "jev",
 			},
-			result.inputTokens === undefined
-				? { latencyMs: result.latencyMs }
-				: { latencyMs: result.latencyMs, inputTokens: result.inputTokens },
-			"RETROSPECTIVE",
-			"v1",
-			null,
-			deps.timeframe,
-		);
+			meta:
+				result.inputTokens === undefined
+					? { latencyMs: result.latencyMs }
+					: { latencyMs: result.latencyMs, inputTokens: result.inputTokens },
+			collection: "RETROSPECTIVE",
+			questionVersion: "v1",
+			thresholdBps: null,
+			timeframe: deps.timeframe,
+		});
 		counters.collected += 1;
 	}
 	const finalReport: RetrospectiveCollectReport = {
@@ -509,8 +501,8 @@ export const collectRetrospectiveTrendSignalsV2 = async (
 			counters.unavailable += 1;
 			continue;
 		}
-		deps.persist(
-			{
+		deps.persist({
+			signal: {
 				kind: "AI_TREND",
 				productId: deps.productId,
 				candleClosedAt,
@@ -519,14 +511,15 @@ export const collectRetrospectiveTrendSignalsV2 = async (
 				probability: trend.probability,
 				provider: "jev",
 			},
-			result.inputTokens === undefined
-				? { latencyMs: result.latencyMs }
-				: { latencyMs: result.latencyMs, inputTokens: result.inputTokens },
-			"RETROSPECTIVE",
-			"v2",
-			features.thresholdBps,
-			deps.timeframe,
-		);
+			meta:
+				result.inputTokens === undefined
+					? { latencyMs: result.latencyMs }
+					: { latencyMs: result.latencyMs, inputTokens: result.inputTokens },
+			collection: "RETROSPECTIVE",
+			questionVersion: "v2",
+			thresholdBps: features.thresholdBps,
+			timeframe: deps.timeframe,
+		});
 		counters.collected += 1;
 	}
 	deps.log({
