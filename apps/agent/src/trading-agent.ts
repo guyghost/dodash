@@ -2561,8 +2561,9 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		}
 	}
 
-	/** INV 8 : une ligne par (product_id, candle_closed_at), la production la
-	 * plus récente gagne. */
+	/** Clé `(product_id, candle_closed_at, question_version, timeframe)` (INV 8) :
+	 * les lignes SHADOW ne sont jamais réécrites (INV 12) ; seules les lignes
+	 * RETROSPECTIVE existantes sont mises à jour en cas de conflit. */
 	private persistAiTrendSignal({
 		signal,
 		meta,
