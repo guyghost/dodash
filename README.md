@@ -26,6 +26,7 @@ flowchart LR
 | Zone | Rôle |
 | --- | --- |
 | `models/` | Machines XState, événements, transitions, invariants et revues |
+| `models/formal/` | Spécifications et preuves formelles Lean 4 (« Lean-as-Spec ») + oracle de conformité |
 | `packages/domain` | Primitives validées et résultats typés |
 | `packages/indicators-prolog` | Indicateurs purs exécutés via Tau-Prolog |
 | `packages/strategies` | Registre, signaux et décorateurs déterministes de stratégie |
@@ -53,7 +54,14 @@ pnpm check
 pnpm test
 pnpm build
 pnpm --filter @dodash/dashboard test:sites
+pnpm verify:formal
 ```
+
+`pnpm verify:formal` vérifie l'absence d'échappatoires (`sorry`, `admit`,
+`axiom`, `unsafe`), compile les preuves Lean 4 (`models/formal/`), contrôle la
+parité de `models/formal/oracle-vectors.json` avec le binaire natif
+`dodash-oracle` et rejoue les vecteurs sous Vitest contre `tradingCycleMachine`
+et `@dodash/risk` (requiert `elan` épinglé sur `models/formal/lean-toolchain`).
 
 Si le shim Corepack de la machine est indisponible après l'installation des
 dépendances, `npm run verify:local` exécute les contrôles de secrets, types,

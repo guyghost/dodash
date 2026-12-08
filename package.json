@@ -19,6 +19,8 @@
     "test:runtime": "npm --prefix apps/agent run test:runtime",
     "test:paper-release-manifest": "node --test scripts/paper-release-manifest.test.mjs",
     "test": "turbo run test",
+    "formal:vectors": "node scripts/verify-formal.mjs --write-vectors",
+    "verify:formal": "node --test scripts/verify-formal.test.mjs && node scripts/verify-formal.mjs",
     "verify:local": "npm run lint && npm run scan:secrets && npm run check && npm test && npm run coverage && npm run build && npm --prefix apps/dashboard run test:sites",
     "verify:commit": "pnpm check",
     "verify:push": "pnpm audit --audit-level=high && pnpm lint && pnpm scan:secrets && pnpm check && pnpm test && pnpm coverage && pnpm build && pnpm --filter @dodash/dashboard test:sites"

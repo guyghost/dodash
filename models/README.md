@@ -46,3 +46,11 @@ bornée strictement positive. L'invariant 8 est inchangé de fait : le
 backtest rejoue les signaux enregistrés et réutilise exactement les mêmes
 fonctions de modulation que le runtime.
 
+## Vérification formelle (« Lean-as-Spec »)
+
+Le dossier `models/formal/` (`models/formal-verification.md`) formalise en
+Lean 4 la machine complète `DodashFormal.TradingCycle` (24 états et transitions
+`always`) ainsi que les garde-fous financiers `DodashFormal.Risk`, prouve leurs
+invariants sans `sorry` et génère l'oracle `models/formal/oracle-vectors.json`
+rejoué par Vitest (`pnpm verify:formal`).
+

@@ -45,6 +45,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Run the pre-push quality gate
         run: pnpm verify:push
+      - name: Install pinned Lean 4 toolchain
+        run: |
+          TOOLCHAIN="$(tr -d '[:space:]' < models/formal/lean-toolchain)"
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --no-modify-path --default-toolchain "$TOOLCHAIN"
+          printf '%s\n' "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Run Lean 4 formal proofs and TypeScript conformance oracle
+        run: pnpm verify:formal
       - name: Test release evidence generation
         run: pnpm test:release-evidence
       - name: Generate immutable live-OFF release evidence

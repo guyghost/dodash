@@ -1,0 +1,10 @@
+name = "dodash-formal"
+version = "0.1.0"
+defaultTargets = ["DodashFormal", "dodash-oracle"]
+
+[[lean_lib]]
+name = "DodashFormal"
+
+[[lean_exe]]
+name = "dodash-oracle"
+root = "Main"
