@@ -1942,6 +1942,244 @@ describe("runTradingCycle", () => {
       });
       expect(blockedCapitulation.artifacts?.indicators?.rsi).toBeLessThan(24);
       expect(blockedCapitulation.machine.context.outcome).toBe("NO_ACTION");
+
+      // 7) Amendement v14 (INV-AR20 & INV-AR21 — P3) : sur >= 65 bougies 5m,
+      // - bloque un BUY dont la pente 1 barre est positive mais la vraie pente 30 min (6 barres) de EMA60 est négative (INV-AR20)
+      // - autorise une cassure avec pente 30 min positive et étirement <= 60 bps sous ADX < 32, mais bloque si étirement > 60 bps (INV-AR21)
+      const v14Parsed = parseAgentConfiguration({
+        ...v13Config,
+        candleLimit: 65,
+        indicators: {
+          ...v13Config.indicators,
+          trendStrengthPeriod: 4,
+        },
+      });
+      if (!v14Parsed.ok) throw new Error("invalid v14 config");
+      const v14Config = v14Parsed.value;
+
+      const negLag6Closes = [
+        ...Array.from({ length: 45 }, (_, idx) => 102.0 - idx * 0.05),
+        ...Array.from(
+          { length: 17 },
+          (_, idx) => 99.78 + (idx % 2 === 0 ? 0.14 : -0.14),
+        ),
+        100.05,
+        100.25,
+        100.62,
+      ];
+      const negLag6Candles: readonly Candle[] = negLag6Closes.map(
+        (close, idx) => ({
+          start: idx * 300_000,
+          open: idx === negLag6Closes.length - 1 ? 100.28 : close - 0.02,
+          high:
+            idx === negLag6Closes.length - 1
+              ? 100.65
+              : idx >= 44
+                ? Math.min(100.3, close + 0.12)
+                : close + 0.12,
+          low: idx === negLag6Closes.length - 1 ? 100.25 : close - 0.12,
+          close,
+          volume: 25,
+        }),
+      );
+      const v14Now = negLag6Candles.at(-1)!.start + 300_000;
+      const blockedByLag6Slope = await runTradingCycle({
+        agentId: "agent-v14-lag6-block",
+        configuration: v14Config,
+        machine: readyMachine("agent-v14-lag6-block", v14Config.strategyIds),
+        artifacts: null,
+        previousIndicators: null,
+        portfolio: { cash: 10_000, positionQuantity: 0, averagePrice: 0 },
+        dailyPnl: 0,
+        lastTradeAt: v14Now - 1_200_000,
+        triggeredAt: v14Now,
+        cycleId: "cycle-v14-lag6-block",
+        now: () => v14Now,
+        triggerAlarm: true,
+        effects: {
+          reconcileAccount: async (p, observedAt) =>
+            ok({
+              snapshotId: `s:${observedAt}`,
+              observedAt,
+              portfolio: p,
+              accountEquity: p.cash,
+              otherExposureNotional: 0,
+            }),
+          fetchMarketData: async () =>
+            ok({
+              productId: v14Config.productId,
+              timeframe: v14Config.timeframe,
+              candles: negLag6Candles,
+              source: "coinbase",
+              cached: false,
+            }),
+          ensureSchedule: async () => ok({ nextWakeAt: v14Now + 300_000 }),
+          checkpoint: async () => ok(undefined),
+          persistMachine: async () => undefined,
+          persistOrderIntent: async () => ok(undefined),
+          authorize: async () =>
+            ok({ issuedAt: v14Now, expiresAt: v14Now + 60_000 }),
+          submitOrder: async () => {
+            throw new Error("negative 30m EMA60 slope should block BUY");
+          },
+          reconcileOrder: async () => {
+            throw new Error("no reconcile expected");
+          },
+          cancelCurrentEffect: async () => ok(undefined),
+          persistCycle: async () => ok(undefined),
+        },
+      });
+      expect(blockedByLag6Slope.machine.context.outcome).toBe("NO_ACTION");
+
+      const makeBoxCandles = (finalClose: number): readonly Candle[] => {
+        const boxCloses = [
+          ...Array.from(
+            { length: 45 },
+            (_, idx) => 100 + (idx % 2 === 0 ? 0.15 : -0.15),
+          ),
+          100.0,
+          100.1,
+          99.95,
+          100.2,
+          100.05,
+          100.28,
+          100.12,
+          100.34,
+          100.18,
+          100.38,
+          100.22,
+          100.42,
+          100.26,
+          100.46,
+          100.3,
+          100.5,
+          100.35,
+          100.52,
+          100.55,
+          finalClose,
+        ];
+        return boxCloses.map((close, idx) => ({
+          start: idx * 300_000,
+          open: idx === boxCloses.length - 1 ? 100.55 : close - 0.03,
+          high:
+            idx === boxCloses.length - 1
+              ? finalClose + 0.03
+              : Math.min(100.6, close + 0.15),
+          low: idx === boxCloses.length - 1 ? 100.5 : close - 0.15,
+          close,
+          volume: 25,
+        }));
+      };
+
+      // Étirement +54 bps (<= 60 bps) avec pente 30 min positive → ORDER_CONFIRMED
+      const allowedFreshBreakout = await runTradingCycle({
+        agentId: "agent-v14-box-fresh",
+        configuration: v14Config,
+        machine: readyMachine("agent-v14-box-fresh", v14Config.strategyIds),
+        artifacts: null,
+        previousIndicators: null,
+        portfolio: { cash: 10_000, positionQuantity: 0, averagePrice: 0 },
+        dailyPnl: 0,
+        lastTradeAt: v14Now - 1_200_000,
+        triggeredAt: v14Now,
+        cycleId: "cycle-v14-box-fresh",
+        now: () => v14Now,
+        triggerAlarm: true,
+        effects: {
+          reconcileAccount: async (p, observedAt) =>
+            ok({
+              snapshotId: `s:${observedAt}`,
+              observedAt,
+              portfolio: p,
+              accountEquity: p.cash,
+              otherExposureNotional: 0,
+            }),
+          fetchMarketData: async () =>
+            ok({
+              productId: v14Config.productId,
+              timeframe: v14Config.timeframe,
+              candles: makeBoxCandles(100.72),
+              source: "coinbase",
+              cached: false,
+            }),
+          ensureSchedule: async () => ok({ nextWakeAt: v14Now + 300_000 }),
+          checkpoint: async () => ok(undefined),
+          persistMachine: async () => undefined,
+          persistOrderIntent: async () => ok(undefined),
+          authorize: async () =>
+            ok({ issuedAt: v14Now, expiresAt: v14Now + 60_000 }),
+          submitOrder: async (intent, _r, _a, price, p, at) => {
+            const executed = executePaperOrder(p, intent, price, at, {
+              ...v14Config.broker,
+              allowShort: true,
+            });
+            if (!executed.ok) throw new Error(executed.error.code);
+            return {
+              status: "CONFIRMED",
+              exchangeOrderId: executed.value.trade.fill.exchangeOrderId,
+              fill: executed.value.trade.fill,
+              portfolio: executed.value.portfolio,
+            };
+          },
+          reconcileOrder: async () => {
+            throw new Error("no reconcile expected");
+          },
+          cancelCurrentEffect: async () => ok(undefined),
+          persistCycle: async () => ok(undefined),
+        },
+      });
+      expect(allowedFreshBreakout.machine.context.outcome).toBe(
+        "ORDER_CONFIRMED",
+      );
+
+      // Étirement +71.4 bps (> 60 bps) sous ADX < 32 → bloqué par plafond anti-boîte (INV-AR21)
+      const blockedStretchedBox = await runTradingCycle({
+        agentId: "agent-v14-box-stretched",
+        configuration: v14Config,
+        machine: readyMachine("agent-v14-box-stretched", v14Config.strategyIds),
+        artifacts: null,
+        previousIndicators: null,
+        portfolio: { cash: 10_000, positionQuantity: 0, averagePrice: 0 },
+        dailyPnl: 0,
+        lastTradeAt: v14Now - 1_200_000,
+        triggeredAt: v14Now,
+        cycleId: "cycle-v14-box-stretched",
+        now: () => v14Now,
+        triggerAlarm: true,
+        effects: {
+          reconcileAccount: async (p, observedAt) =>
+            ok({
+              snapshotId: `s:${observedAt}`,
+              observedAt,
+              portfolio: p,
+              accountEquity: p.cash,
+              otherExposureNotional: 0,
+            }),
+          fetchMarketData: async () =>
+            ok({
+              productId: v14Config.productId,
+              timeframe: v14Config.timeframe,
+              candles: makeBoxCandles(100.9),
+              source: "coinbase",
+              cached: false,
+            }),
+          ensureSchedule: async () => ok({ nextWakeAt: v14Now + 300_000 }),
+          checkpoint: async () => ok(undefined),
+          persistMachine: async () => undefined,
+          persistOrderIntent: async () => ok(undefined),
+          authorize: async () =>
+            ok({ issuedAt: v14Now, expiresAt: v14Now + 60_000 }),
+          submitOrder: async () => {
+            throw new Error("stretched >60bps box entry should be blocked");
+          },
+          reconcileOrder: async () => {
+            throw new Error("no reconcile expected");
+          },
+          cancelCurrentEffect: async () => ok(undefined),
+          persistCycle: async () => ok(undefined),
+        },
+      });
+      expect(blockedStretchedBox.machine.context.outcome).toBe("NO_ACTION");
     });
   });
 });

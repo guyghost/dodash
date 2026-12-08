@@ -671,45 +671,9 @@ export const runTradingCycle = async (
                       effectiveSignals = Object.freeze([]);
                     } else {
                       // Filtre de tendance multi-horizon (EMA 180 en 1m = 3h,
-                      // EMA 60 en >= 5m = 5h+ avec tampon 15 bps + pente v11)
-                      // + alignement leader BTC-USD (v11) + Anti-Climax Chase.
+                      // EMA 60 en >= 5m = 5h+ avec tampon 15 bps + vraie pente 6b v14)
+                      // + alignement leader BTC-USD (v11) + Anti-Climax Chase (v13) + Anti-Boîte (v14).
                       const candles = artifacts.market?.candles ?? [];
-                      const trendEmaPeriod = isOneMinute ? 180 : 60;
-                      let trendEma: number | null = null;
-                      let prevTrendEma: number | null = null;
-                      if (candles.length >= trendEmaPeriod) {
-                        const k = 2 / (trendEmaPeriod + 1);
-                        let ema = candles[0]!.close;
-                        for (let i = 1; i < candles.length; i += 1) {
-                          prevTrendEma = ema;
-                          ema = candles[i]!.close * k + ema * (1 - k);
-                        }
-                        trendEma = ema;
-                      }
-                      const blockByTrendForBuy =
-                        trendEma !== null &&
-                        (isOneMinute
-                          ? last.close < trendEma
-                          : last.close < trendEma * 1.0015 ||
-                            (prevTrendEma !== null && trendEma < prevTrendEma));
-                      const blockByTrendForSell =
-                        trendEma !== null &&
-                        (isOneMinute
-                          ? last.close >= trendEma
-                          : last.close >= trendEma * 0.9985 ||
-                            (prevTrendEma !== null && trendEma > prevTrendEma));
-                      const leader =
-                        input.configuration.productId !== "BTC-USD"
-                          ? (input.leaderIndicators ?? null)
-                          : null;
-                      const btcBearBlock =
-                        leader !== null &&
-                        leader.emaFast < leader.emaSlow &&
-                        leader.rsi < 48;
-                      const btcBullBlock =
-                        leader !== null &&
-                        leader.emaFast > leader.emaSlow &&
-                        leader.rsi > 52;
                       const ind = artifacts.indicators;
                       const atrVal =
                         ind.atr !== undefined && Number.isFinite(ind.atr) && ind.atr > 0
@@ -732,6 +696,61 @@ export const runTradingCycle = async (
                         ind.trendStrength >= 36 &&
                         ind.minusDi > ind.plusDi * 1.7 &&
                         ind.emaFast < ind.emaSlow;
+                      const trendEmaPeriod = isOneMinute ? 180 : 60;
+                      let trendEma: number | null = null;
+                      let prevTrendEma: number | null = null;
+                      let lag6TrendEma: number | null = null;
+                      if (candles.length >= trendEmaPeriod) {
+                        const k = 2 / (trendEmaPeriod + 1);
+                        const emaSeries = [candles[0]!.close];
+                        for (let i = 1; i < candles.length; i += 1) {
+                          emaSeries.push(
+                            candles[i]!.close * k + emaSeries[i - 1]! * (1 - k),
+                          );
+                        }
+                        trendEma = emaSeries[emaSeries.length - 1] ?? null;
+                        prevTrendEma =
+                          emaSeries[Math.max(0, emaSeries.length - 2)] ?? null;
+                        lag6TrendEma =
+                          emaSeries[Math.max(0, emaSeries.length - 7)] ?? null;
+                      }
+                      const slopeRefBuy = isStrongBullCascade
+                        ? prevTrendEma
+                        : lag6TrendEma;
+                      const slopeRefSell = isStrongBearCascade
+                        ? prevTrendEma
+                        : lag6TrendEma;
+                      const blockByTrendForBuy =
+                        trendEma !== null &&
+                        (isOneMinute
+                          ? last.close < trendEma
+                          : last.close < trendEma * 1.0015 ||
+                            (slopeRefBuy !== null && trendEma < slopeRefBuy));
+                      const blockByTrendForSell =
+                        trendEma !== null &&
+                        (isOneMinute
+                          ? last.close >= trendEma
+                          : last.close >= trendEma * 0.9985 ||
+                            (slopeRefSell !== null && trendEma > slopeRefSell));
+                      const blockedByBoxStretch =
+                        !isOneMinute &&
+                        trendEma !== null &&
+                        trendEma > 0 &&
+                        ind.trendStrength < 32 &&
+                        (Math.abs(last.close - trendEma) / trendEma) * 10_000 >
+                          60;
+                      const leader =
+                        input.configuration.productId !== "BTC-USD"
+                          ? (input.leaderIndicators ?? null)
+                          : null;
+                      const btcBearBlock =
+                        leader !== null &&
+                        leader.emaFast < leader.emaSlow &&
+                        leader.rsi < 48;
+                      const btcBullBlock =
+                        leader !== null &&
+                        leader.emaFast > leader.emaSlow &&
+                        leader.rsi > 52;
                       const climaxRsiHigh = isStrongBullCascade
                         ? 76
                         : baseClimaxRsiHigh;
@@ -821,6 +840,9 @@ export const runTradingCycle = async (
                         const isMomentumSig =
                           sig.strategyId === "breakout" ||
                           sig.strategyId === "ema-cross";
+                        if (isMomentumSig && blockedByBoxStretch) {
+                          continue;
+                        }
                         let multiplier: number | null = 1;
                         if (sig.side === "BUY") {
                           const inExtendedClimaxBuy =

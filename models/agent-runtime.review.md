@@ -170,3 +170,11 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**
 - [x] **Preuve multi-régime et robustesse de voisinage** : validé sur `1 624` bougies `5m` réelles × 4 paires (`5,64 j`), améliorant simultanément le régime haché (`+16,23 $ → +27,36 $`), le régime krach (`-5,79 $ → +16,49 $`, `PF 1,50`), le PnL global (`+14,49 $ → +47,89 $`, `PF 1,42`) et le Max Drawdown (`0,078 % → 0,067 %`), sur un plateau stable (`ADX 33..38`, `DI 1,5..1,7×`).
 - [x] **Plafonnement du risque en zone étendue (`INV-AR19`)** : le maintien de `multiplier = 1,0×` (sans sur-pondération `1,15×`) dans la bande d'extension `[66, 76]` / `[24, 34]` et `[1,95×, 2,8× ATR]`, couplé au *Risk-Based Sizing* par ATR et au plafond dur au-delà de `76/24` et `2,8× ATR`, borne strictement le risque de capitulation tardive.
 - [x] **Pureté et zéro régression `1m` / `live`** : calcul 100 % pur sur le snapshot `artifacts.indicators` déjà résolu, aucune modification d'état XState, d'I/O ni des horizons `< 5m`.
+
+## Revue de l'amendement du 2026-12-08 (v14 — P3) — Pente `EMA 60` `6` bougies (`30 min`) + bypass cascade `v13` & plafond d'étirement `<= 60 bps` (`ADX < 32`)
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**
+
+- [x] **Correction d'une redondance algébrique (`INV-AR20`)** : remplace la pente `EMA 60` sur `1` bougie (mathématiquement redondante avec `close > EMA 60`) par une vraie pente sur `6` bougies (`30 min`), tout en conservant le bypass `1` bougie sur les cascades `v13` (`ADX >= 36`, `DI > 1,7×`).
+- [x] **Validation multi-régime sur `10,5 jours` (`3 027` bougies × 4 paires)** : `Kaufman ER(20)` a été écarté sur preuve empirique (`+5,25 $`) au profit de `P3`, qui améliore simultanément les 4 régimes (Chop, Krach `-27 %`, Rebond `+8 %`, Boîte) et porte le PnL net de `+22,16 $` (`PF 1,07`) à **`+109,16 $` (`PF 1,70`, `WR 61,9 %`, `MaxDD 0,088 %`)** sur un large plateau stable (`P1..P6`, `C1..C8`).
+- [x] **Pureté, conformité Biome `#66` et isolation `1m` / `live` (`INV-AR21`)** : calcul 100 % pur en mémoire sans variable inutilisée, sans nouvel effet I/O ni transition XState, et strictement borné à `allowPaperShort && !isOneMinute && candles.length >= 60`.

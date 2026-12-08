@@ -538,3 +538,38 @@ En `!isOneMinute` (`>= 5m`) :
 ### 4. Vérification requise
 
 - `runTradingCycle` en `5m` sur cascade baissière forte (`ADX >= 36`, `minusDi > plusDi * 1,7`, `emaFast < emaSlow`, `24 <= RSI < 34`) : autorise l'ouverture `SELL` d'un signal momentum alors qu'elle était bloquée sous `ADX < 36`, tout en continuant de bloquer une capitulation extrême (`RSI < 24` ou `< emaSlow - 2,8 × ATR`).
+
+## Amendement 2026-12-08 (v14 — P3) — Vraie pente macro `EMA 60` sur `6` bougies (`30 min`) avec bypass cascade `v13` et plafond d'étirement anti-boîte (`<= 60 bps` sous `ADX < 32`)
+
+### 1. Constat & Preuve empirique (`3 027` bougies `5m` Hyperliquid × 4 paires / `10,5 jours` sur 4 régimes)
+
+1. **Tautologie algébrique du test de pente `EMA 60` sur `1` bougie (`t - 1`)** : par définition d'une moyenne exponentielle ($\text{EMA}_t - \text{EMA}_{t-1} = \frac{k}{1-k}(\text{close}_t - \text{EMA}_t)$), dès que `last.close > trendEma * 1,0015`, la pente sur `1` bougie est mathématiquement positive même lorsque l'`EMA 60` baisse sur `30–60 min` (cause directe de 4 des 6 faux départs `BTC`/`SOL` du `2026-12-08`, où la pente `30 min` valait `-3,6` à `-4,3 bps` contre une pente `1` barre positive).
+2. **Entrées momentum au plafond d'une boîte de compression (`BTC 05:45` & `SOL 05:00`)** : sous `ADX < 32`, des signaux `breakout`/`ema-cross` déjà étirés à `+81..+84 bps` de l'`EMA 60` entraient au sommet d'un range de `5 h` (`< 200 bps`), sans espace résiduel vers un TP à `+105 bps`.
+3. **Validation empirique sur `10,5 jours` (`28 nov. → 8 déc.`) et rejet de `Kaufman ER(20)`** :
+   - Le filtre `Kaufman ER(20)` est écarté sur preuve chiffrée (`+22,16 $ → +5,25 $`, retard à la 1re bougie de sortie de range).
+   - Le pack **`P3` (`v14`)** multiplie le PnL net `10,5 j` par **`× 4,9`** : de **`+22,16 $` (`173` trades, `WR 56,1 %`, `PF 1,07`, `MaxDD 0,142 %`, frais `50,54 $`)** à **`+109,16 $` (`+87,00 $` net, `105` trades, `WR 61,9 %`, `PF 1,70`, `MaxDD 0,088 %` `-38 %`, frais `27,37 $` `-46 %`)**, en améliorant **simultanément les 4 régimes** :
+     - `R1` Range/Chop : `+27,31 $ → +38,52 $` ;
+     - `R2` Krach `-27 %` : `-7,44 $ → +19,45 $` ;
+     - `R3` Rebond `+8,2 %` : `+37,65 $ → +73,18 $` ;
+     - `R4` Boîte du `8 déc.` : `-27,62 $ → -17,28 $` (`BTC-USD` global : `-35,67 $ → +24,64 $`, `ETH +55,00 $`, `XRP +31,66 $`).
+
+### 2. Résolution pure (`interpreter.ts`)
+
+En `!isOneMinute` (`>= 5m`), lorsque `candles.length >= 60` :
+1. **Pente `EMA 60` sur `6` bougies (`30 min`) avec bypass cascade `v13`** :
+   - Calculer la série `EMA 60` sur la fenêtre `candles` pour extraire `trendEma` (`t`), `prevTrendEma` (`t - 1`) et `lag6TrendEma` (`t - 6`).
+   - En `BUY`, la référence de pente est `prevTrendEma` si `isStrongBullCascade` (`ADX >= 36`, `plusDi > minusDi * 1,7`, `emaFast > emaSlow`), sinon `lag6TrendEma` ; l'ouverture est bloquée si `trendEma < slopeRefBuy`.
+   - En `SELL`, la référence de pente est `prevTrendEma` si `isStrongBearCascade` (`ADX >= 36`, `minusDi > plusDi * 1,7`, `emaFast < emaSlow`), sinon `lag6TrendEma` ; l'ouverture est bloquée si `trendEma > slopeRefSell`.
+2. **Plafond d'étirement anti-boîte sous `ADX < 32`** :
+   - Définir `distFromTrendEmaBps = (Math.abs(last.close - trendEma) / trendEma) * 10_000`.
+   - Lorsque `ind.trendStrength < 32 && distFromTrendEmaBps > 60`, tout signal d'ouverture momentum (`breakout` ou `ema-cross`) est ignoré.
+
+### 3. Invariants additionnels
+
+- **INV-AR20** : En `>= 5m` hors cascade `v13` (`ADX < 36` ou `DI <= 1,7×`), une mèche isolée au-dessus (resp. en dessous) d'une `EMA 60` dont la pente sur `6` bougies (`30 min`) reste négative (resp. positive) ne peut jamais déclencher d'ouverture ; en cascade confirmée `v13`, le bypass sur `1` bougie préserve la réactivité sur retournement en V.
+- **INV-AR21** : En `>= 5m` sous `ADX < 32`, aucun signal momentum (`breakout` ou `ema-cross`) ne peut ouvrir de position à plus de `60 bps` d'écart de `trendEma` ; `rsi-reversion`, les clôtures de positions ouvertes et l'horizon `ONE_MINUTE` restent intacts.
+
+### 4. Vérification requise
+
+- `runTradingCycle` en `5m` (`>= 65` bougies) : bloque un `BUY` `breakout` au-dessus de `EMA 60 * 1,0015` lorsque `trendEma < lag6TrendEma` (pente `30 min` encore baissière sous `ADX < 36`), mais l'autorise dès que la pente `30 min` est positive (ou en cascade `ADX >= 36, DI > 1,7×`).
+- `runTradingCycle` en `5m` (`>= 65` bougies) sous `ADX < 32` : bloque une ouverture momentum étirée à `> 60 bps` de `EMA 60`, tout en autorisant une cassure proche de `EMA 60` (`<= 60 bps`).
