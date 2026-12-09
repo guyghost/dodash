@@ -206,6 +206,13 @@ export interface PaperOpenPositionExitInput<
 	readonly enteredAt: number | null;
 	readonly lastCandle: PaperPolicyCandle;
 	readonly protection: PaperPositionProtection;
+	/**
+	 * Stop-loss actif à l'ouverture de la bougie courante (avant intégration
+	 * du high/low de cette même bougie dans le trailing stop). Évite qu'un
+	 * sommet intrabar ne resserre le trailing stop puis déclenche un faux
+	 * stop-loss sur la mèche basse de la même bougie.
+	 */
+	readonly wickStopLossPrice?: number;
 	readonly indicators?: PaperPolicyIndicators | null;
 	readonly leaderIndicators?: PaperPolicyIndicators | null;
 	readonly signals: readonly TSignal[];
@@ -279,8 +286,9 @@ export const evaluatePaperOpenPositionExit = <
 			: false;
 
 	if (isLongPosition) {
+		const wickSl = input.wickStopLossPrice ?? stopLossPrice;
 		const hitSlOnClose = last.close <= stopLossPrice;
-		const hitSlOnWick = isPostEntryCandle && last.low <= stopLossPrice;
+		const hitSlOnWick = isPostEntryCandle && last.low <= wickSl;
 		const hitSl = hitSlOnClose || hitSlOnWick;
 		const hitTpOnClose = !hitSl && last.close >= takeProfitPrice;
 		const hitTpOnWick =
@@ -290,8 +298,9 @@ export const evaluatePaperOpenPositionExit = <
 			last.high >= takeProfitPrice;
 
 		if (hitSl || hitTpOnClose || hitTpOnWick || leaderReversalHit) {
+			const triggeringSl = hitSlOnClose ? stopLossPrice : wickSl;
 			const reasonCode: PaperExitReasonCode = hitSl
-				? stopLossPrice > input.averagePrice
+				? triggeringSl > input.averagePrice
 					? "PAPER_TRAILING_STOP"
 					: "PAPER_STOP_LOSS"
 				: hitTpOnClose || hitTpOnWick
@@ -333,8 +342,9 @@ export const evaluatePaperOpenPositionExit = <
 	}
 
 	// SHORT position
+	const wickSl = input.wickStopLossPrice ?? stopLossPrice;
 	const hitSlOnClose = last.close >= stopLossPrice;
-	const hitSlOnWick = isPostEntryCandle && last.high >= stopLossPrice;
+	const hitSlOnWick = isPostEntryCandle && last.high >= wickSl;
 	const hitSl = hitSlOnClose || hitSlOnWick;
 	const hitTpOnClose = !hitSl && last.close <= takeProfitPrice;
 	const hitTpOnWick =
@@ -344,8 +354,9 @@ export const evaluatePaperOpenPositionExit = <
 		last.low <= takeProfitPrice;
 
 	if (hitSl || hitTpOnClose || hitTpOnWick || leaderReversalHit) {
+		const triggeringSl = hitSlOnClose ? stopLossPrice : wickSl;
 		const reasonCode: PaperExitReasonCode = hitSl
-			? stopLossPrice < input.averagePrice
+			? triggeringSl < input.averagePrice
 				? "PAPER_TRAILING_STOP"
 				: "PAPER_STOP_LOSS"
 			: hitTpOnClose || hitTpOnWick

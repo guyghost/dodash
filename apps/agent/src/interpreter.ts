@@ -476,8 +476,9 @@ export const runTradingCycle = async (
                       candleDurationMs,
                       input.configuration.risk,
                     );
+                  const priorPaperProtection = session.context.paperProtection ?? null;
                   const protection = allowPaperShort
-                    ? resolvePaperPositionProtection(session.context.paperProtection ?? null, {
+                    ? resolvePaperPositionProtection(priorPaperProtection, {
                         positionQuantity: portfolio.positionQuantity,
                         averagePrice: portfolio.averagePrice,
                         enteredAt: input.lastTradeAt,
@@ -487,6 +488,14 @@ export const runTradingCycle = async (
                         risk: effectivePaperProtectionRisk,
                       })
                     : null;
+                  const samePositionPriorStop =
+                    priorPaperProtection !== null &&
+                    protection !== null &&
+                    priorPaperProtection.side === protection.side &&
+                    priorPaperProtection.averagePrice === protection.averagePrice &&
+                    priorPaperProtection.enteredAt === protection.enteredAt
+                      ? priorPaperProtection.stopLossPrice
+                      : undefined;
                   if (allowPaperShort) {
                     await send({ type: "PAPER_PROTECTION_UPDATED", protection });
                     if (artifacts !== null) artifacts = Object.freeze({ ...artifacts, paperProtection: protection });
@@ -505,6 +514,9 @@ export const runTradingCycle = async (
                       enteredAt: input.lastTradeAt,
                       lastCandle: last,
                       protection,
+                      ...(samePositionPriorStop === undefined
+                        ? {}
+                        : { wickStopLossPrice: samePositionPriorStop }),
                       indicators: artifacts?.indicators ?? null,
                       leaderIndicators: input.leaderIndicators ?? null,
                       signals,

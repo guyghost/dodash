@@ -162,14 +162,26 @@ export const resolvePaperPositionProtection = (
 		input.risk.atrStopLossMultiple !== undefined &&
 		input.risk.atrTakeProfitMultiple !== undefined;
 	const atr = useAtr ? input.atr! : 0;
-	const stopDistance = Math.max(
+	const rawStopDistance = Math.max(
 		(input.averagePrice * input.risk.stopLossBps) / 10_000,
 		atr * (input.risk.atrStopLossMultiple ?? 0),
 	);
-	const takeDistance = Math.max(
+	const rawTakeDistance = Math.max(
 		(input.averagePrice * input.risk.takeProfitBps) / 10_000,
 		atr * (input.risk.atrTakeProfitMultiple ?? 0),
 	);
+	// Clamp distances that subtract from averagePrice so stopLossPrice (LONG)
+	// and takeProfitPrice (SHORT) always remain strictly positive (> 0),
+	// even when takeProfitBps >= 10_000 or ATR is very large.
+	const maxSubtractDistance = input.averagePrice * 0.9999;
+	const stopDistance =
+		side === "LONG"
+			? Math.min(rawStopDistance, maxSubtractDistance)
+			: rawStopDistance;
+	const takeDistance =
+		side === "SHORT"
+			? Math.min(rawTakeDistance, maxSubtractDistance)
+			: rawTakeDistance;
 	const extremePrice =
 		side === "LONG"
 			? Math.max(

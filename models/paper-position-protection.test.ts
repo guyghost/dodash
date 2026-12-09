@@ -134,6 +134,20 @@ describe("durable paper position protection", () => {
 		expect(custom?.stopLossPrice).toBeGreaterThanOrEqual(100.15);
 	});
 
+	it("clamps short takeProfitDistance and long stopDistance to remain strictly positive even for >= 10_000 bps", () => {
+		const shortPlan = resolvePaperPositionProtection(null, {
+			positionQuantity: -1,
+			averagePrice: 100,
+			enteredAt: 1_000,
+			candles: [{ start: 2_000, high: 100.1, low: 99.9, close: 100 }],
+			risk: { stopLossBps: 50, takeProfitBps: 10_000 },
+		});
+		expect(shortPlan).not.toBeNull();
+		expect(shortPlan?.stopLossPrice).toBeCloseTo(100.5);
+		expect(shortPlan?.takeProfitPrice).toBeGreaterThan(0);
+		expect(shortPlan?.takeProfitPrice).toBeLessThan(100);
+	});
+
 	it.each([1, -1])(
 		"does not prematurely tighten initial stopLossPrice when ATR decreases before trailing activates (v10 INV-AR11) for quantity %s",
 		(quantity) => {

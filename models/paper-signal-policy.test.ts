@@ -277,6 +277,32 @@ describe("models/paper-signal-policy", () => {
 			});
 		});
 
+		it("does not trigger a same-bar wick stop from a stop tightened by that same bar's high (uses wickStopLossPrice)", () => {
+			// Prior stop at open was 99.0; current candle rallied to 100.9 (tightening protection.stopLossPrice to 100.4)
+			// while dipping only to 99.6 (> 99.0, < 100.4) and closing at 100.7.
+			const decision = evaluatePaperOpenPositionExit({
+				productId: "ETH-USD",
+				timeframeMs: FIVE_MIN,
+				positionQuantity: 1,
+				averagePrice: 100,
+				enteredAt: 1_000_000,
+				lastCandle: {
+					start: 1_000_000,
+					open: 100.1,
+					high: 100.9,
+					low: 99.6,
+					close: 100.7,
+				},
+				protection: makeLongProtection({
+					extremePrice: 100.9,
+					stopLossPrice: 100.4,
+				}),
+				wickStopLossPrice: 99.0,
+				signals: [],
+			});
+			expect(decision.kind).toBe("FILTER_SIGNALS");
+		});
+
 		it("triggers PAPER_LEADER_REVERSAL on BTC reversal for altcoins", () => {
 			const decision = evaluatePaperOpenPositionExit({
 				productId: "ETH-USD",

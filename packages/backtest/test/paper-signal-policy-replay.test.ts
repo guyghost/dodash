@@ -342,4 +342,28 @@ describe("packages/backtest paper-signal-policy parity (INV-PSP5)", () => {
 		expect(result.value.trades).toHaveLength(0);
 		expect(result.value.finalPortfolio.positionQuantity).toBe(0);
 	}, 15_000);
+
+	it("rejects allowShort combined with long-only protectiveExit fail-closed", async () => {
+		const candles = Array.from({ length: 20 }, (_, i) =>
+			makeCandle(i, 100, 101, 99, 100.5),
+		);
+		const result = await replayBacktest(
+			candles,
+			baseConfig(makeRegistry(() => []), {
+				protectiveExit: {
+					mode: "FIXED_BPS",
+					stopLossBps: 50,
+					takeProfitBps: 150,
+				},
+				paperSignalPolicy: {
+					enabled: true,
+					allowShort: true,
+				},
+			}),
+		);
+		expect(result.ok).toBe(false);
+		if (!result.ok) {
+			expect(result.error.code).toBe("INVALID_BACKTEST_CONFIG");
+		}
+	});
 });

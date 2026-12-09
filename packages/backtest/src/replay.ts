@@ -136,6 +136,8 @@ export interface BacktestConfig {
     readonly enabled: true;
     readonly allowShort?: boolean;
     readonly executionStyle?: "MARKET" | "LIMIT_PASSIVE";
+    /** Fenêtre glissante de bougies alignée sur `configuration.candleLimit` du runtime (défaut 200). */
+    readonly candleLimit?: number;
     readonly policy?: Partial<PaperSignalPolicyConfig>;
     readonly protectionOptions?: Partial<PaperPositionProtectionOptions>;
     readonly leaderIndicatorsByStart?: Readonly<
@@ -244,6 +246,14 @@ const validConfig = (config: BacktestConfig): boolean =>
   (config.regimeConditionalSizing === undefined ||
     (isValidRegimeConditionalSizingPolicy(config.regimeConditionalSizing) &&
       config.regimeFilter !== undefined)) &&
+  !(
+    config.paperSignalPolicy?.allowShort === true &&
+    config.protectiveExit !== undefined &&
+    config.protectiveExit.mode !== "NONE"
+  ) &&
+  (config.paperSignalPolicy?.candleLimit === undefined ||
+    (Number.isSafeInteger(config.paperSignalPolicy.candleLimit) &&
+      config.paperSignalPolicy.candleLimit > 0)) &&
   (config.regimePermissions === undefined ||
     (isValidRegimePermissions(config.regimePermissions) &&
       config.regimeFilter !== undefined)) &&
@@ -407,10 +417,12 @@ export const replayBacktest = async (
     ? config.paperSignalPolicy
     : null;
   const allowPaperShort = paperPolicy?.allowShort === true;
+  const paperCandleLimit = paperPolicy?.candleLimit ?? 200;
   const effectiveBroker: PaperBrokerConfig = allowPaperShort
     ? { ...config.broker, allowShort: true }
     : config.broker;
   let paperProtection: PaperPositionProtection | null = null;
+  let paperPositionEnteredAt: number | null = null;
   const signalDiagnosticObservations: SignalDiagnosticObservation[] = [];
   const allocationDiagnosticObservations: AllocationDiagnosticObservation[] = [];
   const regimePolicy = config.regimeFilter ?? null;
@@ -652,23 +664,37 @@ export const replayBacktest = async (
               config.risk,
               paperPolicy.policy,
             );
-            paperProtection =
-              portfolio.positionQuantity !== 0 && portfolio.averagePrice > 0
-                ? resolvePaperPositionProtection(null, {
-                    positionQuantity: portfolio.positionQuantity,
-                    averagePrice: portfolio.averagePrice,
-                    enteredAt: executionCandle.start,
-                    candles: [executionCandle],
-                    timeframeMs: config.intervalMs,
-                    ...(previousIndicators?.atr === undefined
-                      ? {}
-                      : { atr: previousIndicators.atr }),
-                    risk: effectiveProtectionRisk,
-                    ...(paperPolicy.protectionOptions === undefined
-                      ? {}
-                      : { options: paperPolicy.protectionOptions }),
-                  })
-                : null;
+            if (portfolio.positionQuantity !== 0 && portfolio.averagePrice > 0) {
+              // INV-PSP2 : l'horodatage d'entrée est la clôture de la bougie
+              // d'exécution afin que la bougie d'entrée ne soit jamais classée
+              // post-entrée sur ses mèches.
+              paperPositionEnteredAt = executionCandle.start + config.intervalMs;
+              const anchorPrice = execution.value.trade.fill.price;
+              paperProtection = resolvePaperPositionProtection(null, {
+                positionQuantity: portfolio.positionQuantity,
+                averagePrice: portfolio.averagePrice,
+                enteredAt: paperPositionEnteredAt,
+                candles: [
+                  {
+                    start: executionCandle.start,
+                    high: anchorPrice,
+                    low: anchorPrice,
+                    close: anchorPrice,
+                  },
+                ],
+                timeframeMs: config.intervalMs,
+                ...(previousIndicators?.atr === undefined
+                  ? {}
+                  : { atr: previousIndicators.atr }),
+                risk: effectiveProtectionRisk,
+                ...(paperPolicy.protectionOptions === undefined
+                  ? {}
+                  : { options: paperPolicy.protectionOptions }),
+              });
+            } else {
+              paperPositionEnteredAt = null;
+              paperProtection = null;
+            }
           }
 
           if (activeProtectivePolicy !== null) {
@@ -919,17 +945,21 @@ export const replayBacktest = async (
       | undefined;
 
     if (paperPolicy !== null) {
-      const candlePrefix = validated.value.slice(0, index + 1);
+      const candleWindow = validated.value.slice(
+        Math.max(0, index + 1 - paperCandleLimit),
+        index + 1,
+      );
       const effectiveProtectionRisk = resolveEffectivePaperProtectionRisk(
         config.intervalMs,
         config.risk,
         paperPolicy.policy,
       );
-      paperProtection = resolvePaperPositionProtection(paperProtection, {
+      const priorPaperProtection = paperProtection;
+      paperProtection = resolvePaperPositionProtection(priorPaperProtection, {
         positionQuantity: portfolio.positionQuantity,
         averagePrice: portfolio.averagePrice,
-        enteredAt: lastTradeAt,
-        candles: candlePrefix,
+        enteredAt: paperPositionEnteredAt,
+        candles: candleWindow,
         timeframeMs: config.intervalMs,
         ...(indicatorResult.value.atr === undefined
           ? {}
@@ -939,6 +969,14 @@ export const replayBacktest = async (
           ? {}
           : { options: paperPolicy.protectionOptions }),
       });
+      const samePositionPriorStop =
+        priorPaperProtection !== null &&
+        paperProtection !== null &&
+        priorPaperProtection.side === paperProtection.side &&
+        priorPaperProtection.averagePrice === paperProtection.averagePrice &&
+        priorPaperProtection.enteredAt === paperProtection.enteredAt
+          ? priorPaperProtection.stopLossPrice
+          : undefined;
 
       const leaderIndicators =
         paperPolicy.leaderIndicatorsByStart?.[candle.start] ?? null;
@@ -955,9 +993,12 @@ export const replayBacktest = async (
           timeframeMs: config.intervalMs,
           positionQuantity: portfolio.positionQuantity,
           averagePrice: portfolio.averagePrice,
-          enteredAt: lastTradeAt,
+          enteredAt: paperPositionEnteredAt,
           lastCandle: candle,
           protection: paperProtection,
+          ...(samePositionPriorStop === undefined
+            ? {}
+            : { wickStopLossPrice: samePositionPriorStop }),
           indicators: indicatorResult.value,
           leaderIndicators,
           signals: gatedSignals,
@@ -989,7 +1030,7 @@ export const replayBacktest = async (
           triggeredAt: candle.start + config.intervalMs,
           lastTradeAt,
           riskCooldownMs: config.risk.cooldownMs,
-          candles: candlePrefix,
+          candles: candleWindow,
           indicators: indicatorResult.value,
           previousIndicators,
           leaderIndicators,
@@ -1018,7 +1059,7 @@ export const replayBacktest = async (
       }
 
       const bounds = computePaperRiskBasedAllocationBounds({
-        allowPaperShort: true,
+        allowPaperShort,
         cash: portfolio.cash,
         positionQuantity: portfolio.positionQuantity,
         lastClose: candle.close,
