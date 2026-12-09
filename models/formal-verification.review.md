@@ -58,3 +58,20 @@ Le découpage respecte intégralement `AGENTS.md` : les preuves mathématiques
 verrouillent les invariants que les tests unitaires ne peuvent qu'échantillonner,
 l'oracle exécutable empêche toute divergence entre Lean et TypeScript, et le
 runtime Cloudflare reste intact. **GO pour implémentation.**
+
+## Amendement 2026-12-09 — Revue `DodashFormal.PaperProtection`
+
+Statut : APPROUVÉ
+
+| Cas / Propriété | Invariant | Théorème Lean (`DodashFormal.PaperProtection`) |
+| --- | --- | --- |
+| Monotonie croissante du stop-loss `long` | INV-PSP1 | `long_stop_monotonic` |
+| Monotonie décroissante du stop-loss `short` | INV-PSP1 | `short_stop_monotonic` |
+| Monotonie croissante du prix extrême `long` | INV-PSP1 | `long_extreme_monotonic` |
+| Monotonie décroissante du prix extrême `short` | INV-PSP1 | `short_extreme_monotonic` |
+| Priorité stricte du SL sur TP sur mèche post-entrée `long` | INV-PSP4 | `wick_sl_priority_long` |
+| Priorité stricte du SL sur TP sur mèche post-entrée `short` | INV-PSP4 | `wick_sl_priority_short` |
+| Neutralisation des mèches sur bougie d'entrée `long` (`close` entre `sl` et `tp`) | INV-PSP4 | `entry_candle_no_wick_exit` |
+
+- **Hygiène & compilation** : `0 sorry`, `0 axiom`, `0 admit`, `0 unsafe`, compilation stricte avec `warningAsError = true` et vérification via `pnpm verify:formal`.
+- **Périmètre** : aucune modification du runtime TypeScript ni de la surface publique (`scripts/public-exports.json`).
