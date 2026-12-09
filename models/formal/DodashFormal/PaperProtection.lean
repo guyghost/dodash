@@ -131,4 +131,56 @@ theorem entry_candle_no_wick_exit
   have hNotTp : ¬ (close ≥ tp) := by omega
   simp [hNotSl, hNotTp]
 
+inductive OrderType where
+  | market
+  | limit
+  deriving DecidableEq, Repr
+
+inductive OrderSide where
+  | buy
+  | sell
+  deriving DecidableEq, Repr
+
+/-- INV-PSP8 & INV-PSP9 : condition de traversée intrabar pour les ordres
+    `LIMIT_PASSIVE` en backtest. -/
+def evaluatePassiveLimitFill
+    (orderType : OrderType)
+    (side : OrderSide)
+    (limitPrice low high : Int) : Bool :=
+  match orderType with
+  | .market => true
+  | .limit =>
+    if limitPrice ≤ 0 then false
+    else
+      match side with
+      | .buy => decide (low ≤ limitPrice)
+      | .sell => decide (high ≥ limitPrice)
+
+/-- Théorème 8 (INV-PSP8) : un ordre `MARKET` est toujours admis à l'exécution. -/
+theorem market_order_always_fills (side : OrderSide) (limitPrice low high : Int) :
+    evaluatePassiveLimitFill .market side limitPrice low high = true := by
+  rfl
+
+/-- Théorème 9 (INV-PSP8/INV-PSP9) : un ordre `LIMIT BUY` n'est jamais rempli
+    si `low > limitPrice`. -/
+theorem limit_buy_requires_low_cross
+    (limitPrice low high : Int)
+    (hNotCrossed : low > limitPrice) :
+    evaluatePassiveLimitFill .limit .buy limitPrice low high = false := by
+  dsimp only [evaluatePassiveLimitFill]
+  split
+  · rfl
+  · simp [show ¬ (low ≤ limitPrice) by omega]
+
+/-- Théorème 10 (INV-PSP8/INV-PSP9) : un ordre `LIMIT SELL` n'est jamais rempli
+    si `high < limitPrice`. -/
+theorem limit_sell_requires_high_cross
+    (limitPrice low high : Int)
+    (hNotCrossed : high < limitPrice) :
+    evaluatePassiveLimitFill .limit .sell limitPrice low high = false := by
+  dsimp only [evaluatePassiveLimitFill]
+  split
+  · rfl
+  · simp [show ¬ (high ≥ limitPrice) by omega]
+
 end DodashFormal.PaperProtection

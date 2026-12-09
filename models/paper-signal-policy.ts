@@ -740,3 +740,60 @@ export const computePaperRiskBasedAllocationBounds = (
 		effectiveMaxDecisionNotional,
 	});
 };
+
+export interface PaperPassiveLimitFillInput {
+	readonly orderType: "MARKET" | "LIMIT";
+	readonly side: "BUY" | "SELL";
+	readonly limitPrice: number | null;
+	readonly executionCandle: {
+		readonly open: number;
+		readonly high: number;
+		readonly low: number;
+		readonly close: number;
+	};
+}
+
+export type PaperPassiveLimitFillDecision =
+	| { readonly filled: true; readonly fillPrice: number | null }
+	| {
+			readonly filled: false;
+			readonly reason: "LIMIT_NOT_CROSSED" | "INVALID_LIMIT_PRICE";
+	  };
+
+/**
+ * INV-PSP8 & INV-PSP9 : condition de traversée intrabar pour un ordre
+ * `LIMIT_PASSIVE` en simulation. Un ordre `MARKET` est toujours rempli ; un
+ * ordre `LIMIT` n'est rempli que si la bougie d'exécution touche `limitPrice`
+ * (`low <= limitPrice` pour BUY, `high >= limitPrice` pour SELL).
+ */
+export const evaluatePaperPassiveLimitFill = (
+	input: PaperPassiveLimitFillInput,
+): PaperPassiveLimitFillDecision => {
+	if (input.orderType === "MARKET") {
+		return Object.freeze({ filled: true as const, fillPrice: null });
+	}
+	if (
+		input.limitPrice === null ||
+		!Number.isFinite(input.limitPrice) ||
+		input.limitPrice <= 0
+	) {
+		return Object.freeze({
+			filled: false as const,
+			reason: "INVALID_LIMIT_PRICE" as const,
+		});
+	}
+	const crossed =
+		input.side === "BUY"
+			? input.executionCandle.low <= input.limitPrice
+			: input.executionCandle.high >= input.limitPrice;
+	if (!crossed) {
+		return Object.freeze({
+			filled: false as const,
+			reason: "LIMIT_NOT_CROSSED" as const,
+		});
+	}
+	return Object.freeze({
+		filled: true as const,
+		fillPrice: input.limitPrice,
+	});
+};

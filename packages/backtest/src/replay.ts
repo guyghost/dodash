@@ -27,6 +27,7 @@ import {
   computePaperRiskBasedAllocationBounds,
   createExecutionSchedule,
   evaluatePaperOpenPositionExit,
+  evaluatePaperPassiveLimitFill,
   extractBacktestDiagnosticSamples,
   filterPaperEntrySignals,
   isCalibratedStrategyId,
@@ -622,6 +623,15 @@ export const replayBacktest = async (
                 config.minNetQuantity,
               );
           if (order === null) continue;
+          if (paperPolicy !== null) {
+            const fillCheck = evaluatePaperPassiveLimitFill({
+              orderType: order.type,
+              side: order.side,
+              limitPrice: order.limitPrice,
+              executionCandle,
+            });
+            if (!fillCheck.filled) continue;
+          }
           const execution = executePaperOrder(
             portfolio,
             order,

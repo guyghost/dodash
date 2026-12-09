@@ -279,4 +279,67 @@ describe("packages/backtest paper-signal-policy parity (INV-PSP5)", () => {
 		// Without paperSignalPolicy, full requested notional (~$2,525) is filled without 6 bps cap
 		expect(result.value.trades[0]!.fill.quantity).toBeCloseTo(25);
 	}, 15_000);
+
+	it("does not fill a LIMIT_PASSIVE BUY order when the execution candle never crosses limitPrice (INV-PSP8/INV-PSP9)", async () => {
+		const candles: Candle[] = [];
+		let price = 100;
+		for (let i = 0; i < 20; i += 1) {
+			const delta = i % 3 === 2 ? -0.15 : 0.25;
+			const open = price;
+			const close = price + delta;
+			candles.push(
+				makeCandle(
+					i,
+					open,
+					Math.max(open, close) + 0.08,
+					Math.min(open, close) - 0.08,
+					close,
+				),
+			);
+			price = close;
+		}
+		// Candle 20: BUY signal fires here with syntheticPassiveHalfSpreadBps = 50 -> limitPrice = close * 0.995
+		const c20Close = price - 0.05;
+		candles.push(makeCandle(20, price, price + 0.05, c20Close - 0.05, c20Close));
+		// Candle 21: gaps up and stays strictly above limitPrice (low = c20Close > c20Close * 0.995)
+		candles.push(
+			makeCandle(21, c20Close + 0.2, c20Close + 0.5, c20Close, c20Close + 0.4),
+		);
+
+		const registry = makeRegistry((prefix) => {
+			if (prefix.length === 21) {
+				const buy = createSignal({
+					strategyId: "ema-cross",
+					productId,
+					side: "BUY",
+					confidence: 1,
+					suggestedSize: 20,
+					reasonCode: "EMA_CROSS_UP",
+				});
+				return buy.ok ? [buy.value] : [];
+			}
+			return [];
+		});
+
+		const result = await replayBacktest(
+			candles,
+			baseConfig(registry, {
+				paperSignalPolicy: {
+					enabled: true,
+					allowShort: true,
+					executionStyle: "LIMIT_PASSIVE",
+					policy: {
+						climaxRsiHighMultiMinute: 85,
+						climaxAtrMultMultiMinute: 4,
+						syntheticPassiveHalfSpreadBps: 50,
+					},
+				},
+			}),
+		);
+
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.value.trades).toHaveLength(0);
+		expect(result.value.finalPortfolio.positionQuantity).toBe(0);
+	}, 15_000);
 });

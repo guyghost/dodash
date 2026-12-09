@@ -124,3 +124,57 @@ export const computePaperRiskBasedAllocationBounds = (
 6. `normalizePaperPositionProtection` :
    - Rejette `stopLossPrice <= 0`, `takeProfitPrice <= 0`, et `takeProfitPrice` inversé par rapport à `averagePrice`.
    - Supporte `options` personnalisées dans `resolvePaperPositionProtection`.
+
+## Amendement 2026-12-09 — Condition de traversée pour les ordres `LIMIT_PASSIVE`
+
+### Constat
+
+Lors du backtest `packages/backtest/src/replay.ts` avec `executionStyle: "LIMIT_PASSIVE"`, un ordre `LIMIT` placé à `bestBid` (BUY) ou `bestAsk` (SELL) était exécuté inconditionnellement à `limitPrice` sur la bougie suivante, même lorsque le marché n'atteignait jamais `limitPrice`. En conséquence, élargir `syntheticPassiveHalfSpreadBps` améliorait artificiellement le PnL simulé.
+
+### Résolution pure
+
+```ts
+export interface PaperPassiveLimitFillInput {
+  readonly orderType: "MARKET" | "LIMIT";
+  readonly side: "BUY" | "SELL";
+  readonly limitPrice: number | null;
+  readonly executionCandle: {
+    readonly open: number;
+    readonly high: number;
+    readonly low: number;
+    readonly close: number;
+  };
+}
+
+export type PaperPassiveLimitFillDecision =
+  | { readonly filled: true; readonly fillPrice: number | null }
+  | {
+      readonly filled: false;
+      readonly reason: "LIMIT_NOT_CROSSED" | "INVALID_LIMIT_PRICE";
+    };
+
+export const evaluatePaperPassiveLimitFill = (
+  input: PaperPassiveLimitFillInput,
+): PaperPassiveLimitFillDecision => ...;
+```
+
+- `MARKET` ⇒ `{ filled: true, fillPrice: null }` (exécution au prix d'ouverture de la bougie d'exécution).
+- `LIMIT` avec `limitPrice` absent ou `<= 0` ou non fini ⇒ `{ filled: false, reason: "INVALID_LIMIT_PRICE" }`.
+- `LIMIT` `BUY` ⇒ rempli ssi `executionCandle.low <= limitPrice` (`{ filled: true, fillPrice: limitPrice }`), sinon `{ filled: false, reason: "LIMIT_NOT_CROSSED" }`.
+- `LIMIT` `SELL` ⇒ rempli ssi `executionCandle.high >= limitPrice` (`{ filled: true, fillPrice: limitPrice }`), sinon `{ filled: false, reason: "LIMIT_NOT_CROSSED" }`.
+- Un ordre `LIMIT` non rempli sur la bougie d'exécution expire (pas de carnet fantôme persistant).
+
+### Invariants ajoutés
+
+8. **INV-PSP8 (Traversée obligatoire `LIMIT_PASSIVE`)** : aucun ordre `LIMIT` ne peut être exécuté en backtest si la bougie d'exécution ne touche pas `limitPrice` (`low <= limitPrice` pour BUY, `high >= limitPrice` pour SELL).
+9. **INV-PSP9 (Suppression du biais de spread croissant)** : placer une limite hors de l'enveloppe `[low, high]` de la bougie d'exécution produit systématiquement `LIMIT_NOT_CROSSED`.
+
+### Vérification requise (amendement)
+
+- `evaluatePaperPassiveLimitFill` :
+  - `MARKET` toujours rempli (`filled: true, fillPrice: null`).
+  - `LIMIT` invalide (`null`, `0`, `-1`, `NaN`) ⇒ `INVALID_LIMIT_PRICE`.
+  - `LIMIT BUY` : `low <= limitPrice` ⇒ rempli ; `low > limitPrice` ⇒ `LIMIT_NOT_CROSSED`.
+  - `LIMIT SELL` : `high >= limitPrice` ⇒ rempli ; `high < limitPrice` ⇒ `LIMIT_NOT_CROSSED`.
+- `packages/backtest/src/replay.ts` : un ordre `LIMIT_PASSIVE` dont `limitPrice` n'est pas touché par la bougie d'exécution suivante ne génère aucun fill.
+

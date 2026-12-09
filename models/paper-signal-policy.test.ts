@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	computePaperRiskBasedAllocationBounds,
 	evaluatePaperOpenPositionExit,
+	evaluatePaperPassiveLimitFill,
 	filterPaperEntrySignals,
 	resolveEffectivePaperProtectionRisk,
 	resolvePaperPassiveBook,
@@ -416,6 +417,78 @@ describe("models/paper-signal-policy", () => {
 			});
 			expect(flatBounds.freeCollateral).toBe(10_000);
 			expect(flatBounds.effectiveMaxDecisionNotional).toBeCloseTo(1_200);
+		});
+	});
+
+	describe("evaluatePaperPassiveLimitFill (INV-PSP8 & INV-PSP9)", () => {
+		const candle = { open: 100, high: 100.5, low: 99.5, close: 100.2 };
+
+		it("always admits MARKET orders", () => {
+			expect(
+				evaluatePaperPassiveLimitFill({
+					orderType: "MARKET",
+					side: "BUY",
+					limitPrice: null,
+					executionCandle: candle,
+				}),
+			).toEqual({ filled: true, fillPrice: null });
+		});
+
+		it("rejects LIMIT orders with missing or non-positive limitPrice", () => {
+			expect(
+				evaluatePaperPassiveLimitFill({
+					orderType: "LIMIT",
+					side: "BUY",
+					limitPrice: null,
+					executionCandle: candle,
+				}),
+			).toEqual({ filled: false, reason: "INVALID_LIMIT_PRICE" });
+			expect(
+				evaluatePaperPassiveLimitFill({
+					orderType: "LIMIT",
+					side: "SELL",
+					limitPrice: 0,
+					executionCandle: candle,
+				}),
+			).toEqual({ filled: false, reason: "INVALID_LIMIT_PRICE" });
+		});
+
+		it("fills LIMIT BUY iff executionCandle.low <= limitPrice", () => {
+			expect(
+				evaluatePaperPassiveLimitFill({
+					orderType: "LIMIT",
+					side: "BUY",
+					limitPrice: 99.5,
+					executionCandle: candle,
+				}),
+			).toEqual({ filled: true, fillPrice: 99.5 });
+			expect(
+				evaluatePaperPassiveLimitFill({
+					orderType: "LIMIT",
+					side: "BUY",
+					limitPrice: 99.49,
+					executionCandle: candle,
+				}),
+			).toEqual({ filled: false, reason: "LIMIT_NOT_CROSSED" });
+		});
+
+		it("fills LIMIT SELL iff executionCandle.high >= limitPrice", () => {
+			expect(
+				evaluatePaperPassiveLimitFill({
+					orderType: "LIMIT",
+					side: "SELL",
+					limitPrice: 100.5,
+					executionCandle: candle,
+				}),
+			).toEqual({ filled: true, fillPrice: 100.5 });
+			expect(
+				evaluatePaperPassiveLimitFill({
+					orderType: "LIMIT",
+					side: "SELL",
+					limitPrice: 100.51,
+					executionCandle: candle,
+				}),
+			).toEqual({ filled: false, reason: "LIMIT_NOT_CROSSED" });
 		});
 	});
 });

@@ -14,3 +14,12 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**
 
 - En mode `LIMIT_PASSIVE` paper sans carnet réel, `syntheticHalfSpreadBps` vaut `0` par défaut afin de préserver la rétrocompatibilité stricte des scénarios existants ; les campagnes exigeant une simulation de spread passif peuvent le configurer explicitement.
 - L'ordre intrabar exact entre un plus-bas et un plus-haut sur une même bougie OHLCV étant inconnu, la règle *worst-case first* (SL prioritaire) est volontairement conservatrice.
+
+## Revue de l'amendement du 2026-12-09 — Condition de traversée `LIMIT_PASSIVE`
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**
+
+- **Réalisme d'exécution (INV-PSP8, INV-PSP9)** : exiger `low <= limitPrice` (BUY) et `high >= limitPrice` (SELL) sur la bougie d'exécution élimine le paradoxe observé en backtest où un demi-spread synthétique plus large améliorait le PnL sans risque de non-exécution.
+- **Expiration sur 1 bougie** : ne pas conserver d'ordres limites non remplis sur les bougies ultérieures garantit la cohérence avec le cycle sans état d'ordre reposant du runtime paper.
+- **Complémentarité avec `INV-PSP1`** : les sorties stop-loss restent forcées en `MARKET`, donc jamais bloquées par la condition de traversée limite.
+
