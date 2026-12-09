@@ -68,7 +68,7 @@ const sourceFiles = execFileSync("git", ["ls-files", "-z"], {
 	.split("\0")
 	.filter(Boolean);
 const inputSha256 = createHash("sha256")
-	.update(sourceFiles.map((p) => p + "\0" + hash(join(root, p))).join("\n"))
+	.update(sourceFiles.map((p) => `${p}\0${hash(join(root, p))}`).join("\n"))
 	.digest("hex");
 const { configPath: dashboardConfigPath, worker: dashboardWorker } =
 	await loadPaperWorkerConfig("dashboard");
@@ -113,7 +113,7 @@ if (process.argv.includes("--prepare")) {
 		run([
 			"node_modules/typescript/bin/tsc",
 			"-p",
-			pkg + "/tsconfig.build.json",
+			`${pkg}/tsconfig.build.json`,
 		]);
 	run(["node_modules/vite/bin/vite.js", "build"], join(root, "apps/dashboard"));
 	run(["scripts/prepare-sites-build.mjs"], join(root, "apps/dashboard"));
@@ -132,7 +132,7 @@ if (process.argv.includes("--prepare")) {
 	});
 	writeFileSync(
 		provenancePath,
-		JSON.stringify(
+		`${JSON.stringify(
 			{
 				gitSha,
 				inputSha256,
@@ -150,7 +150,7 @@ if (process.argv.includes("--prepare")) {
 			},
 			null,
 			2,
-		) + "\n",
+		)}\n`,
 		{ flag: "wx" },
 	);
 }
@@ -263,5 +263,5 @@ const manifest = {
 	config: "cloudflare.config.ts (mode: paper) only",
 	workers,
 };
-writeFileSync(output, JSON.stringify(manifest, null, 2) + "\n", { flag: "wx" });
+writeFileSync(output, `${JSON.stringify(manifest, null, 2)}\n`, { flag: "wx" });
 console.log(output);

@@ -131,5 +131,5 @@ console.log("\n=== RATE_LIMITED PAR HEURE UTC (profil horaire) ===");
 console.table(rows(`SELECT toHour(timestamp) AS heure_utc, sum(blob6 = 'RATE_LIMITED') AS rl, count() AS cycles FROM ${DATASET} WHERE ${WHERE} GROUP BY heure_utc ORDER BY heure_utc`));
 
 function utc(ms) {
-  return new Date(ms).toISOString().replace("T", " ").slice(0, 16) + "Z";
+  return `${new Date(ms).toISOString().replace("T", " ").slice(0, 16)}Z`;
 }

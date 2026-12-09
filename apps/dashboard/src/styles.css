@@ -537,18 +537,6 @@ body {
   text-overflow: ellipsis;
 }
 
-.metric.blue-text strong {
-  color: var(--role-blue);
-}
-
-.metric.green-text strong {
-  color: var(--role-mint);
-}
-
-.metric.red-text strong {
-  color: var(--role-red);
-}
-
 .wallet-card {
   display: flex;
   flex-wrap: wrap;
@@ -912,6 +900,18 @@ body {
 .kpi-cell strong {
   font-size: 0.84rem;
   color: var(--fg-primary);
+}
+
+.metric.blue-text strong {
+  color: var(--role-blue);
+}
+
+.metric.green-text strong {
+  color: var(--role-mint);
+}
+
+.metric.red-text strong {
+  color: var(--role-red);
 }
 
 .performance-split {

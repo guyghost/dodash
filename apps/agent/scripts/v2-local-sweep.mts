@@ -123,14 +123,14 @@ for (let i = 0; i < referenceCandles.length; i += 48) {
 				: "PENDING";
 		appendFileSync(
 			OUT,
-			JSON.stringify({
+			`${JSON.stringify({
 				candleClosedAt: C,
 				observedAt: Date.now(),
 				bias: trend.bias,
 				probability: trend.probability,
 				thresholdBps: features.thresholdBps,
 				outcome,
-			}) + "\n",
+			})}\n`,
 		);
 		collected++;
 	}

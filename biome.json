@@ -1,55 +1,67 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.10/schema.json",
-  "files": {
-    "includes": [
-      "**",
-      "!!docs/analysis/evidence-paper-2026-10-08/market-data-tail-2026-10-07T2240-2308.json"
-    ]
-  },
-  "vcs": {
-    "enabled": true,
-    "clientKind": "git",
-    "useIgnoreFile": true
-  },
-  "linter": {
-    "enabled": true,
-    "rules": {
-      "recommended": true,
-      "style": {
-        "noNonNullAssertion": "off"
-      },
-      "complexity": {
-        "useLiteralKeys": "off"
-      },
-      "correctness": {
-        "noUnusedImports": "error",
-        "noUnusedVariables": "error"
-      },
-      "nursery": {
-        "noFloatingPromises": "error",
-        "noMisusedPromises": "error"
-      }
-    }
-  },
-  "overrides": [
-    {
-      "includes": ["**/.agents/**"],
-      "linter": { "enabled": false },
-      "formatter": { "enabled": false }
-    },
-    {
-      "includes": ["**/worker-configuration.d.ts"],
-      "linter": { "enabled": false }
-    },
-    {
-      "includes": ["**/*.test.ts", "**/*.test.tsx"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noExportsInTest": "off"
-          }
-        }
-      }
-    }
-  ]
+	"$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
+	"files": {
+		"includes": [
+			"**",
+			"!!docs/analysis/evidence-paper-2026-10-08/market-data-tail-2026-10-07T2240-2308.json",
+			"!!docs/analysis/evidence-backtest-daily-long-2026-10-09/job--BTC-USD.json",
+			"!!docs/analysis/evidence-backtest-daily-long-2026-10-09/job--ETH-USD.json"
+		]
+	},
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"style": {
+				"noNonNullAssertion": "off"
+			},
+			"complexity": {
+				"useLiteralKeys": "off"
+			},
+			"correctness": {
+				"noUnusedImports": "error",
+				"noUnusedVariables": "error"
+			},
+			"nursery": {
+				"noFloatingPromises": "error",
+				"noMisusedPromises": "error"
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["**/.agents/**"],
+			"linter": { "enabled": false },
+			"formatter": { "enabled": false }
+		},
+		{
+			"includes": ["**/worker-configuration.d.ts"],
+			"linter": { "enabled": false }
+		},
+		{
+			"includes": ["**/*.test.ts", "**/*.test.tsx"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noExportsInTest": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["docs/analysis/**/*.mjs"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noUndeclaredEnvVars": "off"
+					}
+				}
+			}
+		}
+	]
 }
