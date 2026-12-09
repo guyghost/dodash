@@ -46,9 +46,14 @@ jobs:
       - name: Run the pre-push quality gate
         run: pnpm verify:push
       - name: Install pinned Lean 4 toolchain
+        shell: bash
         run: |
+          set -euo pipefail
           TOOLCHAIN="$(tr -d '[:space:]' < models/formal/lean-toolchain)"
-          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --no-modify-path --default-toolchain "$TOOLCHAIN"
+          INSTALLER="$(mktemp)"
+          trap 'rm -f "$INSTALLER"' EXIT
+          curl --proto '=https' --tlsv1.2 -fsSL https://elan.lean-lang.org/elan-init.sh -o "$INSTALLER"
+          sh "$INSTALLER" -y --no-modify-path --default-toolchain "$TOOLCHAIN"
           printf '%s\n' "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Run Lean 4 formal proofs and TypeScript conformance oracle
         run: pnpm verify:formal

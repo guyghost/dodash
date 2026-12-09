@@ -112,24 +112,31 @@ def validSnapshot (s : RiskSnapshot) : Bool :=
 
 def isPositionReducingOrder (intent : OrderIntent) (currentPositionQuantity : Int) : Bool :=
   match intent.side with
-  | .SELL => decide (currentPositionQuantity > 0 ∧ intent.quantity ≤ currentPositionQuantity)
-  | .BUY => decide (currentPositionQuantity < 0 ∧ intent.quantity ≤ absInt currentPositionQuantity)
+  | .SELL =>
+    decide (currentPositionQuantity > 0 ∧ intent.quantity > 0 ∧ intent.quantity ≤ currentPositionQuantity)
+  | .BUY =>
+    decide (currentPositionQuantity < 0 ∧ intent.quantity > 0 ∧ intent.quantity ≤ absInt currentPositionQuantity)
 
 def cooldownActive (lastTradeAt : Option Int) (now : Int) (cooldownMs : Int) : Bool :=
   match lastTradeAt with
   | none => false
   | some t => decide (now - t < cooldownMs)
 
-def resolveProtectionDistancesBps (s : RiskSnapshot) (c : RiskConfig) : Int × Int :=
+/-- Calcule les écarts de protection mis à l'échelle × 10_000 (`marketPrice * distance * 10_000`)
+    sans division entière : `marketPrice` se simplifie exactement dans le terme ATR
+    (`marketPrice * ((atr * multipleBps) / marketPrice) = atr * multipleBps`). -/
+def resolveProtectionDeltasScaled (s : RiskSnapshot) (c : RiskConfig) : Int × Int :=
+  let minStopDelta := s.marketPrice * c.stopLossBps
+  let minTakeDelta := s.marketPrice * c.takeProfitBps
   match s.atr, c.atrStopLossMultipleBps, c.atrTakeProfitMultipleBps with
   | some atrVal, some stopMultBps, some takeMultBps =>
-    let rawStop := (atrVal * stopMultBps) / s.marketPrice
-    let rawTake := (atrVal * takeMultBps) / s.marketPrice
-    let stopDist := min (max rawStop c.stopLossBps) maxAtrStopDistanceBps
-    let takeDist := min (max rawTake c.takeProfitBps) maxAtrTakeDistanceBps
-    (stopDist, takeDist)
+    let stopDelta :=
+      min (max (atrVal * stopMultBps) minStopDelta) (s.marketPrice * maxAtrStopDistanceBps)
+    let takeDelta :=
+      min (max (atrVal * takeMultBps) minTakeDelta) (s.marketPrice * maxAtrTakeDistanceBps)
+    (stopDelta, takeDelta)
   | _, _, _ =>
-    (c.stopLossBps, c.takeProfitBps)
+    (minStopDelta, minTakeDelta)
 
 def signedQuantity (intent : OrderIntent) : Int :=
   match intent.side with
@@ -166,15 +173,16 @@ def checkRisk (intent : OrderIntent) (s : RiskSnapshot) (c : RiskConfig) : RiskR
             if !reducing && decide (projGross > c.maxGrossExposure) then
               .ok (.rejected .GROSS_EXPOSURE_LIMIT)
             else
-              let (stopDist, takeDist) := resolveProtectionDistancesBps s c
+              let (stopDelta, takeDelta) := resolveProtectionDeltasScaled s c
+              let marketScaled := s.marketPrice * bpsScale
               let stopPriceScaled :=
                 match intent.side with
-                | .BUY => s.marketPrice * (bpsScale - stopDist)
-                | .SELL => s.marketPrice * (bpsScale + stopDist)
+                | .BUY => marketScaled - stopDelta
+                | .SELL => marketScaled + stopDelta
               let takePriceScaled :=
                 match intent.side with
-                | .BUY => s.marketPrice * (bpsScale + takeDist)
-                | .SELL => s.marketPrice * (bpsScale - takeDist)
+                | .BUY => marketScaled + takeDelta
+                | .SELL => marketScaled - takeDelta
               .ok (.approved {
                 stopLossPriceScaled := stopPriceScaled
                 takeProfitPriceScaled := takePriceScaled
@@ -303,19 +311,20 @@ theorem approved_non_reducing_satisfies_all_bounds
     · simp [hs] at happ
   · simp [hc] at happ
 
-/-- Théorème 4 : Un ordre `SELL` réduisant une position longue existante (`0 < qty ≤ pos`)
-    avec config/snapshot valides et kill-switch inactif est toujours approuvé (exempté des
-    blocages de perte journalière, cooldown et plafonds notionnels). -/
+/-- Théorème 4 : Un ordre `SELL` strictement positif réduisant une position longue existante
+    (`0 < qty ≤ pos`) avec config/snapshot valides et kill-switch inactif est toujours approuvé
+    (exempté des blocages de perte journalière, cooldown et plafonds notionnels). -/
 theorem position_reducing_sell_always_approved
     (intent : OrderIntent) (s : RiskSnapshot) (c : RiskConfig)
     (hc : validConfig c = true) (hs : validSnapshot s = true)
     (hnokill : s.killSwitchActive = false)
     (hside : intent.side = .SELL)
     (hpos : s.currentPositionQuantity > 0)
+    (hqtyPos : intent.quantity > 0)
     (hqtyLe : intent.quantity ≤ s.currentPositionQuantity) :
     ∃ d, checkRisk intent s c = .ok (.approved d) := by
   have hred : isPositionReducingOrder intent s.currentPositionQuantity = true := by
-    simp [isPositionReducingOrder, hside, hpos, hqtyLe]
+    simp [isPositionReducingOrder, hside, hpos, hqtyPos, hqtyLe]
   have hprojNonneg : ¬ (s.currentPositionQuantity + signedQuantity intent < 0) := by
     simp [signedQuantity, hside]
     omega
@@ -324,12 +333,20 @@ theorem position_reducing_sell_always_approved
   unfold checkRisk
   simp [hc, hs, hnokill, hred, hprojDec]
 
-/-- Lemme auxiliaire : `validConfig` garantit des distances stop/take strictement bornées. -/
-theorem protection_distances_bounded
+private theorem mul_lt_mul_of_pos_left_int {a b c : Int} (h : b < c) (ha : 0 < a) :
+    a * b < a * c := by
+  have hdiff : 0 < c - b := by omega
+  have hprod : 0 < a * (c - b) := Int.mul_pos ha hdiff
+  have hexpand : a * (c - b) = a * c - a * b := Int.mul_sub a c b
+  omega
+
+/-- Lemme auxiliaire : `validConfig` et `marketPrice > 0` garantissent des écarts de
+    protection strictement bornés sans troncature. -/
+theorem protection_deltas_bounded
     (s : RiskSnapshot) (c : RiskConfig)
-    (hc : validConfig c = true) :
-    let (stopDist, takeDist) := resolveProtectionDistancesBps s c
-    0 < stopDist ∧ stopDist < bpsScale ∧ 0 < takeDist := by
+    (hc : validConfig c = true) (hmkt : 0 < s.marketPrice) :
+    let (stopDelta, takeDelta) := resolveProtectionDeltasScaled s c
+    0 < stopDelta ∧ stopDelta < s.marketPrice * bpsScale ∧ 0 < takeDelta := by
   have hcBounds : c.stopLossBps > 0 ∧ c.stopLossBps < 10000 ∧ c.takeProfitBps > 0 := by
     unfold validConfig at hc
     revert hc
@@ -338,23 +355,26 @@ theorem protection_distances_bounded
     rcases h with ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨_, _⟩, _⟩, _⟩, _⟩, hstopPos⟩, htakePos⟩, hstopLt⟩, _⟩, _⟩, _⟩
     exact ⟨hstopPos, hstopLt, htakePos⟩
   rcases hcBounds with ⟨hstopPos, hstopLt, htakePos⟩
-  unfold resolveProtectionDistancesBps bpsScale maxAtrStopDistanceBps maxAtrTakeDistanceBps
+  have hminStopPos : 0 < s.marketPrice * c.stopLossBps := Int.mul_pos hmkt hstopPos
+  have hminStopLt : s.marketPrice * c.stopLossBps < s.marketPrice * bpsScale :=
+    mul_lt_mul_of_pos_left_int (by unfold bpsScale; omega) hmkt
+  have hmaxStopPos : 0 < s.marketPrice * maxAtrStopDistanceBps :=
+    Int.mul_pos hmkt (by unfold maxAtrStopDistanceBps; omega)
+  have hmaxStopLt : s.marketPrice * maxAtrStopDistanceBps < s.marketPrice * bpsScale :=
+    mul_lt_mul_of_pos_left_int (by unfold maxAtrStopDistanceBps bpsScale; omega) hmkt
+  have hminTakePos : 0 < s.marketPrice * c.takeProfitBps := Int.mul_pos hmkt htakePos
+  have hmaxTakePos : 0 < s.marketPrice * maxAtrTakeDistanceBps :=
+    Int.mul_pos hmkt (by unfold maxAtrTakeDistanceBps; omega)
+  unfold resolveProtectionDeltasScaled
   cases s.atr <;> cases c.atrStopLossMultipleBps <;> cases c.atrTakeProfitMultipleBps <;> simp
-  · omega
-  · omega
-  · omega
-  · omega
-  · omega
-  · omega
-  · omega
-  · omega
-
-private theorem mul_lt_mul_of_pos_left_int {a b c : Int} (h : b < c) (ha : 0 < a) :
-    a * b < a * c := by
-  have hdiff : 0 < c - b := by omega
-  have hprod : 0 < a * (c - b) := Int.mul_pos ha hdiff
-  have hexpand : a * (c - b) = a * c - a * b := Int.mul_sub a c b
-  omega
+  · exact ⟨hminStopPos, hminStopLt, hminTakePos⟩
+  · exact ⟨hminStopPos, hminStopLt, hminTakePos⟩
+  · exact ⟨hminStopPos, hminStopLt, hminTakePos⟩
+  · exact ⟨hminStopPos, hminStopLt, hminTakePos⟩
+  · exact ⟨hminStopPos, hminStopLt, hminTakePos⟩
+  · exact ⟨hminStopPos, hminStopLt, hminTakePos⟩
+  · exact ⟨hminStopPos, hminStopLt, hminTakePos⟩
+  · refine ⟨?_, ?_, ?_⟩ <;> omega
 
 /-- Théorème 5 : Pour tout achat (`BUY`) approuvé, les prix de protection encadrent
     strictement le prix marché et restent strictement positifs :
@@ -378,7 +398,7 @@ theorem approved_buy_protection_ordering
         simp only [Bool.and_eq_true, decide_eq_true_eq]
         intro h
         exact h.1.1.1.1
-      have hbounds := protection_distances_bounded s c hc
+      have hbounds := protection_deltas_bounded s c hc hmkt
       cases hk : s.killSwitchActive
       · simp only [hk, Bool.false_eq_true, ↓reduceIte] at happ
         split at happ <;> try simp at happ
@@ -389,14 +409,10 @@ theorem approved_buy_protection_ordering
         split at happ <;> try simp at happ
         subst happ
         simp only [hbuy]
-        rcases hdist : resolveProtectionDistancesBps s c with ⟨stopDist, takeDist⟩
+        rcases hdist : resolveProtectionDeltasScaled s c with ⟨stopDelta, takeDelta⟩
         rw [hdist] at hbounds
         simp only at hbounds
-        rcases hbounds with ⟨hstopPos, hstopLt, htakePos⟩
-        refine ⟨?_, ?_, ?_⟩
-        · exact Int.mul_pos hmkt (by unfold bpsScale at *; omega)
-        · exact mul_lt_mul_of_pos_left_int (by unfold bpsScale at *; omega) hmkt
-        · exact mul_lt_mul_of_pos_left_int (by unfold bpsScale at *; omega) hmkt
+        omega
       · simp [hk] at happ
     · simp [hs] at happ
   · simp [hc] at happ
@@ -420,7 +436,7 @@ theorem approved_sell_stop_above_market
         simp only [Bool.and_eq_true, decide_eq_true_eq]
         intro h
         exact h.1.1.1.1
-      have hbounds := protection_distances_bounded s c hc
+      have hbounds := protection_deltas_bounded s c hc hmkt
       cases hk : s.killSwitchActive
       · simp only [hk, Bool.false_eq_true, ↓reduceIte] at happ
         split at happ <;> try simp at happ
@@ -431,11 +447,10 @@ theorem approved_sell_stop_above_market
         split at happ <;> try simp at happ
         subst happ
         simp only [hsell]
-        rcases hdist : resolveProtectionDistancesBps s c with ⟨stopDist, takeDist⟩
+        rcases hdist : resolveProtectionDeltasScaled s c with ⟨stopDelta, takeDelta⟩
         rw [hdist] at hbounds
         simp only at hbounds
-        rcases hbounds with ⟨hstopPos, _, _⟩
-        exact mul_lt_mul_of_pos_left_int (by unfold bpsScale at *; omega) hmkt
+        omega
       · simp [hk] at happ
     · simp [hs] at happ
   · simp [hc] at happ

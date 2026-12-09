@@ -122,10 +122,13 @@ export const isPositionReducingOrder = (
   intent: OrderIntent,
   currentPositionQuantity: number,
 ): boolean =>
-  (intent.side === "SELL" && currentPositionQuantity > 0 &&
+  intent.quantity > 0 &&
+  ((intent.side === "SELL" &&
+    currentPositionQuantity > 0 &&
     intent.quantity <= currentPositionQuantity + 1e-12) ||
-  (intent.side === "BUY" && currentPositionQuantity < 0 &&
-    intent.quantity <= Math.abs(currentPositionQuantity) + 1e-12);
+    (intent.side === "BUY" &&
+      currentPositionQuantity < 0 &&
+      intent.quantity <= Math.abs(currentPositionQuantity) + 1e-12));
 
 export const checkRisk = (
   intent: OrderIntent,

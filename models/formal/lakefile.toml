@@ -2,6 +2,9 @@ name = "dodash-formal"
 version = "0.1.0"
 defaultTargets = ["DodashFormal", "dodash-oracle"]
 
+[leanOptions]
+warningAsError = true
+
 [[lean_lib]]
 name = "DodashFormal"
 

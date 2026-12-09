@@ -40,7 +40,7 @@ const buildIntent = (side: OrderSide, quantity: number): OrderIntent => {
 describe("Lean 4 formal oracle conformance — checkRisk", () => {
   it("exposes a non-empty risk corpus from the pinned Lean 4 toolchain", () => {
     expect(oracle.schemaVersion).toBe(1);
-    expect(oracle.riskVectors.length).toBeGreaterThanOrEqual(18);
+    expect(oracle.riskVectors.length).toBeGreaterThanOrEqual(19);
   });
 
   for (const vector of oracle.riskVectors) {
@@ -112,11 +112,21 @@ describe("Lean 4 formal oracle conformance — checkRisk", () => {
       expect(actual.value.projectedGrossExposure).toBe(
         vector.expected.projectedGrossExposure,
       );
-      expect(Math.round(actual.value.stopLossPrice * 10_000)).toBe(
+      expect(vector.expected.stopLossPriceScaled).toBeTypeOf("number");
+      expect(vector.expected.takeProfitPriceScaled).toBeTypeOf("number");
+      if (
+        vector.expected.stopLossPriceScaled === undefined ||
+        vector.expected.takeProfitPriceScaled === undefined
+      ) {
+        return;
+      }
+      expect(actual.value.stopLossPrice * 10_000).toBeCloseTo(
         vector.expected.stopLossPriceScaled,
+        9,
       );
-      expect(Math.round(actual.value.takeProfitPrice * 10_000)).toBe(
+      expect(actual.value.takeProfitPrice * 10_000).toBeCloseTo(
         vector.expected.takeProfitPriceScaled,
+        9,
       );
     });
   }

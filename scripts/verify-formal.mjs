@@ -8,14 +8,45 @@ const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const formalDir = path.join(repoRoot, "models", "formal");
 const vectorsPath = path.join(formalDir, "oracle-vectors.json");
 
-const FORBIDDEN_TOKENS = /\b(sorry|admit|axiom|unsafe)\b/gu;
+const FORBIDDEN_TOKENS = /\b(sorry|sorryAx|admit|axiom|unsafe)\b/gu;
 
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;
 
+const isIdentChar = (ch) => ch !== undefined && /[A-Za-z0-9_']/u.test(ch);
+
+const matchLeanCharLiteralLength = (source, index) => {
+  if (source[index] !== "'" || isIdentChar(source[index - 1])) return 0;
+  const c1 = source[index + 1];
+  if (c1 === undefined || c1 === "\n") return 0;
+  if (c1 === "\\") {
+    const esc = source[index + 2];
+    if (esc === undefined || esc === "\n") return 0;
+    if (esc === "x") {
+      if (
+        /^[0-9a-fA-F]{2}'$/u.test(source.slice(index + 3, index + 6))
+      ) {
+        return 6;
+      }
+      return 0;
+    }
+    if (esc === "u") {
+      if (
+        /^[0-9a-fA-F]{4}'$/u.test(source.slice(index + 3, index + 8))
+      ) {
+        return 8;
+      }
+      return 0;
+    }
+    return source[index + 3] === "'" ? 4 : 0;
+  }
+  return c1 !== "'" && source[index + 2] === "'" ? 3 : 0;
+};
+
 /**
  * Strips Lean line comments (`-- ...`), nested block comments (`/- ... -/`),
- * and string literals (`"..."`) while preserving newlines so line numbers
- * stay exact. Fails closed on unterminated block comments or string literals.
+ * character literals (`'...'`), and string literals (`"..."`) while preserving
+ * newlines so line numbers stay exact. Fails closed on unterminated block
+ * comments or string literals.
  */
 export const stripLeanCommentsAndStrings = (source) => {
   if (typeof source !== "string") {
@@ -59,6 +90,13 @@ export const stripLeanCommentsAndStrings = (source) => {
         out.push(" ");
         i += 1;
       }
+      continue;
+    }
+
+    const charLitLen = matchLeanCharLiteralLength(source, i);
+    if (charLitLen > 0) {
+      for (let k = 0; k < charLitLen; k += 1) out.push(" ");
+      i += charLitLen;
       continue;
     }
 

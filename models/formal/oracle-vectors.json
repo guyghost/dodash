@@ -7585,6 +7585,43 @@
         "projectedPositionNotional": 1000,
         "projectedGrossExposure": 1000
       }
+    },
+    {
+      "id": "atr-unclamped-non-divisible-preserves-fractional-bps",
+      "intent": {
+        "side": "BUY",
+        "quantity": 1
+      },
+      "snapshot": {
+        "marketPrice": 3,
+        "currentPositionQuantity": 0,
+        "otherExposureNotional": 0,
+        "dailyPnl": -100,
+        "lastTradeAt": 100000,
+        "now": 200000,
+        "killSwitchActive": false,
+        "atr": 1
+      },
+      "config": {
+        "maxOrderNotional": 1000,
+        "maxPositionNotional": 3000,
+        "maxGrossExposure": 5000,
+        "maxDailyLoss": 500,
+        "cooldownMs": 60000,
+        "stopLossBps": 200,
+        "takeProfitBps": 400,
+        "atrStopLossMultipleBps": 20000,
+        "atrTakeProfitMultipleBps": 40000,
+        "allowShort": false
+      },
+      "expected": {
+        "ok": true,
+        "status": "APPROVED",
+        "stopLossPriceScaled": 10000,
+        "takeProfitPriceScaled": 70000,
+        "projectedPositionNotional": 3,
+        "projectedGrossExposure": 3
+      }
     }
   ]
 }

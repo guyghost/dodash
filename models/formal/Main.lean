@@ -670,6 +670,20 @@ def riskScenarios : List RiskScenario := [
       maxOrderNotional := 2000
       atrStopLossMultipleBps := some 20000
       atrTakeProfitMultipleBps := some 30000
+    } },
+  { id := "atr-unclamped-non-divisible-preserves-fractional-bps"
+    intent := { side := .BUY, quantity := 1 }
+    snapshot := {
+      baseSnapshot with
+      marketPrice := 3
+      currentPositionQuantity := 0
+      otherExposureNotional := 0
+      atr := some 1
+    }
+    config := {
+      baseConfig with
+      atrStopLossMultipleBps := some 20000
+      atrTakeProfitMultipleBps := some 40000
     } }
 ]
 

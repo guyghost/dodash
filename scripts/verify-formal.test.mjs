@@ -19,7 +19,7 @@ test("clean Lean code without escape hatches passes hygiene", () => {
   assert.deepEqual(scanLeanHygiene("DodashFormal/Sample.lean", source), []);
 });
 
-test("detects sorry, admit, axiom, and unsafe with exact line numbers", () => {
+test("detects sorry, sorryAx, admit, axiom, and unsafe with exact line numbers", () => {
   const source = [
     "namespace Sample",
     "/- multi-line",
@@ -29,6 +29,7 @@ test("detects sorry, admit, axiom, and unsafe with exact line numbers", () => {
     "  sorry",
     "theorem t2 : 2 = 3 := by admit",
     "unsafe def rawPtr : Nat := 0",
+    "theorem t3 : False := sorryAx False false",
     "end Sample",
   ].join("\n");
 
@@ -37,6 +38,21 @@ test("detects sorry, admit, axiom, and unsafe with exact line numbers", () => {
     { path: "DodashFormal/Bad.lean", line: 6, token: "sorry" },
     { path: "DodashFormal/Bad.lean", line: 7, token: "admit" },
     { path: "DodashFormal/Bad.lean", line: 8, token: "unsafe" },
+    { path: "DodashFormal/Bad.lean", line: 9, token: "sorryAx" },
+  ]);
+});
+
+test("recognizes double-quote char literals without hiding subsequent escapes", () => {
+  const source = [
+    "def quote1 : Char := '\"'",
+    "def m' : Nat := 1",
+    "theorem bogus : False := by sorry",
+    "def quote2 : Char := '\"'",
+    "def escapedQuote : Char := '\\''",
+  ].join("\n");
+
+  assert.deepEqual(scanLeanHygiene("DodashFormal/CharLit.lean", source), [
+    { path: "DodashFormal/CharLit.lean", line: 3, token: "sorry" },
   ]);
 });
 
