@@ -92,6 +92,60 @@ describe("durable paper position protection", () => {
 				extremePrice: 101,
 			}),
 		).toBeNull();
+		expect(
+			normalizePaperPositionProtection({ ...valid, stopLossPrice: 0 }),
+		).toBeNull();
+		expect(
+			normalizePaperPositionProtection({ ...valid, takeProfitPrice: -1 }),
+		).toBeNull();
+		expect(
+			normalizePaperPositionProtection({
+				...valid,
+				side: "LONG",
+				takeProfitPrice: 99,
+			}),
+		).toBeNull();
+		expect(
+			normalizePaperPositionProtection({
+				...valid,
+				side: "SHORT",
+				extremePrice: 99,
+				takeProfitPrice: 101,
+			}),
+		).toBeNull();
+	});
+
+	it("supports custom trailing and stale-decay options while preserving defaults", () => {
+		const FIVE_MIN = 300_000;
+		const t0 = 1_700_000_100_000;
+		const custom = resolvePaperPositionProtection(null, {
+			positionQuantity: 1,
+			averagePrice: 100,
+			enteredAt: t0,
+			timeframeMs: FIVE_MIN,
+			atr: 0.1,
+			candles: [{ start: t0 + FIVE_MIN, high: 100.45, low: 100, close: 100.4 }],
+			risk: { stopLossBps: 50, takeProfitBps: 150 },
+			options: {
+				trailActivateBpsMultiMinute: 40,
+				trailMinLockBpsTier1MultiMinute: 15,
+			},
+		});
+		expect(custom?.stopLossPrice).toBeGreaterThanOrEqual(100.15);
+	});
+
+	it("clamps short takeProfitDistance and long stopDistance to remain strictly positive even for >= 10_000 bps", () => {
+		const shortPlan = resolvePaperPositionProtection(null, {
+			positionQuantity: -1,
+			averagePrice: 100,
+			enteredAt: 1_000,
+			candles: [{ start: 2_000, high: 100.1, low: 99.9, close: 100 }],
+			risk: { stopLossBps: 50, takeProfitBps: 10_000 },
+		});
+		expect(shortPlan).not.toBeNull();
+		expect(shortPlan?.stopLossPrice).toBeCloseTo(100.5);
+		expect(shortPlan?.takeProfitPrice).toBeGreaterThan(0);
+		expect(shortPlan?.takeProfitPrice).toBeLessThan(100);
 	});
 
 	it.each([1, -1])(

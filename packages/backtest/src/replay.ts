@@ -1,6 +1,7 @@
 import { allocateSignals, type AllocationError } from "@dodash/allocator";
 import {
   createOrderIntent,
+  createSignal,
   err,
   ok,
   validateMarketDataIntegrity,
@@ -10,6 +11,7 @@ import {
   type OrderIntent,
   type ProductId,
   type Result,
+  type Signal,
 } from "@dodash/domain";
 import {
   computeIndicators,
@@ -22,8 +24,12 @@ import {
 import {
   activeProtectivePolicyEquals,
   calibrateConfidence,
+  computePaperRiskBasedAllocationBounds,
   createExecutionSchedule,
+  evaluatePaperOpenPositionExit,
+  evaluatePaperPassiveLimitFill,
   extractBacktestDiagnosticSamples,
+  filterPaperEntrySignals,
   isCalibratedStrategyId,
   isValidProtectiveExitPolicy,
   isValidRegimeConditionalExitPolicy,
@@ -33,6 +39,9 @@ import {
   DEFAULT_REGIME_PERMISSIONS,
   protectiveOrderMachine,
   resolveDailyRiskWindow,
+  resolveEffectivePaperProtectionRisk,
+  resolvePaperPassiveBook,
+  resolvePaperPositionProtection,
   resolveRegimeExitArm,
   resolveRegimePermission,
   resolveRegimeSizingProfile,
@@ -47,6 +56,10 @@ import {
   type BacktestDiagnostics,
   type BacktestDiagnosticsError,
   type ExecutionScheduleError,
+  type PaperPolicyIndicators,
+  type PaperPositionProtection,
+  type PaperPositionProtectionOptions,
+  type PaperSignalPolicyConfig,
   type ProtectiveExitPolicy,
   type ProtectiveExitResolution,
   type RegimeConditionalSizingPolicy,
@@ -116,6 +129,21 @@ export interface BacktestConfig {
   // alignée sur les bougies de décision (rates[i] couvre la bougie i).
   // Absente ⇒ replay bit-identique (INV-F1/F7).
   readonly fundingRates?: readonly number[];
+  // Politique paper pure (models/paper-signal-policy.md, INV-PSP5) :
+  // parité exacte avec apps/agent/src/interpreter.ts. Absente ⇒ replay
+  // bit-identique.
+  readonly paperSignalPolicy?: {
+    readonly enabled: true;
+    readonly allowShort?: boolean;
+    readonly executionStyle?: "MARKET" | "LIMIT_PASSIVE";
+    /** Fenêtre glissante de bougies alignée sur `configuration.candleLimit` du runtime (défaut 200). */
+    readonly candleLimit?: number;
+    readonly policy?: Partial<PaperSignalPolicyConfig>;
+    readonly protectionOptions?: Partial<PaperPositionProtectionOptions>;
+    readonly leaderIndicatorsByStart?: Readonly<
+      Record<number, PaperPolicyIndicators>
+    >;
+  };
 }
 
 export interface RegimeGatingSummary {
@@ -218,6 +246,14 @@ const validConfig = (config: BacktestConfig): boolean =>
   (config.regimeConditionalSizing === undefined ||
     (isValidRegimeConditionalSizingPolicy(config.regimeConditionalSizing) &&
       config.regimeFilter !== undefined)) &&
+  !(
+    config.paperSignalPolicy?.allowShort === true &&
+    config.protectiveExit !== undefined &&
+    config.protectiveExit.mode !== "NONE"
+  ) &&
+  (config.paperSignalPolicy?.candleLimit === undefined ||
+    (Number.isSafeInteger(config.paperSignalPolicy.candleLimit) &&
+      config.paperSignalPolicy.candleLimit > 0)) &&
   (config.regimePermissions === undefined ||
     (isValidRegimePermissions(config.regimePermissions) &&
       config.regimeFilter !== undefined)) &&
@@ -377,6 +413,16 @@ export const replayBacktest = async (
   const protectiveState: { actor: ProtectiveActor | null } = { actor: null };
   let protectivePositionSequence = 0;
   const protectiveExits: ProtectiveExitExecution[] = [];
+  const paperPolicy = config.paperSignalPolicy?.enabled === true
+    ? config.paperSignalPolicy
+    : null;
+  const allowPaperShort = paperPolicy?.allowShort === true;
+  const paperCandleLimit = paperPolicy?.candleLimit ?? 200;
+  const effectiveBroker: PaperBrokerConfig = allowPaperShort
+    ? { ...config.broker, allowShort: true }
+    : config.broker;
+  let paperProtection: PaperPositionProtection | null = null;
+  let paperPositionEnteredAt: number | null = null;
   const signalDiagnosticObservations: SignalDiagnosticObservation[] = [];
   const allocationDiagnosticObservations: AllocationDiagnosticObservation[] = [];
   const regimePolicy = config.regimeFilter ?? null;
@@ -579,20 +625,31 @@ export const replayBacktest = async (
       if (executionIndex === 0) {
         for (const pendingOrder of pendingOrders) {
           const positionBefore = portfolio.positionQuantity;
-          const order = capSpotOrder(
-            pendingOrder,
-            portfolio,
-            executionCandle.open,
-            config.broker,
-            config.minNetQuantity,
-          );
+          const order = allowPaperShort
+            ? pendingOrder
+            : capSpotOrder(
+                pendingOrder,
+                portfolio,
+                executionCandle.open,
+                effectiveBroker,
+                config.minNetQuantity,
+              );
           if (order === null) continue;
+          if (paperPolicy !== null) {
+            const fillCheck = evaluatePaperPassiveLimitFill({
+              orderType: order.type,
+              side: order.side,
+              limitPrice: order.limitPrice,
+              executionCandle,
+            });
+            if (!fillCheck.filled) continue;
+          }
           const execution = executePaperOrder(
             portfolio,
             order,
             executionCandle.open,
             executionCandle.start,
-            config.broker,
+            effectiveBroker,
           );
           if (!execution.ok) {
             return err({ code: "BROKER_FAILURE", cause: execution.error });
@@ -600,6 +657,45 @@ export const replayBacktest = async (
           portfolio = execution.value.portfolio;
           trades.push(execution.value.trade);
           lastTradeAt = executionCandle.start;
+
+          if (paperPolicy !== null) {
+            const effectiveProtectionRisk = resolveEffectivePaperProtectionRisk(
+              config.intervalMs,
+              config.risk,
+              paperPolicy.policy,
+            );
+            if (portfolio.positionQuantity !== 0 && portfolio.averagePrice > 0) {
+              // INV-PSP2 : l'horodatage d'entrée est la clôture de la bougie
+              // d'exécution afin que la bougie d'entrée ne soit jamais classée
+              // post-entrée sur ses mèches.
+              paperPositionEnteredAt = executionCandle.start + config.intervalMs;
+              const anchorPrice = execution.value.trade.fill.price;
+              paperProtection = resolvePaperPositionProtection(null, {
+                positionQuantity: portfolio.positionQuantity,
+                averagePrice: portfolio.averagePrice,
+                enteredAt: paperPositionEnteredAt,
+                candles: [
+                  {
+                    start: executionCandle.start,
+                    high: anchorPrice,
+                    low: anchorPrice,
+                    close: anchorPrice,
+                  },
+                ],
+                timeframeMs: config.intervalMs,
+                ...(previousIndicators?.atr === undefined
+                  ? {}
+                  : { atr: previousIndicators.atr }),
+                risk: effectiveProtectionRisk,
+                ...(paperPolicy.protectionOptions === undefined
+                  ? {}
+                  : { options: paperPolicy.protectionOptions }),
+              });
+            } else {
+              paperPositionEnteredAt = null;
+              paperProtection = null;
+            }
+          }
 
           if (activeProtectivePolicy !== null) {
             const positionAfter = portfolio.positionQuantity;
@@ -840,15 +936,194 @@ export const replayBacktest = async (
       }
     }
 
+    let allocationSignals: readonly Signal[] = gatedSignals;
+    let capitalAvailable = Math.max(0, portfolio.cash);
+    let maxDecisionNotional = config.maxDecisionNotional;
+    let executionStyle: "MARKET" | "LIMIT_PASSIVE" | undefined;
+    let orderBooks:
+      | Readonly<Record<string, { readonly bestBid: number; readonly bestAsk: number; readonly spreadBps: number }>>
+      | undefined;
+
+    if (paperPolicy !== null) {
+      const candleWindow = validated.value.slice(
+        Math.max(0, index + 1 - paperCandleLimit),
+        index + 1,
+      );
+      const effectiveProtectionRisk = resolveEffectivePaperProtectionRisk(
+        config.intervalMs,
+        config.risk,
+        paperPolicy.policy,
+      );
+      const priorPaperProtection = paperProtection;
+      paperProtection = resolvePaperPositionProtection(priorPaperProtection, {
+        positionQuantity: portfolio.positionQuantity,
+        averagePrice: portfolio.averagePrice,
+        enteredAt: paperPositionEnteredAt,
+        candles: candleWindow,
+        timeframeMs: config.intervalMs,
+        ...(indicatorResult.value.atr === undefined
+          ? {}
+          : { atr: indicatorResult.value.atr }),
+        risk: effectiveProtectionRisk,
+        ...(paperPolicy.protectionOptions === undefined
+          ? {}
+          : { options: paperPolicy.protectionOptions }),
+      });
+      const samePositionPriorStop =
+        priorPaperProtection !== null &&
+        paperProtection !== null &&
+        priorPaperProtection.side === paperProtection.side &&
+        priorPaperProtection.averagePrice === paperProtection.averagePrice &&
+        priorPaperProtection.enteredAt === paperProtection.enteredAt
+          ? priorPaperProtection.stopLossPrice
+          : undefined;
+
+      const leaderIndicators =
+        paperPolicy.leaderIndicatorsByStart?.[candle.start] ?? null;
+      let forceMarketExecution = false;
+      let wickTakeProfitPrice: number | null = null;
+
+      if (
+        portfolio.positionQuantity !== 0 &&
+        portfolio.averagePrice > 0 &&
+        paperProtection !== null
+      ) {
+        const exitDecision = evaluatePaperOpenPositionExit({
+          productId: config.productId,
+          timeframeMs: config.intervalMs,
+          positionQuantity: portfolio.positionQuantity,
+          averagePrice: portfolio.averagePrice,
+          enteredAt: paperPositionEnteredAt,
+          lastCandle: candle,
+          protection: paperProtection,
+          ...(samePositionPriorStop === undefined
+            ? {}
+            : { wickStopLossPrice: samePositionPriorStop }),
+          indicators: indicatorResult.value,
+          leaderIndicators,
+          signals: gatedSignals,
+          ...(paperPolicy.policy === undefined
+            ? {}
+            : { policy: paperPolicy.policy }),
+        });
+        if (exitDecision.kind === "EXIT") {
+          const exitSignal = createSignal({
+            strategyId: gatedSignals[0]?.strategyId ?? "paper-exit",
+            productId: config.productId,
+            side: exitDecision.side,
+            confidence: 1,
+            suggestedSize: exitDecision.quantity,
+            reasonCode: exitDecision.reasonCode,
+          });
+          if (exitSignal.ok) {
+            allocationSignals = Object.freeze([exitSignal.value]);
+            forceMarketExecution = exitDecision.forceMarketExecution;
+            wickTakeProfitPrice = exitDecision.wickTakeProfitPrice;
+          }
+        } else {
+          allocationSignals = exitDecision.signals;
+        }
+      } else if (portfolio.positionQuantity === 0) {
+        const filtered = filterPaperEntrySignals({
+          productId: config.productId,
+          timeframeMs: config.intervalMs,
+          triggeredAt: candle.start + config.intervalMs,
+          lastTradeAt,
+          riskCooldownMs: config.risk.cooldownMs,
+          candles: candleWindow,
+          indicators: indicatorResult.value,
+          previousIndicators,
+          leaderIndicators,
+          signals: gatedSignals,
+          ...(paperPolicy.policy === undefined
+            ? {}
+            : { policy: paperPolicy.policy }),
+        });
+        const scaled: Signal[] = [];
+        for (const entry of filtered) {
+          if (entry.sizeMultiplier === 1) {
+            scaled.push(entry.signal);
+          } else {
+            const resized = createSignal({
+              strategyId: entry.signal.strategyId,
+              productId: entry.signal.productId,
+              side: entry.signal.side,
+              confidence: entry.signal.confidence,
+              suggestedSize: entry.signal.suggestedSize * entry.sizeMultiplier,
+              reasonCode: entry.signal.reasonCode,
+            });
+            if (resized.ok) scaled.push(resized.value);
+          }
+        }
+        allocationSignals = Object.freeze(scaled);
+      }
+
+      const bounds = computePaperRiskBasedAllocationBounds({
+        allowPaperShort,
+        cash: portfolio.cash,
+        positionQuantity: portfolio.positionQuantity,
+        lastClose: candle.close,
+        maxDecisionNotional: config.maxDecisionNotional,
+        ...(indicatorResult.value.atr === undefined
+          ? {}
+          : { atr: indicatorResult.value.atr }),
+        risk: config.risk,
+        ...(paperPolicy.policy === undefined
+          ? {}
+          : { policy: paperPolicy.policy }),
+      });
+      capitalAvailable = bounds.freeCollateral;
+      maxDecisionNotional = bounds.effectiveMaxDecisionNotional;
+      executionStyle = forceMarketExecution
+        ? "MARKET"
+        : paperPolicy.executionStyle;
+      const syntheticBook = forceMarketExecution
+        ? null
+        : wickTakeProfitPrice !== null
+          ? Object.freeze({
+              bestBid: wickTakeProfitPrice,
+              bestAsk: wickTakeProfitPrice,
+              spreadBps: 0,
+            })
+          : resolvePaperPassiveBook({
+              fetchedBook: null,
+              executionMode: "paper",
+              ...(executionStyle === undefined ? {} : { executionStyle }),
+              lastClose: candle.close,
+              ...(paperPolicy.policy?.syntheticPassiveHalfSpreadBps ===
+              undefined
+                ? {}
+                : {
+                    syntheticHalfSpreadBps:
+                      paperPolicy.policy.syntheticPassiveHalfSpreadBps,
+                  }),
+            });
+      if (syntheticBook !== null) {
+        orderBooks = { [config.productId]: syntheticBook };
+      }
+    }
+
     const allocation = allocateSignals({
       agentId: config.agentId,
       cycleId: `${config.runId}:${candle.start}`,
       decisionId: `${config.runId}:decision:${candle.start}`,
-      signals: gatedSignals,
+      signals: allocationSignals,
       marketPrices: { [config.productId]: candle.close },
-      capitalAvailable: Math.max(0, portfolio.cash),
-      maxDecisionNotional: config.maxDecisionNotional,
+      capitalAvailable,
+      maxDecisionNotional,
       minNetQuantity: config.minNetQuantity,
+      ...(executionStyle === undefined ? {} : { executionStyle }),
+      ...(orderBooks === undefined ? {} : { orderBooks }),
+      ...(paperPolicy !== null
+        ? {
+            positionQuantities: {
+              [config.productId]: portfolio.positionQuantity,
+            },
+            closeFullPositionOnSell: true,
+            allowShort: allowPaperShort,
+            combineMode: "MAX" as const,
+          }
+        : {}),
     });
     if (!allocation.ok) {
       return err({ code: "ALLOCATION_FAILURE", cause: allocation.error });
@@ -871,24 +1146,30 @@ export const replayBacktest = async (
     const equityCandle = portfolio.cash + portfolio.positionQuantity * candle.close;
     const dailyRisk = resolveDailyRiskWindow(dailyRiskWindow, candle.start, equityCandle);
     dailyRiskWindow = dailyRisk.window;
+    const effectiveRiskConfig: RiskConfig = allowPaperShort
+      ? { ...config.risk, allowShort: true }
+      : config.risk;
     for (const order of allocation.value.orders) {
       // Pré-validation spot amont (models/spot-prevalidation.md) : un
       // ordre inexécutable est abandonné AVANT le risk engine et
-      // n'entame jamais sa métrique de rejet.
-      const permission = resolveSpotPermission(
-        order.side,
-        order.quantity,
-        portfolio.positionQuantity,
-      );
-      if (!permission.ok) {
-        return err({
-          code: "SPOT_PERMISSION_FAILURE",
-          cause: permission.error,
-        });
-      }
-      if (permission.value.status === "INEXECUTABLE") {
-        spotInexecutableNotional += order.quantity * candle.close;
-        continue;
+      // n'entame jamais sa métrique de rejet. Ignorée lorsque allowShort
+      // est activé par la politique paper.
+      if (!allowPaperShort) {
+        const permission = resolveSpotPermission(
+          order.side,
+          order.quantity,
+          portfolio.positionQuantity,
+        );
+        if (!permission.ok) {
+          return err({
+            code: "SPOT_PERMISSION_FAILURE",
+            cause: permission.error,
+          });
+        }
+        if (permission.value.status === "INEXECUTABLE") {
+          spotInexecutableNotional += order.quantity * candle.close;
+          continue;
+        }
       }
       const atr = indicatorResult.value.atr;
       const risk = checkRisk(
@@ -903,7 +1184,7 @@ export const replayBacktest = async (
           killSwitchActive: false,
           ...(Number.isFinite(atr) && atr > 0 ? { atr } : {}),
         },
-        config.risk,
+        effectiveRiskConfig,
       );
       if (!risk.ok) return err({ code: "RISK_FAILURE", cause: risk.error });
       if (risk.value.status === "REJECTED") {

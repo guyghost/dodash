@@ -671,6 +671,7 @@ def stepSubmittingOrder (ctx : Context) (ev : Event) : Machine :=
 
 def stepReconcilingOrder (ctx : Context) (ev : Event) : Machine :=
   match ev with
+  | .PAPER_PROTECTION_UPDATED => { state := .reconcilingOrder, ctx := ctx }
   | .ORDER_RECONCILED exchangeOrderId =>
     let outcome : CycleOutcome :=
       match exchangeOrderId with
@@ -1217,6 +1218,8 @@ theorem step_preserves_safe (m : Machine) (ev : Event) (hsafe : SafeMachine m) :
   | reconcilingOrder =>
     dsimp only [rawStep, stepReconcilingOrder]
     cases ev with
+    | PAPER_PROTECTION_UPDATED =>
+      simp [SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
     | ORDER_RECONCILED exId =>
       cases exId <;>
         simp [SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]

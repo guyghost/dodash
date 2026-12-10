@@ -783,6 +783,7 @@ export const tradingCycleMachine = setup({
     },
     reconcilingOrder: {
       on: {
+        PAPER_PROTECTION_UPDATED: { actions: "recordPaperProtection" },
         ORDER_RECONCILED: {
           target: "persisting",
           actions: "recordReconciliation",

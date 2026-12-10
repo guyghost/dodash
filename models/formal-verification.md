@@ -121,3 +121,32 @@ peut pas dériver silencieusement de la spécification prouvée :
      dérive entre sa sortie live et `models/formal/oracle-vectors.json` ;
   4. il lance les suites Vitest de conformité en pointant explicitement sur la
      sortie live du binaire Lean.
+
+## Amendement 2026-12-09 — Protection des positions paper (`DodashFormal.PaperProtection`)
+
+La suite de vérification formelle est étendue par le module
+`models/formal/DodashFormal/PaperProtection.lean` (importé dans
+`models/formal/DodashFormal.lean`), modélisé en arithmétique entière exacte
+(`Int`, sans flottants) afin de prouver les invariants **INV-PSP1** (monotonie
+des niveaux de protection) et **INV-PSP4** (symétrie conservatrice SL/TP sur
+mèches) :
+
+- **Types formalisés** : `Side` (`long` | `short`), `ProtectionState` (`side`,
+  `averagePrice`, `extremePrice`, `stopLossPrice`, `takeProfitPrice`),
+  `WickExitDecision` (`stopLoss` | `takeProfit` | `none`).
+- **Fonctions pures** : `updateExtreme`, `updateStop`, `evaluateWickExit`.
+- **7 théorèmes prouvés (`0 sorry`, `0 axiom`, `0 unsafe`)** :
+  1. `long_stop_monotonic` (INV-PSP1) :
+     `updateStop .long prevStop candidateStop ≥ prevStop`.
+  2. `short_stop_monotonic` (INV-PSP1) :
+     `updateStop .short prevStop candidateStop ≤ prevStop`.
+  3. `long_extreme_monotonic` (INV-PSP1) :
+     `updateExtreme .long avg prevExtreme candleExtreme ≥ prevExtreme`.
+  4. `short_extreme_monotonic` (INV-PSP1) :
+     `updateExtreme .short avg prevExtreme candleExtreme ≤ prevExtreme`.
+  5. `wick_sl_priority_long` (INV-PSP4) :
+     si `isPostEntry = true` et `low ≤ sl`, `evaluateWickExit .long true low high close sl tp = .stopLoss` (même lorsque `high ≥ tp` et `close ≥ tp`).
+  6. `wick_sl_priority_short` (INV-PSP4) :
+     si `isPostEntry = true` et `high ≥ sl`, `evaluateWickExit .short true low high close sl tp = .stopLoss` (même lorsque `low ≤ tp` et `close ≤ tp`).
+  7. `entry_candle_no_wick_exit` (INV-PSP4) :
+     si `isPostEntry = false`, `close > sl` et `close < tp` (en `long`), `evaluateWickExit .long false low high close sl tp = .none` quelles que soient les mèches `low` et `high`.

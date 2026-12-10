@@ -39,7 +39,6 @@ import {
 	type TradingCycleEvent,
 	type WorkflowError,
 } from "@dodash/models";
-import { executePaperOrder } from "@dodash/paper-execution";
 import type { RiskDecision } from "@dodash/risk";
 import { Agent } from "agents";
 import { requestGatewayDecision } from "./ai-decision-gateway.js";
@@ -133,6 +132,12 @@ import {
 	type OperatorNotificationSourceKind,
 	resolveOperatorNotificationSettings,
 } from "./operator-notifications.js";
+import {
+	orderProductsLeaderFirst,
+	reconcilePaperOrder as reconcileStoredPaperOrder,
+	type SqlExecutor,
+	submitPaperOrder as submitStoredPaperOrder,
+} from "./paper-order-store.js";
 import {
 	carryPaperProductRuntime,
 	createPortfolioMachineSession,
@@ -257,11 +262,6 @@ export type LivePreflightCommandResult =
 
 const storageError = storageWorkflowError;
 const executionError = executionWorkflowError;
-/** Refus broker paper : porte le code fin fermé de l'exécution pure (dao #47). */
-const paperRejectionError = (detail: string): WorkflowError => ({
-	...executionWorkflowError("ORDER_REJECTED", false),
-	detail,
-});
 const reconciliationError = (retryable = true): WorkflowError =>
 	reconciliationWorkflowError("RECONCILIATION_FAILURE", retryable);
 
@@ -1964,8 +1964,10 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				this.reportProductExposureFromState(productId);
 			}
 		}
-		const productIds = portfolioProductIds(session).filter(
-			(productId) => onlyProductId === null || productId === onlyProductId,
+		const productIds = orderProductsLeaderFirst(
+			portfolioProductIds(session).filter(
+				(productId) => onlyProductId === null || productId === onlyProductId,
+			),
 		);
 		let executed = 0;
 		for (const productId of productIds) {
@@ -2082,6 +2084,24 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			maxMarketStalenessMs: configuration.maxMarketStalenessMs,
 		}, product.machine);
 		active.session = machineSession;
+		const leaderProductId =
+			productId === "BTC-USD"
+				? undefined
+				: session.configuration.products.find(
+						(slot) => slot.productId === "BTC-USD",
+					)?.productId;
+		const leaderSlot =
+			leaderProductId === undefined
+				? null
+				: projectProductSlotConfiguration(
+						session.configuration,
+						leaderProductId,
+					);
+		const leaderIndicators =
+			leaderSlot?.ok &&
+			leaderSlot.value.timeframe === configuration.timeframe
+				? (session.products["BTC-USD"]?.previousIndicators ?? null)
+				: null;
 		const completed = await runTradingCycle({
 			session: machineSession,
 			agentId: this.name,
@@ -2089,10 +2109,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			machine: product.machine,
 			artifacts,
 			previousIndicators: product.previousIndicators,
-			leaderIndicators:
-				productId === "BTC-USD"
-					? null
-					: (session.products["BTC-USD"]?.previousIndicators ?? null),
+			leaderIndicators,
 			portfolio: product.portfolio,
 			dailyPnl: dailyRiskAtStart.dailyPnl,
 			dailyRiskWindow: dailyRiskAtStart.window,
@@ -2979,7 +2996,10 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		}
 	}
 
-	private async submitPaperOrder(
+	private readonly paperSql: SqlExecutor = (strings, ...values) =>
+		this.sql(strings, ...values);
+
+	private submitPaperOrder(
 		intent: OrderIntent,
 		marketPrice: number,
 		portfolio: TradingAgentState["portfolio"],
@@ -2987,109 +3007,25 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		configuration: AgentConfiguration,
 		productId?: ProductId,
 	): Promise<OrderSubmission> {
-		const reconciled = await this.reconcilePaperOrder(intent, productId);
-		if (reconciled.ok && reconciled.value.status === "CONFIRMED") {
-			return reconciled.value;
-		}
-
-		const allowPaperShort =
-			configuration.executionMode === "paper" &&
-			configuration.strategyOptions?.positionAware === true;
-		const execution = executePaperOrder(
-			portfolio,
+		return submitStoredPaperOrder(
+			this.paperSql,
 			intent,
 			marketPrice,
+			portfolio,
 			executedAt,
-			allowPaperShort
-				? { ...configuration.broker, allowShort: true }
-				: configuration.broker,
+			configuration,
+			productId,
 		);
-		if (!execution.ok) {
-			return {
-				status: "REJECTED",
-				error: paperRejectionError(execution.error.code),
-			};
-		}
-		const submission: OrderSubmission = {
-			status: "CONFIRMED",
-			exchangeOrderId: execution.value.trade.fill.exchangeOrderId,
-			portfolio: execution.value.portfolio,
-			fill: execution.value.trade.fill,
-			realizedPnl:
-				execution.value.trade.closedQuantity > 0
-					? execution.value.trade.realizedPnl
-					: null,
-		};
-
-		try {
-			const now = Date.now();
-			if (productId === undefined) {
-				this.sql`
-          UPDATE dodash_orders SET
-            status = 'CONFIRMED',
-            exchange_order_id = ${submission.exchangeOrderId},
-            execution_json = ${JSON.stringify(submission)},
-            updated_at = ${now}
-          WHERE client_order_id = ${intent.clientOrderId}
-        `;
-			} else {
-				this.sql`
-          UPDATE dodash_orders SET
-            status = 'CONFIRMED',
-            exchange_order_id = ${submission.exchangeOrderId},
-            execution_json = ${JSON.stringify(submission)},
-            updated_at = ${now}
-          WHERE client_order_id = ${intent.clientOrderId}
-            AND product_id = ${productId}
-        `;
-			}
-			return submission;
-		} catch {
-			return {
-				status: "UNKNOWN",
-				error: executionError("ORDER_OUTCOME_UNKNOWN", true),
-			};
-		}
 	}
 
-	private async reconcilePaperOrder(
+	private reconcilePaperOrder(
 		intent: OrderIntent,
 		productId?: ProductId,
 	): Promise<
 		| ReturnType<typeof ok<OrderSubmission>>
 		| ReturnType<typeof err<WorkflowError>>
 	> {
-		try {
-			const row =
-				productId === undefined
-					? this.sql<{ status: string; execution_json: string | null }>`
-              SELECT status, execution_json FROM dodash_orders
-              WHERE client_order_id = ${intent.clientOrderId}
-              LIMIT 1
-            `.at(0)
-					: this.sql<{ status: string; execution_json: string | null }>`
-              SELECT status, execution_json FROM dodash_orders
-              WHERE client_order_id = ${intent.clientOrderId}
-                AND product_id = ${productId}
-              LIMIT 1
-            `.at(0);
-			if (row?.status === "CONFIRMED" && row.execution_json !== null) {
-				const submission = parseJson<OrderSubmission>(row.execution_json);
-				if (submission !== null && submission.status === "CONFIRMED") {
-					return ok(submission);
-				}
-			}
-			return ok({
-				status: "REJECTED",
-				error: executionError("ORDER_REJECTED", false),
-			});
-		} catch {
-			return err({
-				phase: "reconciliation",
-				code: "RECONCILIATION_FAILURE",
-				retryable: true,
-			});
-		}
+		return reconcileStoredPaperOrder(this.paperSql, intent, productId);
 	}
 
 	private loadExchangeOrderId(clientOrderId: string): string | null {

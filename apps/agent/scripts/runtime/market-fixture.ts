@@ -1,9 +1,22 @@
 let fixtureClose: number | null = null;
+
+interface MarketFixtureEnv {
+	CANDLE_CLOSE?: string | number;
+}
+
+interface MarketFixtureBody {
+	close?: number | null;
+	sources?: unknown[];
+	productId?: string;
+	timeframe?: string;
+	end?: number;
+}
+
 export default {
-	async fetch(request: Request, env: any) {
-		const body: any = await request.json();
+	async fetch(request: Request, env: MarketFixtureEnv) {
+		const body = (await request.json()) as MarketFixtureBody;
 		if (new URL(request.url).pathname === "/control") {
-			fixtureClose = body.close;
+			fixtureClose = body.close ?? null;
 			return Response.json({ ok: true });
 		}
 		const source =
@@ -19,7 +32,7 @@ export default {
 				cached: false,
 			});
 		const close = Number(
-			fixtureClose ?? env.CANDLE_CLOSE ?? body.end * 1_000 + 60_000,
+			fixtureClose ?? env.CANDLE_CLOSE ?? (body.end ?? 0) * 1_000 + 60_000,
 		);
 		return Response.json({
 			productId: body.productId,

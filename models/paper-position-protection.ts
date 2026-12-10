@@ -7,6 +7,49 @@ export interface PaperPositionProtection {
 	readonly takeProfitPrice: number;
 }
 
+export interface PaperPositionProtectionOptions {
+	readonly multiMinuteMinTimeframeMs: number;
+	readonly trailActivateBpsOneMinute: number;
+	readonly trailActivateBpsMultiMinute: number;
+	readonly trailTier2GainBpsMultiMinute: number;
+	readonly trailMinLockBpsOneMinute: number;
+	readonly trailMinLockBpsTier1MultiMinute: number;
+	readonly trailMinLockBpsTier2MultiMinute: number;
+	readonly trailAtrMultOneMinute: number;
+	readonly trailPctOneMinute: number;
+	readonly trailAtrMultTier1MultiMinute: number;
+	readonly trailPctTier1MultiMinute: number;
+	readonly trailAtrMultTier2MultiMinute: number;
+	readonly trailPctTier2MultiMinute: number;
+	readonly staleMaxPeakGainBps: number;
+	readonly staleStage1Bars: number;
+	readonly staleStage1DecayFactor: number;
+	readonly staleStage2Bars: number;
+	readonly staleStage2DecayFactor: number;
+}
+
+export const DEFAULT_PAPER_POSITION_PROTECTION_OPTIONS: PaperPositionProtectionOptions =
+	Object.freeze({
+		multiMinuteMinTimeframeMs: 300_000,
+		trailActivateBpsOneMinute: 75,
+		trailActivateBpsMultiMinute: 60,
+		trailTier2GainBpsMultiMinute: 90,
+		trailMinLockBpsOneMinute: 10,
+		trailMinLockBpsTier1MultiMinute: 22,
+		trailMinLockBpsTier2MultiMinute: 55,
+		trailAtrMultOneMinute: 1.5,
+		trailPctOneMinute: 0.004,
+		trailAtrMultTier1MultiMinute: 1.25,
+		trailPctTier1MultiMinute: 0.0032,
+		trailAtrMultTier2MultiMinute: 1.0,
+		trailPctTier2MultiMinute: 0.0025,
+		staleMaxPeakGainBps: 38,
+		staleStage1Bars: 16,
+		staleStage1DecayFactor: 0.7,
+		staleStage2Bars: 24,
+		staleStage2DecayFactor: 0.45,
+	});
+
 export interface PaperPositionProtectionInput {
 	readonly positionQuantity: number;
 	readonly averagePrice: number;
@@ -25,6 +68,7 @@ export interface PaperPositionProtectionInput {
 		readonly atrStopLossMultiple?: number;
 		readonly atrTakeProfitMultiple?: number;
 	};
+	readonly options?: Partial<PaperPositionProtectionOptions>;
 }
 
 export const normalizePaperPositionProtection = (
@@ -47,15 +91,19 @@ export const normalizePaperPositionProtection = (
 		candidate.extremePrice <= 0 ||
 		typeof candidate.stopLossPrice !== "number" ||
 		!Number.isFinite(candidate.stopLossPrice) ||
+		candidate.stopLossPrice <= 0 ||
 		typeof candidate.takeProfitPrice !== "number" ||
-		!Number.isFinite(candidate.takeProfitPrice)
+		!Number.isFinite(candidate.takeProfitPrice) ||
+		candidate.takeProfitPrice <= 0
 	)
 		return null;
 	if (
 		(candidate.side === "LONG" &&
-			candidate.extremePrice < candidate.averagePrice) ||
+			(candidate.extremePrice < candidate.averagePrice ||
+				candidate.takeProfitPrice <= candidate.averagePrice)) ||
 		(candidate.side === "SHORT" &&
-			candidate.extremePrice > candidate.averagePrice)
+			(candidate.extremePrice > candidate.averagePrice ||
+				candidate.takeProfitPrice >= candidate.averagePrice))
 	)
 		return null;
 	return Object.freeze({
@@ -114,14 +162,26 @@ export const resolvePaperPositionProtection = (
 		input.risk.atrStopLossMultiple !== undefined &&
 		input.risk.atrTakeProfitMultiple !== undefined;
 	const atr = useAtr ? input.atr! : 0;
-	const stopDistance = Math.max(
+	const rawStopDistance = Math.max(
 		(input.averagePrice * input.risk.stopLossBps) / 10_000,
 		atr * (input.risk.atrStopLossMultiple ?? 0),
 	);
-	const takeDistance = Math.max(
+	const rawTakeDistance = Math.max(
 		(input.averagePrice * input.risk.takeProfitBps) / 10_000,
 		atr * (input.risk.atrTakeProfitMultiple ?? 0),
 	);
+	// Clamp distances that subtract from averagePrice so stopLossPrice (LONG)
+	// and takeProfitPrice (SHORT) always remain strictly positive (> 0),
+	// even when takeProfitBps >= 10_000 or ATR is very large.
+	const maxSubtractDistance = input.averagePrice * 0.9999;
+	const stopDistance =
+		side === "LONG"
+			? Math.min(rawStopDistance, maxSubtractDistance)
+			: rawStopDistance;
+	const takeDistance =
+		side === "SHORT"
+			? Math.min(rawTakeDistance, maxSubtractDistance)
+			: rawTakeDistance;
 	const extremePrice =
 		side === "LONG"
 			? Math.max(
@@ -136,29 +196,48 @@ export const resolvePaperPositionProtection = (
 					carried?.extremePrice ?? input.averagePrice,
 					...candles.map((candle) => candle.low),
 				);
+	const opts: PaperPositionProtectionOptions =
+		input.options === undefined
+			? DEFAULT_PAPER_POSITION_PROTECTION_OPTIONS
+			: { ...DEFAULT_PAPER_POSITION_PROTECTION_OPTIONS, ...input.options };
 	const peakGainBps =
 		(Math.abs(extremePrice - input.averagePrice) / input.averagePrice) * 10_000;
-	const isMultiMinute = duration >= 300_000;
-	const trailActivateBps = isMultiMinute ? 60 : 75;
+	const isMultiMinute = duration >= opts.multiMinuteMinTimeframeMs;
+	const trailActivateBps = isMultiMinute
+		? opts.trailActivateBpsMultiMinute
+		: opts.trailActivateBpsOneMinute;
 	const trailMinLockBps = isMultiMinute
-		? peakGainBps >= 90
-			? 55
-			: 22
-		: 10;
+		? peakGainBps >= opts.trailTier2GainBpsMultiMinute
+			? opts.trailMinLockBpsTier2MultiMinute
+			: opts.trailMinLockBpsTier1MultiMinute
+		: opts.trailMinLockBpsOneMinute;
 	const trailingDistance = isMultiMinute
-		? peakGainBps >= 90
-			? Math.max(atr * 1.0, extremePrice * 0.0025)
-			: Math.max(atr * 1.25, extremePrice * 0.0032)
-		: Math.max(atr * 1.5, extremePrice * 0.004);
+		? peakGainBps >= opts.trailTier2GainBpsMultiMinute
+			? Math.max(
+					atr * opts.trailAtrMultTier2MultiMinute,
+					extremePrice * opts.trailPctTier2MultiMinute,
+				)
+			: Math.max(
+					atr * opts.trailAtrMultTier1MultiMinute,
+					extremePrice * opts.trailPctTier1MultiMinute,
+				)
+		: Math.max(
+				atr * opts.trailAtrMultOneMinute,
+				extremePrice * opts.trailPctOneMinute,
+			);
 	const baseStop =
 		side === "LONG"
 			? input.averagePrice - stopDistance
 			: input.averagePrice + stopDistance;
 	let anchoredStop = carried?.stopLossPrice ?? baseStop;
-	if (isMultiMinute && peakGainBps < 38) {
+	if (isMultiMinute && peakGainBps < opts.staleMaxPeakGainBps) {
 		const barsHeld = candles.length;
 		const decayFactor =
-			barsHeld >= 24 ? 0.45 : barsHeld >= 16 ? 0.7 : 1;
+			barsHeld >= opts.staleStage2Bars
+				? opts.staleStage2DecayFactor
+				: barsHeld >= opts.staleStage1Bars
+					? opts.staleStage1DecayFactor
+					: 1;
 		if (decayFactor < 1) {
 			const decayedStop =
 				side === "LONG"

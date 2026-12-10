@@ -126,16 +126,22 @@ export const executePaperOrder = (
   const closedQuantity = sameDirection
     ? 0
     : Math.min(Math.abs(current), Math.abs(delta));
+  const rawNextQuantity = current + delta;
+  const nextQuantity =
+    Math.abs(rawNextQuantity) <= positionTolerance ? 0 : rawNextQuantity;
+  const isFlip =
+    closedQuantity > 0 &&
+    nextQuantity !== 0 &&
+    Math.sign(nextQuantity) !== Math.sign(current);
+  const closeFee = isFlip ? fee * (closedQuantity / intent.quantity) : fee;
+  const openFee = isFlip ? fee - closeFee : 0;
   const grossRealized =
     closedQuantity === 0
       ? 0
       : current > 0
         ? (price - portfolio.averagePrice) * closedQuantity
         : (portfolio.averagePrice - price) * closedQuantity;
-  const realizedPnl = closedQuantity === 0 ? 0 : grossRealized - fee;
-  const rawNextQuantity = current + delta;
-  const nextQuantity =
-    Math.abs(rawNextQuantity) <= positionTolerance ? 0 : rawNextQuantity;
+  const realizedPnl = closedQuantity === 0 ? 0 : grossRealized - closeFee;
 
   let averagePrice = portfolio.averagePrice;
   if (sameDirection) {
@@ -148,13 +154,27 @@ export const executePaperOrder = (
           Math.abs(nextQuantity);
   } else if (nextQuantity === 0) {
     averagePrice = 0;
-  } else if (Math.sign(nextQuantity) !== Math.sign(current)) {
-    averagePrice = price;
+  } else if (isFlip) {
+    averagePrice =
+      (Math.abs(nextQuantity) * price +
+        (intent.side === "BUY" ? openFee : -openFee)) /
+      Math.abs(nextQuantity);
   }
 
   const cashDelta = intent.side === "BUY" ? -(notional + fee) : notional - fee;
   const rawCash = portfolio.cash + cashDelta;
-  const cash = rawCash <= cashTolerance ? 0 : rawCash;
+  let cash: number;
+  if (Math.abs(rawCash) <= cashTolerance) {
+    // Clear floating-point dust around zero.
+    cash = 0;
+  } else if (rawCash < -cashTolerance) {
+    // Liquidation floor: PaperPortfolio enforces the non-negative cash invariant
+    // (cash >= 0, required by models/paper-valuation.ts) when a short close loss
+    // exceeds available cash. The full negative realizedPnl is still recorded on the trade.
+    cash = 0;
+  } else {
+    cash = rawCash;
+  }
   return ok(
     Object.freeze({
       portfolio: Object.freeze({

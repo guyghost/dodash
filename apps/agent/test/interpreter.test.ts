@@ -1065,12 +1065,12 @@ describe("runTradingCycle", () => {
       });
       if (!parsed.ok) throw new Error("invalid config");
       const config = parsed.value;
-      const make5m = (closes: readonly number[]): readonly Candle[] =>
+      const make5m = (closes: readonly number[], wick = 0.2): readonly Candle[] =>
         closes.map((close, index) => ({
           start: index * 300_000,
           open: close,
-          high: close + 0.2,
-          low: close - 0.2,
+          high: close + wick,
+          low: close - wick,
           close,
           volume: 10,
         }));
@@ -1141,8 +1141,9 @@ describe("runTradingCycle", () => {
       expect(slResult.artifacts?.execution?.fill?.price).toBeCloseTo(99.0 * (1 - 2 / 10_000));
 
       // 2) Take-Profit : position LONG @ 100, close @ 102.0 (+200 bps >= +150 bps TP)
+      // Mèche resserrée (±0.05) pour ne pas croiser le trailing stop Tier-2 (25 bps sous high).
       const tpOrders: OrderIntent[] = [];
-      const tpCandles = make5m([100, 100.4, 100.8, 101.2, 101.6, 102.0]);
+      const tpCandles = make5m([100, 100.4, 100.8, 101.2, 101.6, 102.0], 0.05);
       const tpNow = tpCandles.at(-1)!.start + 300_000;
       const tpResult = await runTradingCycle({
         agentId: "agent-v7-tp",
@@ -2180,6 +2181,469 @@ describe("runTradingCycle", () => {
         },
       });
       expect(blockedStretchedBox.machine.context.outcome).toBe("NO_ACTION");
+    });
+
+    it("INV-PSP1 : mèche SL post-entrée déclenche PAPER_STOP_LOSS en MARKET (LONG & SHORT) même si close rebondit", async () => {
+      const parsed = parseAgentConfiguration({
+        productId: "BTC-USD",
+        timeframe: "FIVE_MINUTE",
+        strategyIds: ["rsi-reversion"],
+        strategyOptions: { positionAware: true },
+        executionStyle: "LIMIT_PASSIVE",
+        candleLimit: 6,
+        intervalSeconds: 300,
+        maxMarketStalenessMs: 360_000,
+        broker: { feeBps: 6, slippageBps: 2, makerFeeBps: 1 },
+        indicators: {
+          rsiPeriod: 5,
+          emaFastPeriod: 3,
+          emaSlowPeriod: 5,
+          atrPeriod: 3,
+          historicalVolatilityPeriod: 2,
+          momentumPeriod: 1,
+          returnPeriods: [1],
+          vwapPeriod: 2,
+          relativeVolumePeriod: 1,
+          volumeSpikeThreshold: 2,
+          volumeTrendPeriod: 2,
+          trendStrengthPeriod: 1,
+        },
+        risk: {
+          maxOrderNotional: 2_000,
+          maxPositionNotional: 10_000,
+          maxGrossExposure: 20_000,
+          maxDailyLoss: 1_000,
+          cooldownMs: 0,
+          stopLossBps: 50,
+          takeProfitBps: 150,
+        },
+      });
+      if (!parsed.ok) throw new Error("invalid config");
+      const config = parsed.value;
+      const baseCandles: readonly Candle[] = [100, 100, 100, 100, 100].map(
+        (close, index) => ({
+          start: index * 300_000,
+          open: close,
+          high: close + 0.05,
+          low: close - 0.05,
+          close,
+          volume: 10,
+        }),
+      );
+
+      // 1) LONG @ 100 (SL = 99.5) : mèche basse à 99.4, mais close rebondit à 100.1
+      const longCandles: readonly Candle[] = [
+        ...baseCandles,
+        {
+          start: 5 * 300_000,
+          open: 100,
+          high: 100.2,
+          low: 99.4,
+          close: 100.1,
+          volume: 10,
+        },
+      ];
+      const longNow = longCandles.at(-1)!.start + 300_000;
+      const longOrders: OrderIntent[] = [];
+      const longRes = await runTradingCycle({
+        agentId: "agent-psp1-long-wick-sl",
+        configuration: config,
+        machine: readyMachine("agent-psp1-long-wick-sl", config.strategyIds),
+        artifacts: null,
+        previousIndicators: null,
+        portfolio: { cash: 9_000, positionQuantity: 10, averagePrice: 100 },
+        dailyPnl: 0,
+        lastTradeAt: 0,
+        triggeredAt: longNow,
+        cycleId: "cycle-psp1-long-wick-sl",
+        now: () => longNow,
+        triggerAlarm: true,
+        effects: {
+          reconcileAccount: async (p, observedAt) =>
+            ok({
+              snapshotId: `s:${observedAt}`,
+              observedAt,
+              portfolio: p,
+              accountEquity: p.cash + p.positionQuantity * p.averagePrice,
+              otherExposureNotional: 0,
+            }),
+          fetchMarketData: async () =>
+            ok({
+              productId: config.productId,
+              timeframe: config.timeframe,
+              candles: longCandles,
+              source: "coinbase",
+              cached: false,
+            }),
+          ensureSchedule: async () => ok({ nextWakeAt: longNow + 300_000 }),
+          checkpoint: async () => ok(undefined),
+          persistMachine: async () => undefined,
+          persistOrderIntent: async (_id, intent) => {
+            longOrders.push(intent);
+            return ok(undefined);
+          },
+          authorize: async () =>
+            ok({ issuedAt: longNow, expiresAt: longNow + 60_000 }),
+          submitOrder: async (intent, _r, _a, price, p, at) => {
+            const executed = executePaperOrder(p, intent, price, at, {
+              ...config.broker,
+              allowShort: true,
+            });
+            if (!executed.ok) throw new Error(executed.error.code);
+            return {
+              status: "CONFIRMED",
+              exchangeOrderId: executed.value.trade.fill.exchangeOrderId,
+              fill: executed.value.trade.fill,
+              portfolio: executed.value.portfolio,
+            };
+          },
+          reconcileOrder: async () => {
+            throw new Error("no reconcile expected");
+          },
+          cancelCurrentEffect: async () => ok(undefined),
+          persistCycle: async () => ok(undefined),
+        },
+      });
+      expect(longRes.machine.context.outcome).toBe("ORDER_CONFIRMED");
+      expect(longOrders[0]?.side).toBe("SELL");
+      expect(longOrders[0]?.type).toBe("MARKET");
+      expect(longOrders[0]?.limitPrice).toBeNull();
+
+      // 2) SHORT @ 100 (SL = 100.5) : mèche haute à 100.6, mais close rebondit à 99.9
+      const shortCandles: readonly Candle[] = [
+        ...baseCandles,
+        {
+          start: 5 * 300_000,
+          open: 100,
+          high: 100.6,
+          low: 99.8,
+          close: 99.9,
+          volume: 10,
+        },
+      ];
+      const shortNow = shortCandles.at(-1)!.start + 300_000;
+      const shortOrders: OrderIntent[] = [];
+      const shortRes = await runTradingCycle({
+        agentId: "agent-psp1-short-wick-sl",
+        configuration: config,
+        machine: readyMachine("agent-psp1-short-wick-sl", config.strategyIds),
+        artifacts: null,
+        previousIndicators: null,
+        portfolio: { cash: 11_000, positionQuantity: -10, averagePrice: 100 },
+        dailyPnl: 0,
+        lastTradeAt: 0,
+        triggeredAt: shortNow,
+        cycleId: "cycle-psp1-short-wick-sl",
+        now: () => shortNow,
+        triggerAlarm: true,
+        effects: {
+          reconcileAccount: async (p, observedAt) =>
+            ok({
+              snapshotId: `s:${observedAt}`,
+              observedAt,
+              portfolio: p,
+              accountEquity: p.cash + p.positionQuantity * p.averagePrice,
+              otherExposureNotional: 0,
+            }),
+          fetchMarketData: async () =>
+            ok({
+              productId: config.productId,
+              timeframe: config.timeframe,
+              candles: shortCandles,
+              source: "coinbase",
+              cached: false,
+            }),
+          ensureSchedule: async () => ok({ nextWakeAt: shortNow + 300_000 }),
+          checkpoint: async () => ok(undefined),
+          persistMachine: async () => undefined,
+          persistOrderIntent: async (_id, intent) => {
+            shortOrders.push(intent);
+            return ok(undefined);
+          },
+          authorize: async () =>
+            ok({ issuedAt: shortNow, expiresAt: shortNow + 60_000 }),
+          submitOrder: async (intent, _r, _a, price, p, at) => {
+            const executed = executePaperOrder(p, intent, price, at, {
+              ...config.broker,
+              allowShort: true,
+            });
+            if (!executed.ok) throw new Error(executed.error.code);
+            return {
+              status: "CONFIRMED",
+              exchangeOrderId: executed.value.trade.fill.exchangeOrderId,
+              fill: executed.value.trade.fill,
+              portfolio: executed.value.portfolio,
+            };
+          },
+          reconcileOrder: async () => {
+            throw new Error("no reconcile expected");
+          },
+          cancelCurrentEffect: async () => ok(undefined),
+          persistCycle: async () => ok(undefined),
+        },
+      });
+      expect(shortRes.machine.context.outcome).toBe("ORDER_CONFIRMED");
+      expect(shortOrders[0]?.side).toBe("BUY");
+      expect(shortOrders[0]?.type).toBe("MARKET");
+      expect(shortOrders[0]?.limitPrice).toBeNull();
+    });
+
+    it("INV-PSP1 (worst-case-first) : si SL et TP sont touchés sur la même bougie post-entrée, SL gagne en MARKET", async () => {
+      const parsed = parseAgentConfiguration({
+        productId: "BTC-USD",
+        timeframe: "FIVE_MINUTE",
+        strategyIds: ["rsi-reversion"],
+        strategyOptions: { positionAware: true },
+        executionStyle: "LIMIT_PASSIVE",
+        candleLimit: 6,
+        intervalSeconds: 300,
+        maxMarketStalenessMs: 360_000,
+        broker: { feeBps: 6, slippageBps: 2, makerFeeBps: 1 },
+        indicators: {
+          rsiPeriod: 5,
+          emaFastPeriod: 3,
+          emaSlowPeriod: 5,
+          atrPeriod: 3,
+          historicalVolatilityPeriod: 2,
+          momentumPeriod: 1,
+          returnPeriods: [1],
+          vwapPeriod: 2,
+          relativeVolumePeriod: 1,
+          volumeSpikeThreshold: 2,
+          volumeTrendPeriod: 2,
+          trendStrengthPeriod: 1,
+        },
+        risk: {
+          maxOrderNotional: 2_000,
+          maxPositionNotional: 10_000,
+          maxGrossExposure: 20_000,
+          maxDailyLoss: 1_000,
+          cooldownMs: 0,
+          stopLossBps: 50,
+          takeProfitBps: 150,
+        },
+      });
+      if (!parsed.ok) throw new Error("invalid config");
+      const config = parsed.value;
+      const baseCandles: readonly Candle[] = [100, 100, 100, 100, 100].map(
+        (close, index) => ({
+          start: index * 300_000,
+          open: close,
+          high: close + 0.05,
+          low: close - 0.05,
+          close,
+          volume: 10,
+        }),
+      );
+      // LONG @ 100 : SL = 99.5, TP = 101.05 — bougie whipsaw qui touche SL (low=99.4) ET TP (high=101.3, close=101.2)
+      const whipsawCandles: readonly Candle[] = [
+        ...baseCandles,
+        {
+          start: 5 * 300_000,
+          open: 100,
+          high: 101.3,
+          low: 99.4,
+          close: 101.2,
+          volume: 10,
+        },
+      ];
+      const nowMs = whipsawCandles.at(-1)!.start + 300_000;
+      const orders: OrderIntent[] = [];
+      const res = await runTradingCycle({
+        agentId: "agent-psp1-whipsaw",
+        configuration: config,
+        machine: readyMachine("agent-psp1-whipsaw", config.strategyIds),
+        artifacts: null,
+        previousIndicators: null,
+        portfolio: { cash: 9_000, positionQuantity: 10, averagePrice: 100 },
+        dailyPnl: 0,
+        lastTradeAt: 0,
+        triggeredAt: nowMs,
+        cycleId: "cycle-psp1-whipsaw",
+        now: () => nowMs,
+        triggerAlarm: true,
+        effects: {
+          reconcileAccount: async (p, observedAt) =>
+            ok({
+              snapshotId: `s:${observedAt}`,
+              observedAt,
+              portfolio: p,
+              accountEquity: p.cash + p.positionQuantity * p.averagePrice,
+              otherExposureNotional: 0,
+            }),
+          fetchMarketData: async () =>
+            ok({
+              productId: config.productId,
+              timeframe: config.timeframe,
+              candles: whipsawCandles,
+              source: "coinbase",
+              cached: false,
+            }),
+          ensureSchedule: async () => ok({ nextWakeAt: nowMs + 300_000 }),
+          checkpoint: async () => ok(undefined),
+          persistMachine: async () => undefined,
+          persistOrderIntent: async (_id, intent) => {
+            orders.push(intent);
+            return ok(undefined);
+          },
+          authorize: async () =>
+            ok({ issuedAt: nowMs, expiresAt: nowMs + 60_000 }),
+          submitOrder: async (intent, _r, _a, price, p, at) => {
+            const executed = executePaperOrder(p, intent, price, at, {
+              ...config.broker,
+              allowShort: true,
+            });
+            if (!executed.ok) throw new Error(executed.error.code);
+            return {
+              status: "CONFIRMED",
+              exchangeOrderId: executed.value.trade.fill.exchangeOrderId,
+              fill: executed.value.trade.fill,
+              portfolio: executed.value.portfolio,
+            };
+          },
+          reconcileOrder: async () => {
+            throw new Error("no reconcile expected");
+          },
+          cancelCurrentEffect: async () => ok(undefined),
+          persistCycle: async () => ok(undefined),
+        },
+      });
+      expect(res.machine.context.outcome).toBe("ORDER_CONFIRMED");
+      expect(orders[0]?.side).toBe("SELL");
+      expect(orders[0]?.type).toBe("MARKET");
+      expect(orders[0]?.limitPrice).toBeNull();
+    });
+
+    it("INV-PSP7 : reconcilingOrder CONFIRMED en paper positionAware met à jour paperProtection", async () => {
+      const parsed = parseAgentConfiguration({
+        productId: "BTC-USD",
+        timeframe: "FIVE_MINUTE",
+        strategyIds: ["breakout"],
+        strategyOptions: { positionAware: true },
+        executionStyle: "LIMIT_PASSIVE",
+        candleLimit: 25,
+        intervalSeconds: 300,
+        maxMarketStalenessMs: 420_000,
+        maxDecisionNotional: 1_000,
+        broker: { feeBps: 6, slippageBps: 2, makerFeeBps: 1 },
+        indicators: {
+          rsiPeriod: 14,
+          emaFastPeriod: 3,
+          emaSlowPeriod: 5,
+          atrPeriod: 3,
+          historicalVolatilityPeriod: 2,
+          momentumPeriod: 1,
+          returnPeriods: [1],
+          vwapPeriod: 2,
+          relativeVolumePeriod: 1,
+          volumeSpikeThreshold: 2,
+          volumeTrendPeriod: 2,
+          trendStrengthPeriod: 1,
+        },
+        risk: {
+          maxOrderNotional: 2_000,
+          maxPositionNotional: 10_000,
+          maxGrossExposure: 20_000,
+          maxDailyLoss: 1_000,
+          cooldownMs: 0,
+          stopLossBps: 50,
+          takeProfitBps: 180,
+        },
+      });
+      if (!parsed.ok) throw new Error("invalid config");
+      const config = parsed.value;
+      const closes = [
+        100, 100.2, 99.8, 100.1, 99.9, 100.2, 99.8, 100.1, 99.9, 100.2,
+        99.8, 100.1, 99.9, 100.2, 99.8, 100.1, 99.9, 100.2, 99.8, 100.1,
+        100.0, 100.5,
+      ];
+      const candles: readonly Candle[] = closes.map((close, index) => ({
+        start: index * 300_000,
+        open: index === closes.length - 1 ? 100.1 : close - 0.05,
+        high: index === closes.length - 1 ? 100.55 : Math.min(100.4, close + 0.2),
+        low: index === closes.length - 1 ? 100.05 : close - 0.2,
+        close,
+        volume: 20,
+      }));
+      const nowMs = candles.at(-1)!.start + 300_000;
+      const lastClose = candles.at(-1)!.close;
+      let reconciled = false;
+      const res = await runTradingCycle({
+        agentId: "agent-psp7-reconcile",
+        configuration: config,
+        machine: readyMachine("agent-psp7-reconcile", config.strategyIds),
+        artifacts: null,
+        previousIndicators: null,
+        portfolio: { cash: 10_000, positionQuantity: 0, averagePrice: 0 },
+        dailyPnl: 0,
+        lastTradeAt: null,
+        triggeredAt: nowMs,
+        cycleId: "cycle-psp7-reconcile",
+        now: () => nowMs,
+        triggerAlarm: true,
+        effects: {
+          reconcileAccount: async (p, observedAt) =>
+            ok({
+              snapshotId: `s:${observedAt}`,
+              observedAt,
+              portfolio: p,
+              accountEquity: p.cash,
+              otherExposureNotional: 0,
+            }),
+          fetchMarketData: async () =>
+            ok({
+              productId: config.productId,
+              timeframe: config.timeframe,
+              candles,
+              source: "coinbase",
+              cached: false,
+            }),
+          ensureSchedule: async () => ok({ nextWakeAt: nowMs + 300_000 }),
+          checkpoint: async () => ok(undefined),
+          persistMachine: async () => undefined,
+          persistOrderIntent: async () => ok(undefined),
+          authorize: async () =>
+            ok({ issuedAt: nowMs, expiresAt: nowMs + 60_000 }),
+          submitOrder: async () => ({
+            status: "UNKNOWN",
+            error: {
+              phase: "execution",
+              code: "ORDER_OUTCOME_UNKNOWN",
+              retryable: true,
+            },
+          }),
+          reconcileOrder: async (intent, _r, p) => {
+            reconciled = true;
+            const executed = executePaperOrder(p, intent, lastClose, nowMs, {
+              ...config.broker,
+              allowShort: true,
+            });
+            if (!executed.ok) throw new Error(executed.error.code);
+            return ok({
+              status: "CONFIRMED",
+              exchangeOrderId: executed.value.trade.fill.exchangeOrderId,
+              fill: executed.value.trade.fill,
+              portfolio: executed.value.portfolio,
+            });
+          },
+          cancelCurrentEffect: async () => ok(undefined),
+          persistCycle: async () => ok(undefined),
+        },
+      });
+      expect(reconciled).toBe(true);
+      expect(res.machine.context.outcome).toBe("ORDER_CONFIRMED");
+      expect(res.artifacts?.paperProtection).not.toBeNull();
+      expect(res.artifacts?.paperProtection?.side).toBe("LONG");
+      const expectedAveragePrice = lastClose * (1 + 1 / 10_000);
+      expect(res.artifacts?.paperProtection?.averagePrice).toBeCloseTo(
+        expectedAveragePrice,
+        4,
+      );
+      // Plafond TP 5m (105 bps) appliqué via resolveEffectivePaperProtectionRisk
+      expect(res.artifacts?.paperProtection?.takeProfitPrice).toBeCloseTo(
+        expectedAveragePrice * (1 + 105 / 10_000),
+        4,
+      );
     });
   });
 });

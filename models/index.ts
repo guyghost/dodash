@@ -718,13 +718,41 @@ export {
 } from "./target-exposure.js";
 export { tradingCycleMachine } from "./trading-cycle.machine.js";
 export {
+	DEFAULT_PAPER_POSITION_PROTECTION_OPTIONS,
 	normalizePaperPositionProtection,
 	resolvePaperPositionProtection,
 } from "./paper-position-protection.js";
 export type {
 	PaperPositionProtection,
 	PaperPositionProtectionInput,
+	PaperPositionProtectionOptions,
 } from "./paper-position-protection.js";
+export {
+	computePaperRiskBasedAllocationBounds,
+	DEFAULT_PAPER_SIGNAL_POLICY,
+	evaluatePaperOpenPositionExit,
+	evaluatePaperPassiveLimitFill,
+	filterPaperEntrySignals,
+	resolveEffectivePaperProtectionRisk,
+	resolvePaperPassiveBook,
+} from "./paper-signal-policy.js";
+export type {
+	PaperEntryFilterInput,
+	PaperExitReasonCode,
+	PaperOpenPositionExitDecision,
+	PaperOpenPositionExitInput,
+	PaperOrderBookTop,
+	PaperPassiveBookInput,
+	PaperPassiveLimitFillDecision,
+	PaperPassiveLimitFillInput,
+	PaperPolicyCandle,
+	PaperPolicyIndicators,
+	PaperPolicySignal,
+	PaperRiskBounds,
+	PaperRiskBoundsInput,
+	PaperScaledSignal,
+	PaperSignalPolicyConfig,
+} from "./paper-signal-policy.js";
 export type {
 	ControlPermissions,
 	CycleOutcome,

@@ -6,11 +6,16 @@ import {
 import { checkRisk } from "@dodash/risk";
 import { FUNDING_TREND_STRATEGY_ID } from "@dodash/strategies";
 import {
-  planMarketRetry,
-  planCycleWake,
+  computePaperRiskBasedAllocationBounds,
   decisionCandlePnl,
+  evaluatePaperOpenPositionExit,
+  filterPaperEntrySignals,
+  planCycleWake,
+  planMarketRetry,
   planTargetExposure,
   resolveDailyRiskWindow,
+  resolveEffectivePaperProtectionRisk,
+  resolvePaperPassiveBook,
   resolvePaperPositionProtection,
   targetExposureRiskGate,
   type TradingCycleEvent,
@@ -449,17 +454,14 @@ export const runTradingCycle = async (
                     needsBook && input.effects.fetchOrderBook !== undefined
                       ? await input.effects.fetchOrderBook(input.configuration)
                       : null;
-                  const book =
-                    fetchedBook !== null
-                      ? fetchedBook
-                      : input.configuration.executionMode === "paper" &&
-                          input.configuration.executionStyle === "LIMIT_PASSIVE"
-                        ? Object.freeze({
-                            bestBid: last.close,
-                            bestAsk: last.close,
-                            spreadBps: 0,
-                          })
-                        : null;
+                  const book = resolvePaperPassiveBook({
+                    fetchedBook,
+                    executionMode: input.configuration.executionMode,
+                    ...(input.configuration.executionStyle === undefined
+                      ? {}
+                      : { executionStyle: input.configuration.executionStyle }),
+                    lastClose: last.close,
+                  });
                   const positionAware =
                     input.configuration.strategyOptions?.positionAware === true;
                   let effectiveSignals: readonly Signal[] = signals;
@@ -467,33 +469,16 @@ export const runTradingCycle = async (
                   let wickTakeProfitPrice: number | null = null;
                   const allowPaperShort =
                     input.configuration.executionMode === "paper" && positionAware;
-                  const isOneMinute =
-                    input.configuration.timeframe === "ONE_MINUTE";
-                  const earlyExitBps = isOneMinute ? 25 : 45;
-                  const rsiExitFloorBps = isOneMinute ? 5 : 15;
                   const candleDurationMs =
                     timeframeMilliseconds[input.configuration.timeframe];
                   const effectivePaperProtectionRisk =
-                    input.configuration.timeframe === "FIVE_MINUTE"
-                      ? {
-                          ...input.configuration.risk,
-                          takeProfitBps: Math.min(
-                            input.configuration.risk.takeProfitBps,
-                            105,
-                          ),
-                          ...(input.configuration.risk.atrTakeProfitMultiple ===
-                          undefined
-                            ? {}
-                            : {
-                                atrTakeProfitMultiple: Math.min(
-                                  input.configuration.risk.atrTakeProfitMultiple,
-                                  2.5,
-                                ),
-                              }),
-                        }
-                      : input.configuration.risk;
+                    resolveEffectivePaperProtectionRisk(
+                      candleDurationMs,
+                      input.configuration.risk,
+                    );
+                  const priorPaperProtection = session.context.paperProtection ?? null;
                   const protection = allowPaperShort
-                    ? resolvePaperPositionProtection(session.context.paperProtection ?? null, {
+                    ? resolvePaperPositionProtection(priorPaperProtection, {
                         positionQuantity: portfolio.positionQuantity,
                         averagePrice: portfolio.averagePrice,
                         enteredAt: input.lastTradeAt,
@@ -503,6 +488,14 @@ export const runTradingCycle = async (
                         risk: effectivePaperProtectionRisk,
                       })
                     : null;
+                  const samePositionPriorStop =
+                    priorPaperProtection !== null &&
+                    protection !== null &&
+                    priorPaperProtection.side === protection.side &&
+                    priorPaperProtection.averagePrice === protection.averagePrice &&
+                    priorPaperProtection.enteredAt === protection.enteredAt
+                      ? priorPaperProtection.stopLossPrice
+                      : undefined;
                   if (allowPaperShort) {
                     await send({ type: "PAPER_PROTECTION_UPDATED", protection });
                     if (artifacts !== null) artifacts = Object.freeze({ ...artifacts, paperProtection: protection });
@@ -513,415 +506,73 @@ export const runTradingCycle = async (
                     portfolio.averagePrice > 0 &&
                     protection !== null
                   ) {
-                    const isLongPosition = portfolio.positionQuantity > 0;
-                    const absPositionQty = Math.abs(portfolio.positionQuantity);
-                    const { stopLossPrice, takeProfitPrice } = protection;
-                    const isPostEntryCandle =
-                      input.lastTradeAt !== null &&
-                      last.start + candleDurationMs > input.lastTradeAt;
-                    const openLeader =
-                      !isOneMinute &&
-                      input.configuration.productId !== "BTC-USD"
-                        ? (input.leaderIndicators ?? null)
-                        : null;
-                    const leaderReversalHit =
-                      openLeader !== null &&
-                      openLeader.plusDi !== undefined &&
-                      openLeader.minusDi !== undefined &&
-                      Number.isFinite(openLeader.plusDi) &&
-                      Number.isFinite(openLeader.minusDi)
-                        ? isLongPosition
-                          ? openLeader.emaFast < openLeader.emaSlow &&
-                            openLeader.rsi <= 42 &&
-                            openLeader.minusDi > openLeader.plusDi * 1.25
-                          : openLeader.emaFast > openLeader.emaSlow &&
-                            openLeader.rsi >= 58 &&
-                            openLeader.plusDi > openLeader.minusDi * 1.25
-                        : false;
-
-                    if (isLongPosition) {
-                      const hitTpOnClose = last.close >= takeProfitPrice;
-                      const hitTpOnWick =
-                        !hitTpOnClose &&
-                        isPostEntryCandle &&
-                        last.high >= takeProfitPrice &&
-                        last.low > stopLossPrice;
-                      if (
-                        last.close <= stopLossPrice ||
-                        hitTpOnClose ||
-                        hitTpOnWick ||
-                        leaderReversalHit
-                      ) {
-                        const exitReason =
-                          hitTpOnClose || hitTpOnWick
-                            ? "PAPER_TAKE_PROFIT"
-                            : last.close <= stopLossPrice
-                              ? stopLossPrice > portfolio.averagePrice
-                                ? "PAPER_TRAILING_STOP"
-                                : "PAPER_STOP_LOSS"
-                              : "PAPER_LEADER_REVERSAL";
-                        const exitSignal = createSignal({
-                          strategyId:
-                            input.configuration.strategyIds[0] ?? "rsi-reversion",
-                          productId: input.configuration.productId,
-                          side: "SELL",
-                          confidence: 1,
-                          suggestedSize: absPositionQty,
-                          reasonCode: exitReason,
-                        });
-                        if (exitSignal.ok) {
-                          effectiveSignals = Object.freeze([exitSignal.value]);
-                          if (
-                            exitReason === "PAPER_STOP_LOSS" ||
-                            exitReason === "PAPER_TRAILING_STOP"
-                          ) {
-                            forceMarketExecution = true;
-                          } else if (hitTpOnWick) {
-                            wickTakeProfitPrice = takeProfitPrice;
-                          }
-                        }
-                      } else if (
-                        artifacts?.indicators !== undefined &&
-                        last.close <=
-                          portfolio.averagePrice * (1 + earlyExitBps / 10_000) &&
-                        !(
-                          artifacts.indicators.rsi >= 75 &&
-                          last.close >
-                            portfolio.averagePrice *
-                              (1 + rsiExitFloorBps / 10_000)
-                        )
-                      ) {
-                        effectiveSignals = Object.freeze(
-                          signals.filter((signal) => signal.side !== "SELL"),
-                        );
+                    const exitDecision = evaluatePaperOpenPositionExit({
+                      productId: input.configuration.productId,
+                      timeframeMs: candleDurationMs,
+                      positionQuantity: portfolio.positionQuantity,
+                      averagePrice: portfolio.averagePrice,
+                      enteredAt: input.lastTradeAt,
+                      lastCandle: last,
+                      protection,
+                      ...(samePositionPriorStop === undefined
+                        ? {}
+                        : { wickStopLossPrice: samePositionPriorStop }),
+                      indicators: artifacts?.indicators ?? null,
+                      leaderIndicators: input.leaderIndicators ?? null,
+                      signals,
+                    });
+                    if (exitDecision.kind === "EXIT") {
+                      const exitSignal = createSignal({
+                        strategyId:
+                          input.configuration.strategyIds[0] ?? "rsi-reversion",
+                        productId: input.configuration.productId,
+                        side: exitDecision.side,
+                        confidence: 1,
+                        suggestedSize: exitDecision.quantity,
+                        reasonCode: exitDecision.reasonCode,
+                      });
+                      if (exitSignal.ok) {
+                        effectiveSignals = Object.freeze([exitSignal.value]);
+                        forceMarketExecution = exitDecision.forceMarketExecution;
+                        wickTakeProfitPrice = exitDecision.wickTakeProfitPrice;
                       }
                     } else {
-                      const hitTpOnClose = last.close <= takeProfitPrice;
-                      const hitTpOnWick =
-                        !hitTpOnClose &&
-                        isPostEntryCandle &&
-                        last.low <= takeProfitPrice &&
-                        last.high < stopLossPrice;
-                      if (
-                        last.close >= stopLossPrice ||
-                        hitTpOnClose ||
-                        hitTpOnWick ||
-                        leaderReversalHit
-                      ) {
-                        const exitReason =
-                          hitTpOnClose || hitTpOnWick
-                            ? "PAPER_TAKE_PROFIT"
-                            : last.close >= stopLossPrice
-                              ? stopLossPrice < portfolio.averagePrice
-                                ? "PAPER_TRAILING_STOP"
-                                : "PAPER_STOP_LOSS"
-                              : "PAPER_LEADER_REVERSAL";
-                        const exitSignal = createSignal({
-                          strategyId:
-                            input.configuration.strategyIds[0] ?? "rsi-reversion",
-                          productId: input.configuration.productId,
-                          side: "BUY",
-                          confidence: 1,
-                          suggestedSize: absPositionQty,
-                          reasonCode: exitReason,
-                        });
-                        if (exitSignal.ok) {
-                          effectiveSignals = Object.freeze([exitSignal.value]);
-                          if (
-                            exitReason === "PAPER_STOP_LOSS" ||
-                            exitReason === "PAPER_TRAILING_STOP"
-                          ) {
-                            forceMarketExecution = true;
-                          } else if (hitTpOnWick) {
-                            wickTakeProfitPrice = takeProfitPrice;
-                          }
-                        }
-                      } else if (
-                        artifacts?.indicators !== undefined &&
-                        last.close >=
-                          portfolio.averagePrice * (1 - earlyExitBps / 10_000) &&
-                        !(
-                          artifacts.indicators.rsi <= 25 &&
-                          last.close <
-                            portfolio.averagePrice *
-                              (1 - rsiExitFloorBps / 10_000)
-                        )
-                      ) {
-                        effectiveSignals = Object.freeze(
-                          signals.filter((signal) => signal.side !== "BUY"),
-                        );
-                      }
+                      effectiveSignals = exitDecision.signals;
                     }
                   } else if (
                     allowPaperShort &&
                     portfolio.positionQuantity === 0 &&
                     artifacts?.indicators !== undefined
                   ) {
-                    const nowMs = artifacts.triggeredAt;
-                    const postCloseCooldownMs = Math.max(
-                      input.configuration.risk.cooldownMs,
-                      isOneMinute ? 300_000 : candleDurationMs * 3,
-                    );
-                    if (
-                      input.lastTradeAt !== null &&
-                      nowMs - input.lastTradeAt < postCloseCooldownMs
-                    ) {
-                      // Anti-revenge-buying/shorting : bloquer toute nouvelle
-                      // ouverture pendant au moins 3 bougies (15 min en 5m, 5 min en 1m).
-                      effectiveSignals = Object.freeze([]);
-                    } else {
-                      // Filtre de tendance multi-horizon (EMA 180 en 1m = 3h,
-                      // EMA 60 en >= 5m = 5h+ avec tampon 15 bps + vraie pente 6b v14)
-                      // + alignement leader BTC-USD (v11) + Anti-Climax Chase (v13) + Anti-Boîte (v14).
-                      const candles = artifacts.market?.candles ?? [];
-                      const ind = artifacts.indicators;
-                      const atrVal =
-                        ind.atr !== undefined && Number.isFinite(ind.atr) && ind.atr > 0
-                          ? ind.atr
-                          : 0;
-                      const baseClimaxRsiHigh = isOneMinute ? 68 : 66;
-                      const baseClimaxRsiLow = isOneMinute ? 32 : 34;
-                      const baseClimaxAtrMult = isOneMinute ? 2.2 : 1.95;
-                      const isStrongBullCascade =
-                        !isOneMinute &&
-                        ind.plusDi !== undefined &&
-                        ind.minusDi !== undefined &&
-                        ind.trendStrength >= 36 &&
-                        ind.plusDi > ind.minusDi * 1.7 &&
-                        ind.emaFast > ind.emaSlow;
-                      const isStrongBearCascade =
-                        !isOneMinute &&
-                        ind.minusDi !== undefined &&
-                        ind.plusDi !== undefined &&
-                        ind.trendStrength >= 36 &&
-                        ind.minusDi > ind.plusDi * 1.7 &&
-                        ind.emaFast < ind.emaSlow;
-                      const trendEmaPeriod = isOneMinute ? 180 : 60;
-                      let trendEma: number | null = null;
-                      let prevTrendEma: number | null = null;
-                      let lag6TrendEma: number | null = null;
-                      if (candles.length >= trendEmaPeriod) {
-                        const k = 2 / (trendEmaPeriod + 1);
-                        const emaSeries = [candles[0]!.close];
-                        for (let i = 1; i < candles.length; i += 1) {
-                          emaSeries.push(
-                            candles[i]!.close * k + emaSeries[i - 1]! * (1 - k),
-                          );
-                        }
-                        trendEma = emaSeries[emaSeries.length - 1] ?? null;
-                        prevTrendEma =
-                          emaSeries[Math.max(0, emaSeries.length - 2)] ?? null;
-                        lag6TrendEma =
-                          emaSeries[Math.max(0, emaSeries.length - 7)] ?? null;
+                    const scaledEntries = filterPaperEntrySignals({
+                      productId: input.configuration.productId,
+                      timeframeMs: candleDurationMs,
+                      triggeredAt: artifacts.triggeredAt,
+                      lastTradeAt: input.lastTradeAt,
+                      riskCooldownMs: input.configuration.risk.cooldownMs,
+                      candles: artifacts.market?.candles ?? [],
+                      indicators: artifacts.indicators,
+                      previousIndicators,
+                      leaderIndicators: input.leaderIndicators ?? null,
+                      signals,
+                    });
+                    const adjusted: Signal[] = [];
+                    for (const { signal: sig, sizeMultiplier } of scaledEntries) {
+                      if (sizeMultiplier === 1) {
+                        adjusted.push(sig);
+                      } else {
+                        const scaled = createSignal({
+                          strategyId: sig.strategyId,
+                          productId: sig.productId,
+                          side: sig.side,
+                          confidence: sig.confidence,
+                          suggestedSize: sig.suggestedSize * sizeMultiplier,
+                          reasonCode: sig.reasonCode,
+                        });
+                        if (scaled.ok) adjusted.push(scaled.value);
                       }
-                      const slopeRefBuy = isStrongBullCascade
-                        ? prevTrendEma
-                        : lag6TrendEma;
-                      const slopeRefSell = isStrongBearCascade
-                        ? prevTrendEma
-                        : lag6TrendEma;
-                      const blockByTrendForBuy =
-                        trendEma !== null &&
-                        (isOneMinute
-                          ? last.close < trendEma
-                          : last.close < trendEma * 1.0015 ||
-                            (slopeRefBuy !== null && trendEma < slopeRefBuy));
-                      const blockByTrendForSell =
-                        trendEma !== null &&
-                        (isOneMinute
-                          ? last.close >= trendEma
-                          : last.close >= trendEma * 0.9985 ||
-                            (slopeRefSell !== null && trendEma > slopeRefSell));
-                      const blockedByBoxStretch =
-                        !isOneMinute &&
-                        trendEma !== null &&
-                        trendEma > 0 &&
-                        ind.trendStrength < 32 &&
-                        (Math.abs(last.close - trendEma) / trendEma) * 10_000 >
-                          60;
-                      const leader =
-                        input.configuration.productId !== "BTC-USD"
-                          ? (input.leaderIndicators ?? null)
-                          : null;
-                      const btcBearBlock =
-                        leader !== null &&
-                        leader.emaFast < leader.emaSlow &&
-                        leader.rsi < 48;
-                      const btcBullBlock =
-                        leader !== null &&
-                        leader.emaFast > leader.emaSlow &&
-                        leader.rsi > 52;
-                      const climaxRsiHigh = isStrongBullCascade
-                        ? 76
-                        : baseClimaxRsiHigh;
-                      const climaxRsiLow = isStrongBearCascade
-                        ? 24
-                        : baseClimaxRsiLow;
-                      const climaxAtrBull = isStrongBullCascade
-                        ? 2.8
-                        : baseClimaxAtrMult;
-                      const climaxAtrBear = isStrongBearCascade
-                        ? 2.8
-                        : baseClimaxAtrMult;
-                      const isBearishRegime =
-                        ind.minusDi !== undefined &&
-                        ind.plusDi !== undefined &&
-                        ind.minusDi > ind.plusDi * 1.2 &&
-                        ind.trendStrength >= 15 &&
-                        ind.emaFast < ind.emaSlow;
-                      const isBullishRegime =
-                        ind.plusDi !== undefined &&
-                        ind.minusDi !== undefined &&
-                        ind.plusDi > ind.minusDi * 1.25 &&
-                        ind.trendStrength >= 20 &&
-                        ind.emaFast >= ind.emaSlow;
-                      const hasBullishRsiHook =
-                        previousIndicators !== null &&
-                        previousIndicators.rsi < 30 &&
-                        ind.rsi > previousIndicators.rsi &&
-                        last.close > last.open;
-                      const hasBearishRsiHook =
-                        previousIndicators !== null &&
-                        previousIndicators.rsi > 70 &&
-                        ind.rsi < previousIndicators.rsi &&
-                        last.close < last.open;
-
-                      const adjusted: Signal[] = [];
-                      const breakoutHistory =
-                        !isOneMinute && candles.length >= 21
-                          ? candles.slice(-21, -1)
-                          : null;
-                      const highest20 =
-                        breakoutHistory !== null
-                          ? Math.max(...breakoutHistory.map((c) => c.high))
-                          : null;
-                      const lowest20 =
-                        breakoutHistory !== null
-                          ? Math.min(...breakoutHistory.map((c) => c.low))
-                          : null;
-                      const barRange = last.high - last.low;
-                      const closePos =
-                        barRange > 0 ? (last.close - last.low) / barRange : 0.5;
-                      for (const sig of signals) {
-                        if (sig.side === "HOLD") {
-                          adjusted.push(sig);
-                          continue;
-                        }
-                        if (
-                          !isOneMinute &&
-                          sig.strategyId === "ema-cross" &&
-                          ind.trendStrength < 22 &&
-                          signals.filter((s) => s.side === sig.side).length === 1
-                        ) {
-                          continue;
-                        }
-                        if (!isOneMinute && sig.strategyId === "breakout") {
-                          if (ind.trendStrength < 18) continue;
-                          if (sig.side === "BUY") {
-                            if (closePos < 0.65) continue;
-                            if (
-                              highest20 !== null &&
-                              atrVal > 0 &&
-                              last.close < highest20 + atrVal * 0.12
-                            ) {
-                              continue;
-                            }
-                          } else if (sig.side === "SELL") {
-                            if (closePos > 0.35) continue;
-                            if (
-                              lowest20 !== null &&
-                              atrVal > 0 &&
-                              last.close > lowest20 - atrVal * 0.12
-                            ) {
-                              continue;
-                            }
-                          }
-                        }
-                        const isMomentumSig =
-                          sig.strategyId === "breakout" ||
-                          sig.strategyId === "ema-cross";
-                        if (isMomentumSig && blockedByBoxStretch) {
-                          continue;
-                        }
-                        let multiplier: number | null = 1;
-                        if (sig.side === "BUY") {
-                          const inExtendedClimaxBuy =
-                            isMomentumSig &&
-                            (ind.rsi > baseClimaxRsiHigh ||
-                              (atrVal > 0 &&
-                                last.close >
-                                  ind.emaSlow + atrVal * baseClimaxAtrMult));
-                          const isClimaxBuy =
-                            isMomentumSig &&
-                            (ind.rsi > climaxRsiHigh ||
-                              (atrVal > 0 &&
-                                last.close >
-                                  ind.emaSlow + atrVal * climaxAtrBull));
-                          if (
-                            btcBearBlock ||
-                            blockByTrendForBuy ||
-                            isBearishRegime ||
-                            isClimaxBuy
-                          ) {
-                            multiplier = null;
-                          } else if (inExtendedClimaxBuy) {
-                            multiplier = 1;
-                          } else if (isBullishRegime) {
-                            multiplier = 1.15;
-                          } else if (ind.emaFast < ind.emaSlow) {
-                            multiplier =
-                              sig.strategyId === "rsi-reversion" && hasBullishRsiHook
-                                ? 0.65
-                                : null;
-                          }
-                        } else if (sig.side === "SELL") {
-                          const inExtendedClimaxSell =
-                            isMomentumSig &&
-                            (ind.rsi < baseClimaxRsiLow ||
-                              (atrVal > 0 &&
-                                last.close <
-                                  ind.emaSlow - atrVal * baseClimaxAtrMult));
-                          const isClimaxSell =
-                            isMomentumSig &&
-                            (ind.rsi < climaxRsiLow ||
-                              (atrVal > 0 &&
-                                last.close <
-                                  ind.emaSlow - atrVal * climaxAtrBear));
-                          if (
-                            btcBullBlock ||
-                            blockByTrendForSell ||
-                            isBullishRegime ||
-                            isClimaxSell
-                          ) {
-                            multiplier = null;
-                          } else if (inExtendedClimaxSell) {
-                            multiplier = 1;
-                          } else if (isBearishRegime) {
-                            multiplier = 1.15;
-                          } else if (ind.emaFast > ind.emaSlow) {
-                            multiplier =
-                              sig.strategyId === "rsi-reversion" && hasBearishRsiHook
-                                ? 0.65
-                                : null;
-                          }
-                        }
-                        if (multiplier === null) continue;
-                        if (multiplier === 1) {
-                          adjusted.push(sig);
-                        } else {
-                          const scaled = createSignal({
-                            strategyId: sig.strategyId,
-                            productId: sig.productId,
-                            side: sig.side,
-                            confidence: sig.confidence,
-                            suggestedSize: sig.suggestedSize * multiplier,
-                            reasonCode: sig.reasonCode,
-                          });
-                          if (scaled.ok) adjusted.push(scaled.value);
-                        }
-                      }
-                      effectiveSignals = Object.freeze(adjusted);
                     }
+                    effectiveSignals = Object.freeze(adjusted);
                   }
                   const effectiveExecutionStyle = forceMarketExecution
                     ? ("MARKET" as const)
@@ -935,42 +586,19 @@ export const runTradingCycle = async (
                           spreadBps: 0,
                         })
                       : book;
-                  // v8/v9 Risk-Based Position Sizing & ségrégation du collatéral short :
-                  // plafonne les nouvelles ouvertures à ~6 bps de l'équité marquée par SL.
-                  const markedEquity =
-                    portfolio.cash + portfolio.positionQuantity * last.close;
-                  const freeCollateral =
-                    allowPaperShort && portfolio.positionQuantity < 0
-                      ? Math.max(
-                          0,
-                          portfolio.cash -
-                            2 * Math.abs(portfolio.positionQuantity) * last.close,
-                        )
-                      : Math.max(0, portfolio.cash);
-                  const effectiveMaxDecisionNotional = (() => {
-                    if (!allowPaperShort || portfolio.positionQuantity !== 0) {
-                      return input.configuration.maxDecisionNotional;
-                    }
-                    const riskCfg = input.configuration.risk;
-                    const atrVal = artifacts?.indicators?.atr;
-                    const useAtr =
-                      atrVal !== undefined &&
-                      Number.isFinite(atrVal) &&
-                      atrVal > 0 &&
-                      riskCfg.atrStopLossMultiple !== undefined;
-                    const bpsStopPct = riskCfg.stopLossBps / 10_000;
-                    const atrStopPct =
-                      useAtr && last.close > 0
-                        ? (atrVal * (riskCfg.atrStopLossMultiple ?? 1.5)) /
-                          last.close
-                        : 0;
-                    const stopDistPct = Math.max(bpsStopPct, atrStopPct, 0.002);
-                    const riskBudgetUsd = Math.max(2, markedEquity * 0.0006);
-                    return Math.min(
-                      input.configuration.maxDecisionNotional,
-                      riskBudgetUsd / stopDistPct,
-                    );
-                  })();
+                  const { freeCollateral, effectiveMaxDecisionNotional } =
+                    computePaperRiskBasedAllocationBounds({
+                      allowPaperShort,
+                      cash: portfolio.cash,
+                      positionQuantity: portfolio.positionQuantity,
+                      lastClose: last.close,
+                      maxDecisionNotional:
+                        input.configuration.maxDecisionNotional,
+                      ...(artifacts?.indicators?.atr === undefined
+                        ? {}
+                        : { atr: artifacts.indicators.atr }),
+                      risk: input.configuration.risk,
+                    });
                   return allocateSignals({
                     agentId: input.agentId,
                     cycleId: artifacts?.cycleId ?? input.cycleId,
@@ -1206,25 +834,10 @@ export const runTradingCycle = async (
             const allowPaperProtection =
               input.configuration.executionMode === "paper" &&
               input.configuration.strategyOptions?.positionAware === true;
-            const postFillProtectionRisk =
-              input.configuration.timeframe === "FIVE_MINUTE"
-                ? {
-                    ...input.configuration.risk,
-                    takeProfitBps: Math.min(
-                      input.configuration.risk.takeProfitBps,
-                      105,
-                    ),
-                    ...(input.configuration.risk.atrTakeProfitMultiple ===
-                    undefined
-                      ? {}
-                      : {
-                          atrTakeProfitMultiple: Math.min(
-                            input.configuration.risk.atrTakeProfitMultiple,
-                            2.5,
-                          ),
-                        }),
-                  }
-                : input.configuration.risk;
+            const postFillProtectionRisk = resolveEffectivePaperProtectionRisk(
+              timeframeMilliseconds[input.configuration.timeframe],
+              input.configuration.risk,
+            );
             const postFillProtection = allowPaperProtection
               ? portfolio.positionQuantity !== 0 &&
                 portfolio.averagePrice > 0 &&
@@ -1357,8 +970,42 @@ export const runTradingCycle = async (
               otherExposureNotional = result.value.otherExposureNotional;
               anchorReconciledDailyRisk(result.value.observedAt, result.value.accountEquity);
             }
+            const allowPaperProtection =
+              input.configuration.executionMode === "paper" &&
+              input.configuration.strategyOptions?.positionAware === true;
+            const postFillProtectionRisk = resolveEffectivePaperProtectionRisk(
+              timeframeMilliseconds[input.configuration.timeframe],
+              input.configuration.risk,
+            );
+            const postFillProtection = allowPaperProtection
+              ? portfolio.positionQuantity !== 0 &&
+                portfolio.averagePrice > 0 &&
+                artifacts.market !== undefined
+                ? resolvePaperPositionProtection(null, {
+                    positionQuantity: portfolio.positionQuantity,
+                    averagePrice: portfolio.averagePrice,
+                    enteredAt: artifacts.triggeredAt,
+                    candles: artifacts.market.candles,
+                    timeframeMs:
+                      timeframeMilliseconds[input.configuration.timeframe],
+                    ...(artifacts.indicators?.atr === undefined
+                      ? {}
+                      : { atr: artifacts.indicators.atr }),
+                    risk: postFillProtectionRisk,
+                  })
+                : null
+              : undefined;
+            if (allowPaperProtection) {
+              await send({
+                type: "PAPER_PROTECTION_UPDATED",
+                protection: postFillProtection ?? null,
+              });
+            }
             const next = Object.freeze({
               ...artifacts,
+              ...(allowPaperProtection
+                ? { paperProtection: postFillProtection ?? null }
+                : {}),
               execution: {
                 exchangeOrderId: result.value.exchangeOrderId,
                 fill: result.value.fill,

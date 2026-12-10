@@ -34,7 +34,7 @@ function fixture() {
 		mkdirSync(join(root, "apps", app), { recursive: true });
 		const configObj = {
 			worker: {
-				name: "dodash-paper-" + app,
+				name: `dodash-paper-${app}`,
 				entrypoint: "src/worker.ts",
 				...(app === "dashboard"
 					? { assets: { directory: "./dist/client" } }
@@ -67,13 +67,13 @@ function fixture() {
 		.split("\0")
 		.filter(Boolean);
 	const inputSha256 = createHash("sha256")
-		.update(paths.map((p) => p + "\0" + hash(join(root, p))).join("\n"))
+		.update(paths.map((p) => `${p}\0${hash(join(root, p))}`).join("\n"))
 		.digest("hex");
 	const bundles = mkdtempSync(join(tmpdir(), "paper-manifest-bundles-"));
 	const outputs = [];
 	for (const app of apps) {
 		mkdirSync(join(bundles, app));
-		const path = app + "/worker.js";
+		const path = `${app}/worker.js`;
 		writeFileSync(
 			join(bundles, path),
 			'export default {fetch(){return new Response("fixture")}}',
@@ -89,7 +89,7 @@ function fixture() {
 	}
 	for (const path of ["app.js", "index.html"])
 		outputs.push({
-			path: "dashboard/assets/client/" + path,
+			path: `dashboard/assets/client/${path}`,
 			sha256: hash(join(snapshot, path)),
 		});
 	const assets = {
@@ -282,7 +282,7 @@ for (const path of [
 	"agent//worker.js",
 ]) {
 	check(
-		"unsafe provenance path rejects " + path,
+		`unsafe provenance path rejects ${path}`,
 		(f) => {
 			const p = join(f.bundles, "paper-build-provenance.json");
 			const v = JSON.parse(readFileSync(p));

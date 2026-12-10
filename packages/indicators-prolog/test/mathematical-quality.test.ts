@@ -53,7 +53,7 @@ const referenceWilderRsi = (
 	avgLoss /= period;
 	for (let i = period; i < deltas.length; i += 1) {
 		const d = deltas[i] ?? 0;
-		const gain = d >= 0 ? d : 0;
+		const gain = Math.max(d, 0);
 		const loss = d < 0 ? -d : 0;
 		avgGain = (avgGain * (period - 1) + gain) / period;
 		avgLoss = (avgLoss * (period - 1) + loss) / period;
