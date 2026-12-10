@@ -112,8 +112,10 @@ jobs:
         run: pnpm --filter @dodash/dashboard-api exec cf deploy
       - name: Build dashboard assets
         run: pnpm --filter @dodash/dashboard build
+      - name: Build dashboard Worker output
+        run: pnpm --filter @dodash/dashboard exec node node_modules/wrangler/bin/cf-wrangler.js build
       - name: Deploy dashboard Worker
-        run: pnpm --filter @dodash/dashboard exec cf deploy
+        run: pnpm --filter @dodash/dashboard exec cf deploy --prebuilt
       # Only the dashboard Worker is internet-facing; the three private
       # Workers have no reachable workers.dev URL by design. The smoke test
       # asserts the public health JSON body and that an unauthenticated API
