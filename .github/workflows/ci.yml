@@ -103,7 +103,7 @@ jobs:
       - name: Build workspace packages
         run: pnpm build
       - name: Force live execution OFF before deployment
-        run: pnpm --filter @dodash/agent exec cf workers secrets update LIVE_TRADING_ENABLED --text false
+        run: pnpm --filter @dodash/agent exec cf workers secrets update LIVE_TRADING_ENABLED --worker dodash-agent --text false
       - name: Deploy market data Worker
         run: pnpm --filter @dodash/mcp-market-data exec cf deploy
       - name: Deploy Trading Agent Worker
