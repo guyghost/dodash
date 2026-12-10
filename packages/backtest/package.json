@@ -30,10 +30,10 @@
     "@dodash/paper-execution": "workspace:*",
     "@dodash/risk": "workspace:*",
     "@dodash/strategies": "workspace:*",
-    "xstate": "^5.33.4"
+    "xstate": "^5.33.5"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "vitest": "^4.1.11"
   }
 }
