@@ -26,7 +26,7 @@ const isAuthorized = (request: Request, env: TradingEnv): boolean => {
 };
 
 type TradingAgentRpc = Pick<
-	TradingAgent,
+	DurableObjectStub<TradingAgent>,
 	| "getAgentState"
 	| "getPnlHistory"
 	| "getPortfolioSummary"
@@ -44,7 +44,7 @@ type TradingAgentRpc = Pick<
 >;
 
 const getAgent = (env: TradingEnv, name: string): TradingAgentRpc =>
-	env.TRADING_AGENT.getByName(name) as unknown as TradingAgentRpc;
+	env.TRADING_AGENT.getByName(name);
 
 const handleApi = async (
 	request: Request,
@@ -107,7 +107,7 @@ const handleApi = async (
 	if (request.method === "GET" && action === "portfolio") {
 		// Instantané lecture-seul sans query (dao #32, §4) : lecture en
 		// mémoire de portfolioSession, aucune réponse partielle.
-		const result = agent.getPortfolioSummary();
+		const result = await agent.getPortfolioSummary();
 		return json(result, result.ok ? 200 : 500);
 	}
 	if (request.method !== "POST") {

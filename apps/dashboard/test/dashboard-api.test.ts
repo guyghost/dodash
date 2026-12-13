@@ -421,6 +421,23 @@ describe("pnl history boundary", () => {
     expect(view.protection).toMatchObject({ protectiveOrderConfirmed: true });
   });
 
+  it("preserves a zero fee and rejects negative fees", () => {
+    const history = (fee: number) => ({
+      ...pnlHistory,
+      cycles: [{ ...pnlHistory.cycles[0], fee }],
+    });
+    expect(parsePnlHistory(history(0)).cycles[0]?.fee).toBe(0);
+    expect(() => parsePnlHistory(history(-0.1))).toThrow(DashboardRequestError);
+  });
+
+  it("rejects a mark whose age disagrees with the historical close", () => {
+    const point = pnlHistory.equityCurve[0]!;
+    expect(() => parsePnlHistory({
+      ...pnlHistory,
+      equityCurve: [{ ...point, valuation: { ...point.valuation, ageMs: 0 } }],
+    })).toThrow(DashboardRequestError);
+  });
+
   it("accepts trade-less cycles with null fields", () => {
     const view = parsePnlHistory({
       ...pnlHistory,

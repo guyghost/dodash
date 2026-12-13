@@ -351,7 +351,7 @@ const parsePaperValuation = (value: unknown): PaperValuationView | null => {
     hasMark !== (value.ageMs !== null) ||
     (typeof value.candleClosedAt === "number" &&
       typeof value.asOf === "number" &&
-      value.candleClosedAt > value.asOf) ||
+      value.ageMs !== value.asOf - value.candleClosedAt) ||
     (value.quality === "unavailable" && hasMark) ||
     ((value.quality === "fresh" || value.quality === "stale") && !hasMark) ||
     (value.exposureNotional === null && value.exposureQuality !== "unavailable") ||
@@ -728,14 +728,18 @@ const optionalPositiveFinite = (value: unknown): number | null => {
 const optionalTradeField = (
   side: unknown,
   value: unknown,
-  positive: boolean,
+  domain: "positive" | "nonnegative" | "signed",
 ): number | null => {
   if (side === null) {
     if (value !== null) throw invalidResponse();
     return null;
   }
   if (value === null) return null;
-  if (!isFiniteNumber(value) || (positive && value <= 0)) {
+  if (
+    !isFiniteNumber(value) ||
+    (domain === "positive" && value <= 0) ||
+    (domain === "nonnegative" && value < 0)
+  ) {
     throw invalidResponse();
   }
   return value;
@@ -807,11 +811,11 @@ export const parsePnlHistory = (input: unknown): PnlHistoryView => {
       marketPrice: optionalPositiveFinite(cycle.marketPrice),
       valuation,
       side: cycle.side,
-      quantity: optionalTradeField(cycle.side, cycle.quantity, true),
-      fillPrice: optionalTradeField(cycle.side, cycle.fillPrice, true),
-      fee: optionalTradeField(cycle.side, cycle.fee, true),
-      realizedPnl: optionalTradeField(cycle.side, cycle.realizedPnl, false),
-      slippageBps: optionalTradeField(cycle.side, cycle.slippageBps, false),
+      quantity: optionalTradeField(cycle.side, cycle.quantity, "positive"),
+      fillPrice: optionalTradeField(cycle.side, cycle.fillPrice, "positive"),
+      fee: optionalTradeField(cycle.side, cycle.fee, "nonnegative"),
+      realizedPnl: optionalTradeField(cycle.side, cycle.realizedPnl, "signed"),
+      slippageBps: optionalTradeField(cycle.side, cycle.slippageBps, "signed"),
       ...(typeof cycle.productId === "string" && cycle.productId.length > 0
         ? { productId: cycle.productId }
         : {}),

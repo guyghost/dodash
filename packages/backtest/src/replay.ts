@@ -141,7 +141,7 @@ export interface BacktestConfig {
     readonly policy?: Partial<PaperSignalPolicyConfig>;
     readonly protectionOptions?: Partial<PaperPositionProtectionOptions>;
     readonly leaderIndicatorsByStart?: Readonly<
-      Record<number, PaperPolicyIndicators>
+      Record<number, PaperPolicyIndicators & { readonly candleClosedAt?: number }>
     >;
   };
 }
@@ -978,8 +978,12 @@ export const replayBacktest = async (
           ? priorPaperProtection.stopLossPrice
           : undefined;
 
-      const leaderIndicators =
-        paperPolicy.leaderIndicatorsByStart?.[candle.start] ?? null;
+      const leader = paperPolicy.leaderIndicatorsByStart?.[candle.start];
+      // La clé date les observations sans horodatage. Un snapshot daté
+      // conserve son identité pour que le modèle écarte toute discordance.
+      const leaderIndicators = leader === undefined
+        ? null
+        : { candleClosedAt: candle.start, ...leader };
       let forceMarketExecution = false;
       let wickTakeProfitPrice: number | null = null;
 

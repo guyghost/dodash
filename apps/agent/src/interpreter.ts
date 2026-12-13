@@ -40,6 +40,7 @@ import { createConfiguredStrategyRegistry } from "./strategy-registry.js";
 import type {
   CycleArtifacts,
   ExecutionAuthorization,
+  PaperSettlement,
   RunTradingCycleInput,
   RunTradingCycleResult,
 } from "./types.js";
@@ -146,6 +147,15 @@ export const runTradingCycle = async (
     dailyPnl = dailyRisk.dailyPnl;
   };
 
+  // L'état de la machine et le checkpoint SQL survivent séparément.
+  // Une ancienne intention ne doit jamais recréer une protection.
+  const matchesPaperOrder = (cycle: CycleArtifacts): boolean =>
+    input.configuration.executionMode !== "paper" ||
+    (cycle.cycleId === session.context.cycleId &&
+      cycle.triggeredAt === session.context.triggeredAt &&
+      cycle.order?.clientOrderId === session.context.clientOrderId &&
+      cycle.order?.productId === input.configuration.productId);
+
   const currentResult = (): RunTradingCycleResult => ({
     machine: session.record,
     artifacts,
@@ -157,9 +167,9 @@ export const runTradingCycle = async (
     otherExposureNotional,
   });
 
-  const send = async (event: TradingCycleEvent): Promise<void> => {
+  const send = async (event: TradingCycleEvent, settlement?: PaperSettlement): Promise<void> => {
     session.send(event);
-    await input.effects.persistMachine(session.record);
+    await input.effects.persistMachine(session.record, settlement);
   };
 
   const checkpoint = async (
@@ -803,6 +813,7 @@ export const runTradingCycle = async (
             order === undefined ||
             risk?.status !== "APPROVED" ||
             price === undefined ||
+            !matchesPaperOrder(current) ||
             authorization === undefined
           ) {
             await send({
@@ -942,6 +953,7 @@ export const runTradingCycle = async (
         case "reconcilingOrder": {
           if (
             artifacts?.order === undefined ||
+            !matchesPaperOrder(artifacts) ||
             artifacts.risk?.status !== "APPROVED"
           ) {
             await send({
@@ -1099,11 +1111,15 @@ export const runTradingCycle = async (
           if (artifacts?.indicators !== undefined) {
             previousIndicators = artifacts.indicators;
           }
-          await send(
-            result.ok
-              ? { type: "PERSIST_SUCCEEDED" }
-              : { type: "PERSIST_FAILED", error: result.error },
-          );
+          if (!result.ok) {
+            await send({ type: "PERSIST_FAILED", error: result.error });
+            break;
+          }
+          // Une reprise peut commencer ici avec le solde d'avant l'ordre.
+          // Remplacer le book sans appliquer une seconde fois la variation.
+          const settlement = result.value;
+          if (settlement !== undefined) portfolio = settlement.portfolio;
+          await send({ type: "PERSIST_SUCCEEDED" }, settlement);
           break;
         }
 

@@ -8,6 +8,7 @@ import {
 } from "@dodash/domain";
 import type { StrategyRegistry } from "@dodash/strategies";
 import { describe, expect, it } from "vitest";
+import { evaluateV2 } from "../src/evaluation-v2.js";
 import { replayBacktest, type BacktestConfig } from "../src/replay.js";
 
 const FIVE_MIN = 300_000;
@@ -88,7 +89,7 @@ const baseConfig = (
 });
 
 describe("packages/backtest paper-signal-policy parity (INV-PSP5)", () => {
-	it("caps flat opening notional at ~6 bps equity risk and exits on symmetric post-entry wick SL", async () => {
+	const longEntryScenario = () => {
 		// Oscillating uptrend so RSI stays ~55-62 (below 66 climax) and ADX >= 22,
 		// then candle 20 triggers BUY, fills at candle 21 open, candle 22 wicks below 50bps SL and bounces.
 		const candles: Candle[] = [];
@@ -147,20 +148,45 @@ describe("packages/backtest paper-signal-policy parity (INV-PSP5)", () => {
 			return [];
 		});
 
-		const result = await replayBacktest(
-			candles,
-			baseConfig(registry, {
-				paperSignalPolicy: {
-					enabled: true,
-					allowShort: true,
-					executionStyle: "LIMIT_PASSIVE",
-					policy: {
-						climaxRsiHighMultiMinute: 85,
-						climaxAtrMultMultiMinute: 4,
+		const config = baseConfig(registry, {
+			paperSignalPolicy: {
+				enabled: true,
+				allowShort: true,
+				executionStyle: "LIMIT_PASSIVE",
+				policy: {
+					climaxRsiHighMultiMinute: 85,
+					climaxAtrMultMultiMinute: 4,
+				},
+			},
+		});
+		return { candles, config };
+	};
+
+	it.each([
+		{ dated: false, trades: 0 },
+		{ dated: true, trades: 2 },
+	])("uses the BTC map key only for undated snapshots (dated=$dated)", async ({ dated, trades }) => {
+		const { candles, config } = longEntryScenario();
+		const start = candles[20]!.start;
+		const result = await replayBacktest(candles, {
+			...config,
+			paperSignalPolicy: {
+				...config.paperSignalPolicy!,
+				leaderIndicatorsByStart: {
+					[start]: {
+						emaFast: 99, emaSlow: 100, rsi: 38, trendStrength: 35,
+						...(dated ? { candleClosedAt: start - FIVE_MIN } : {}),
 					},
 				},
-			}),
-		);
+			},
+		});
+		expect(result.ok).toBe(true);
+		if (result.ok) expect(result.value.trades).toHaveLength(trades);
+	}, 15_000);
+
+	it("caps flat opening notional at ~6 bps equity risk and exits on symmetric post-entry wick SL", async () => {
+		const { candles, config } = longEntryScenario();
+		const result = await replayBacktest(candles, config);
 
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
@@ -178,7 +204,7 @@ describe("packages/backtest paper-signal-policy parity (INV-PSP5)", () => {
 		expect(result.value.finalPortfolio.positionQuantity).toBe(0);
 	}, 15_000);
 
-	it("supports paper short opening and closing when allowShort is enabled", async () => {
+	const shortEntryScenario = () => {
 		const candles: Candle[] = [];
 		let price = 100;
 		for (let i = 0; i < 20; i += 1) {
@@ -228,20 +254,73 @@ describe("packages/backtest paper-signal-policy parity (INV-PSP5)", () => {
 			return [];
 		});
 
-		const result = await replayBacktest(
-			candles,
-			baseConfig(registry, {
-				paperSignalPolicy: {
-					enabled: true,
-					allowShort: true,
-					executionStyle: "MARKET",
-					policy: {
-						climaxRsiLowMultiMinute: 15,
-						climaxAtrMultMultiMinute: 4,
-					},
+		const config = baseConfig(registry, {
+			paperSignalPolicy: {
+				enabled: true,
+				allowShort: true,
+				executionStyle: "MARKET",
+				policy: {
+					climaxRsiLowMultiMinute: 15,
+					climaxAtrMultMultiMinute: 4,
 				},
-			}),
-		);
+			},
+		});
+		return { candles, config };
+	};
+
+	it.each([
+		{ side: "LONG", favorableBps: 20, wins: 1 },
+		{ side: "SHORT", favorableBps: 20, wins: 1 },
+		{ side: "LONG", favorableBps: 4, wins: 0 },
+		{ side: "SHORT", favorableBps: 4, wins: 0 },
+	] as const)("marks the final $side after a favorable $favorableBps bps move in the v2 report (INV-11/26)", async ({ side, favorableBps, wins }) => {
+		const { candles, config } = side === "LONG" ? longEntryScenario() : shortEntryScenario();
+		const sign = side === "LONG" ? 1 : -1;
+		const open = candles[21]!.open;
+		const close = open * (1 + sign * favorableBps / 10_000);
+		// Stop the replay on the entry bar. A 4 bps move cannot offset 2 bps slippage + 6 bps fees.
+		const last = makeCandle(21, open, Math.max(open, close) + 0.02, Math.min(open, close) - 0.02, close);
+		const result = await replayBacktest([...candles.slice(0, 21), last], {
+			...config,
+			paperSignalPolicy: { ...config.paperSignalPolicy!, executionStyle: "MARKET" },
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		const { trades, metrics, finalPortfolio, equityCurve } = result.value;
+		expect(trades).toHaveLength(1);
+		const { fill, closedQuantity } = trades[0]!;
+		const signedQuantity = sign * fill.quantity;
+		const entryPrice = open * (1 + sign * config.broker.slippageBps / 10_000);
+		const fee = entryPrice * fill.quantity * config.broker.feeBps / 10_000;
+		const pnl = signedQuantity * (close - entryPrice) - fee;
+		expect(finalPortfolio.positionQuantity).toBe(signedQuantity);
+		expect(closedQuantity).toBe(0);
+		expect(fill.price).toBeCloseTo(entryPrice, 10);
+		expect(equityCurve.at(-1)?.equity).toBeCloseTo(config.initialCapital + pnl, 9);
+		expect(metrics.winRate).toBe(0);
+		expect(metrics.profitFactor).toBeNull();
+		expect(metrics.grossTradedNotional).toBeCloseTo(entryPrice * fill.quantity, 9);
+
+		// The buy-and-hold benchmark uses the same window and entry costs.
+		const buyPrice = candles[0]!.open * (1 + config.broker.slippageBps / 10_000);
+		const totalReturn = close / (buyPrice * (1 + config.broker.feeBps / 10_000)) - 1;
+		const report = evaluateV2("ema-cross", metrics, {
+			pnl: config.initialCapital * totalReturn,
+			totalReturn,
+		});
+		expect(report.ok).toBe(true);
+		if (!report.ok) return;
+		const { primary } = report.value;
+		expect(primary.feesUsd).toBeCloseTo(fee, 10);
+		expect(primary.pnlUsd).toBeCloseTo(pnl, 9);
+		expect(primary.realizedPnlUsd).toBe(0);
+		expect(primary.unrealizedPnlUsd).toBeCloseTo(pnl, 9);
+		expect(primary.winRateLiquidative).toBe(wins);
+	}, 15_000);
+
+	it("supports paper short opening and closing when allowShort is enabled", async () => {
+		const { candles, config } = shortEntryScenario();
+		const result = await replayBacktest(candles, config);
 
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;

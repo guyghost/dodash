@@ -104,6 +104,9 @@ importers:
 
   apps/dashboard:
     dependencies:
+      '@dodash/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@dodash/models':
         specifier: workspace:*
         version: link:../../models

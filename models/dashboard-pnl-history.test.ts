@@ -28,7 +28,7 @@ const orderRow = (
 ): DashboardPnlOrderRow => ({
   clientOrderId,
   cycleId,
-  status: "CONFIRMED",
+  status: String(submission.status),
   executionJson: JSON.stringify(submission),
 });
 
@@ -272,6 +272,96 @@ describe("projectDashboardPnlHistory", () => {
     if (hold === undefined) throw new Error("cycle missing");
     expect(hold.side).toBeNull();
     expect(result.value.openPosition).toBeNull();
+  });
+
+  it("does not consume any provisional facts from an UNKNOWN outcome", () => {
+    const unresolved = {
+      status: "UNKNOWN",
+      portfolio: { cash: 9_999, positionQuantity: 0, averagePrice: 0 },
+      fill: { price: 250, quantity: 1, fee: 0.1 },
+    };
+    const result = projectDashboardPnlHistory(
+      [cycleRow("c", t0, { ...market(250), order: buyIntent(1) })],
+      [{ ...orderRow("o", "c", unresolved), status: "OUTCOME_UNKNOWN" }],
+      1,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      value: { equityCurve: [], cycles: [{ side: null, fee: null, valuation: null }] },
+    });
+  });
+
+  it.each([
+    { source: "market", productId: "ETH-USD", order: buyIntent(1) },
+    { source: "order", productId: "BTC-USD", order: { ...buyIntent(1), productId: "ETH-USD" } },
+  ])("rejects contradictory product identities in $source instead of merging pairs", ({ productId, order }) => {
+    const cycle = { ...cycleRow("c", t0, { ...market(250), order }), productId };
+    expect(projectDashboardPnlHistory([cycle], [], 1)).toEqual({
+      ok: false, error: { code: "INVALID_ARTIFACTS_JSON" },
+    });
+  });
+
+  it("never carries the last product into an unassigned multi-product cycle", () => {
+    const cycles = [
+      cycleRow("btc", t0, market(250)),
+      cycleRow("unknown", t0 + 300_000, {}),
+      { ...cycleRow("eth", t0 + 600_000, {}), productId: "ETH-USD" },
+    ];
+    const orders = [
+      orderRow("o", "btc", confirmedSubmission(
+        { cash: 750, positionQuantity: 1, averagePrice: 250 },
+        { price: 250, quantity: 1, fee: 0 },
+      )),
+    ];
+    const result = projectDashboardPnlHistory(cycles, orders, 3);
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.cycles[1]?.valuation).toBeNull();
+    expect(result.value.equityCurve).toHaveLength(1);
+    expect(result.value.equityCurve[0]?.productId).toBe("BTC-USD");
+  });
+
+  it("orders the equity curve by observation time when products finish out of order", () => {
+    const cycles = [
+      { ...cycleRow("late", t0, {}), productId: "BTC-USD", completedAt: t0 + 9_000 },
+      { ...cycleRow("early", t0 + 1_000, {}), productId: "ETH-USD" },
+    ];
+    const orders = cycles.map(({ cycleId }) => orderRow(cycleId, cycleId, {
+      status: "CONFIRMED", fill: null, portfolio: { cash: 100, positionQuantity: 0, averagePrice: 0 },
+    }));
+    const result = projectDashboardPnlHistory(cycles, orders, 2);
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.equityCurve.map((p) => p.t)).toEqual([t0 + 5_000, t0 + 9_000]);
+    expect(result.value.cycles.map((c) => c.cycleId)).toEqual(["early", "late"]);
+  });
+
+  it("does not attribute an unassigned execution in a multi-product window", () => {
+    const cycles = [
+      { ...cycleRow("btc", t0, {}), productId: "BTC-USD" },
+      { ...cycleRow("eth", t0 + 1_000, {}), productId: "ETH-USD" },
+      cycleRow("unknown", t0 + 2_000, { order: { side: "BUY", quantity: 1 } }),
+    ];
+    const order = orderRow("o", "unknown", confirmedSubmission(
+      { cash: 750, positionQuantity: 1, averagePrice: 250 },
+      { price: 250, quantity: 1, fee: 0 },
+    ));
+    expect(projectDashboardPnlHistory(cycles, [order], 3)).toEqual({
+      ok: false, error: { code: "INVALID_ORDER_ROW" },
+    });
+    const identified = projectDashboardPnlHistory(cycles, [{ ...order, productId: "BTC-USD" }], 3);
+    if (!identified.ok) throw new Error(identified.error.code);
+    expect(identified.value.cycles[0]?.productId).toBe("BTC-USD");
+  });
+
+  it("rejects a confirmed payload on a rejected order", () => {
+    const order = orderRow("o", "c", confirmedSubmission(
+      { cash: 750, positionQuantity: 1, averagePrice: 250 },
+      { price: 250, quantity: 1, fee: 0 },
+    ));
+    expect(projectDashboardPnlHistory(
+      [cycleRow("c", t0, { ...market(250), order: buyIntent(1) })],
+      [{ ...order, status: "REJECTED" }],
+      1,
+    )).toEqual({ ok: false, error: { code: "INVALID_EXECUTION_JSON" } });
   });
 
   it("treats a protection failure fill as a realized sell", () => {

@@ -45,6 +45,7 @@ import {
   type StartConfiguration,
 } from "./dashboard-api.js";
 import { createDemoGateway } from "./demo-gateway.js";
+import { consolidatedEquity, equityGeometry } from "./equity-chart.js";
 
 const PIPELINE = [
   { phase: "fetchingMarketData", label: "Marché", color: "teal" },
@@ -62,6 +63,10 @@ const money = new Intl.NumberFormat("fr-FR", {
   currency: "USD",
   maximumFractionDigits: 2,
 });
+const sumObserved = (values: readonly number[]): number | null => {
+  const total = values.reduce((sum, value) => sum + value, 0);
+  return values.length > 0 && Number.isFinite(total) ? total : null;
+};
 const quantity = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 8 });
 const compactDate = new Intl.DateTimeFormat("fr-FR", {
   day: "2-digit",
@@ -139,6 +144,14 @@ const describeLatestDecision = (params: {
       explanation: "La boucle automatique est en pause. Aucun ordre ne sera placé tant qu’elle n’est pas relancée.",
     };
   }
+  if (params.outcome === null) {
+    return {
+      badge: "En attente",
+      tone: "neutral",
+      headline: `En attente sur ${params.productId}${priceText}`,
+      explanation: "Aucune décision disponible pour cette paire.",
+    };
+  }
   if (params.outcome === "ORDER_CONFIRMED") {
     return {
       badge: "Trade exécuté",
@@ -209,41 +222,6 @@ const portfolioStatusLabel = (status: PortfolioProductStatusView): string =>
       : status === "halted"
         ? "SUSPENDU"
         : "EN ÉCHEC";
-
-const equityGeometry = (
-  points: readonly { readonly t: number; readonly equity: number }[],
-): {
-  readonly line: string;
-  readonly area: string;
-  readonly lastPoint: { readonly x: number; readonly y: number } | null;
-} => {
-  if (points.length < 2) return { line: "", area: "", lastPoint: null };
-  const times = points.map((point) => point.t);
-  const equities = points.map((point) => point.equity);
-  const tMin = Math.min(...times);
-  const tMax = Math.max(...times);
-  const eMin = Math.min(...equities);
-  const eMax = Math.max(...equities);
-  const width = 600;
-  const height = 160;
-  const spanT = Math.max(1, tMax - tMin);
-  const spanE = Math.max(Number.EPSILON, eMax - eMin);
-  const coords = points.map((point) => {
-    const x = ((point.t - tMin) / spanT) * (width - 16) + 8;
-    const y = height - ((point.equity - eMin) / spanE) * (height - 28) - 14;
-    return { x, y };
-  });
-  const line = coords
-    .map((pt, index) => `${index === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
-    .join(" ");
-  const first = coords[0];
-  const last = coords.at(-1) ?? null;
-  const area =
-    first !== undefined && last !== null
-      ? `${line} L${last.x.toFixed(1)},${height} L${first.x.toFixed(1)},${height} Z`
-      : "";
-  return { line, area, lastPoint: last };
-};
 
 const formatCountdown = (
   nextWakeAt: number | null,
@@ -889,10 +867,6 @@ export function App({
     (agent?.portfolioSummary.kind === "portfolio"
       ? agent.portfolioSummary.consolidated.grossExposure
       : null);
-  const equityQuality =
-    paperValuation?.quality ??
-    (agent?.paperValuation?.ok === false ? "unavailable" : null);
-  const equityAge = paperValuation?.ageMs ?? null;
   const portfolioProducts =
     portfolioSummary?.kind === "portfolio" ? portfolioSummary.products : [];
   const activeProduct =
@@ -915,52 +889,23 @@ export function App({
     "Non configuré";
   const positionProductId =
     positionProduct?.productId ?? displayProductId;
-  const displayIndicators =
-    (activeProduct !== null
-      ? agent?.indicatorsByProduct?.[activeProduct.productId]
-      : undefined) ??
-    agent?.indicators ??
-    null;
+  const displayIndicators = activeProduct !== null
+    ? agent?.indicatorsByProduct?.[activeProduct.productId] ?? null
+    : agent?.indicators ?? null;
+  const activeValuation = activeProduct?.valuation ?? paperValuation;
+  const equityQuality = activeValuation?.quality;
+  const equityAge = activeValuation?.ageMs ?? null;
 
-  const rawEquityPoints =
-    pnlHistory?.equityCurve.filter(
-      (point): point is typeof point & { readonly equity: number } =>
-        point.equity !== null,
-    ) ?? [];
-  const plottedEquityCurve = useMemo(() => {
-    if (selectedProductId !== "ALL") {
-      return rawEquityPoints.filter(
-        (point) => !point.productId || point.productId === selectedProductId,
+  const rawEquityPoints = pnlHistory?.equityCurve ?? [];
+  const multiProduct = portfolioProducts.length > 1;
+  const plottedEquityCurve = isConsolidatedView && multiProduct
+    ? consolidatedEquity(rawEquityPoints, portfolioProducts.map((product) => product.productId))
+    : rawEquityPoints.filter((point) =>
+        selectedProductId === "ALL" || point.productId === selectedProductId ||
+        (!multiProduct && !point.productId),
       );
-    }
-    if (
-      portfolioProducts.length > 1 &&
-      rawEquityPoints.some((point) => typeof point.productId === "string")
-    ) {
-      const latestByProduct = new Map<string, number>();
-      for (const product of portfolioProducts) {
-        const firstPoint = rawEquityPoints.find(
-          (pt) => pt.productId === product.productId,
-        );
-        latestByProduct.set(
-          product.productId,
-          firstPoint?.equity ?? product.valuation.equity ?? product.cash,
-        );
-      }
-      return rawEquityPoints.map((point) => {
-        if (typeof point.productId === "string") {
-          latestByProduct.set(point.productId, point.equity);
-        }
-        let sum = 0;
-        for (const val of latestByProduct.values()) {
-          sum += val;
-        }
-        return { ...point, equity: sum };
-      });
-    }
-    return rawEquityPoints;
-  }, [portfolioProducts, rawEquityPoints, selectedProductId]);
   const chartGeometry = equityGeometry(plottedEquityCurve);
+  const incomplete = chartGeometry.count < plottedEquityCurve.length || chartGeometry.markers.length > 1;
 
   const allPnlCycles = pnlHistory?.cycles ?? [];
   const allFilledCycles = allPnlCycles.filter((cycle) => cycle.side !== null);
@@ -968,24 +913,18 @@ export function App({
     selectedProductId === "ALL"
       ? allPnlCycles
       : allPnlCycles.filter(
-          (cycle) => !cycle.productId || cycle.productId === selectedProductId,
+          (cycle) => cycle.productId === selectedProductId || (!multiProduct && !cycle.productId),
         );
   const filledCycles = scopedPnlCycles.filter((cycle) => cycle.side !== null);
   const visibleBlotterCycles =
     blotterFilter === "fills" ? filledCycles : scopedPnlCycles;
-  const totalRealizedPnl = filledCycles.reduce(
-    (acc, item) => acc + (item.realizedPnl ?? 0),
-    0,
-  );
-  const totalFees = filledCycles.reduce(
-    (acc, item) => acc + (item.fee ?? 0),
-    0,
-  );
-  const avgSlippageBps =
-    filledCycles.length === 0
-      ? 0
-      : filledCycles.reduce((acc, item) => acc + (item.slippageBps ?? 0), 0) /
-        filledCycles.length;
+  const realized = filledCycles.flatMap(({ realizedPnl }) => realizedPnl ?? []);
+  const fees = filledCycles.flatMap(({ fee }) => fee ?? []);
+  const slippage = filledCycles.flatMap(({ slippageBps }) => slippageBps ?? []);
+  const totalRealizedPnl = sumObserved(realized);
+  const totalFees = fees.length === filledCycles.length ? sumObserved(fees) : null;
+  const totalSlippage = sumObserved(slippage);
+  const avgSlippageBps = totalSlippage === null ? null : totalSlippage / slippage.length;
 
   const effectiveOpenPosition =
     positionProduct !== null
@@ -1034,11 +973,12 @@ export function App({
   const stopPrice = effectiveProtection?.stopLossPrice ?? null;
   const takePrice = effectiveProtection?.takeProfitPrice ?? null;
   const entryPrice = effectiveOpenPosition?.averagePrice ?? null;
-  const currentMark =
-    positionProduct?.marketPrice ??
-    paperValuation?.markPrice ??
-    agent?.lastCycle?.marketPrice ??
-    entryPrice;
+  // A missing paper mark stays unknown, even when the entry cost or the
+  // primary product's last price is available.
+  const displayPrice = agent?.configuration?.executionMode === "live"
+    ? paperValuation?.markPrice ?? agent.lastCycle?.marketPrice ?? null
+    : activeValuation?.markPrice ?? null;
+  const currentMark = positionProduct !== null ? positionProduct.valuation.markPrice : displayPrice;
   const scaleAnchors = [stopPrice, takePrice, entryPrice, currentMark].filter(
     (price): price is number => price !== null && Number.isFinite(price),
   );
@@ -1088,15 +1028,9 @@ export function App({
     : activeProduct !== null
       ? activeProduct.cash
       : (agent?.portfolio.cash ?? 0);
-  const displayPrice =
-    activeProduct?.marketPrice ??
-    paperValuation?.markPrice ??
-    agent?.lastCycle?.marketPrice ??
-    null;
-  const displayPositionMark =
-    positionProduct?.marketPrice ?? displayPrice;
-  const displayOutcome =
-    activeProduct?.lastCycle?.outcome ?? agent?.lastCycle?.outcome ?? null;
+  const displayOutcome = activeProduct !== null
+    ? activeProduct.lastCycle?.outcome ?? null
+    : agent?.lastCycle?.outcome ?? null;
   const decisionSummary = describeLatestDecision({
     enabled: agent?.enabled ?? false,
     productId: displayProductId,
@@ -1434,7 +1368,7 @@ export function App({
                     <div className="rail-node-head">
                       <span>Position ouverte · {positionProductId}</span>
                       <span className="c-blue">
-                        {displayPositionMark === null ? "—" : money.format(displayPositionMark)}
+                        {currentMark === null ? "—" : money.format(currentMark)}
                       </span>
                     </div>
                     {isConsolidatedView &&
@@ -2068,56 +2002,70 @@ export function App({
                         </div>
                       )}
                       <span className="sync-time">
-                        {pnlHistory ? `${plottedEquityCurve.length} POINTS` : "—"}
+                        {pnlHistory ? `${chartGeometry.count} POINT${chartGeometry.count === 1 ? "" : "S"}` : "—"}
                       </span>
                     </div>
                   </div>
 
                   {pnlHistory !== null && (
                     <>
+                      <p className="performance-window">
+                        Historique chargé · {filledCycles.length} exécution{filledCycles.length === 1 ? "" : "s"} sur{" "}
+                        {scopedPnlCycles.length} cycle{scopedPnlCycles.length === 1 ? "" : "s"}
+                      </p>
                       <div className="kpi-strip">
                         <div className="kpi-cell">
-                          <span>Trades exécutés</span>
+                          <span>Exécutions</span>
                           <strong>{filledCycles.length}</strong>
                         </div>
                         <div className="kpi-cell">
                           <span>PnL réalisé</span>
-                          <strong className={signedClass(totalRealizedPnl)}>
-                            {money.format(totalRealizedPnl)}
+                          <strong className={totalRealizedPnl === null ? undefined : signedClass(totalRealizedPnl)}>
+                            {totalRealizedPnl === null ? "—" : money.format(totalRealizedPnl)}
                           </strong>
+                          {realized.length > 0 && (
+                            <span>{realized.length} résultat{realized.length === 1 ? "" : "s"} renseigné{realized.length === 1 ? "" : "s"}</span>
+                          )}
                         </div>
                         <div className="kpi-cell">
                           <span>Frais cumulés</span>
-                          <strong>{money.format(totalFees)}</strong>
+                          <strong>{totalFees === null ? "—" : money.format(totalFees)}</strong>
+                          {fees.length < filledCycles.length && <span>Données incomplètes</span>}
                         </div>
                         <div className="kpi-cell">
                           <span>Slippage moyen</span>
-                          <strong>{bps.format(avgSlippageBps)} bps moy.</strong>
+                          <strong>{avgSlippageBps === null ? "—" : `${bps.format(avgSlippageBps)} bps`}</strong>
+                          {slippage.length > 0 && (
+                            <span>{slippage.length} mesure{slippage.length === 1 ? "" : "s"}</span>
+                          )}
                         </div>
                       </div>
 
                       <div className="performance-split">
                         <div className="equity-chart-container">
-                          {plottedEquityCurve.length < 2 ? (
+                          {incomplete && (
+                            <span className="performance-window">
+                              {isConsolidatedView && multiProduct
+                                ? "Clôtures incomplètes, absentes ou non datées. Sélectionnez une paire pour voir son historique."
+                                : "Certaines valorisations sont indisponibles."}
+                            </span>
+                          )}
+                          {chartGeometry.min === null ? (
                             <p className="empty-state">Aucun point d’équité.</p>
                           ) : (
                             <>
                               <div className="equity-chart-bounds">
                                 <span>
                                   Min{" "}
-                                  {money.format(
-                                    Math.min(...plottedEquityCurve.map((p) => p.equity)),
-                                  )}
+                                  {money.format(chartGeometry.min)}
                                 </span>
                                 <span>
                                   Dernier{" "}
-                                  {money.format(plottedEquityCurve.at(-1)?.equity ?? 0)}
+                                  {chartGeometry.last === null ? "—" : money.format(chartGeometry.last)}
                                 </span>
                                 <span>
                                   Max{" "}
-                                  {money.format(
-                                    Math.max(...plottedEquityCurve.map((p) => p.equity)),
-                                  )}
+                                  {money.format(chartGeometry.max)}
                                 </span>
                               </div>
                               <svg
@@ -2132,14 +2080,15 @@ export function App({
                                 <line x1="0" y1="128" x2="600" y2="128" className="grid-line" />
                                 <path className="area" d={chartGeometry.area} />
                                 <path className="line" d={chartGeometry.line} />
-                                {chartGeometry.lastPoint !== null && (
+                                {chartGeometry.markers.map((point) => (
                                   <circle
+                                    key={point.index}
                                     className="terminal-node"
-                                    cx={chartGeometry.lastPoint.x}
-                                    cy={chartGeometry.lastPoint.y}
+                                    cx={point.x}
+                                    cy={point.y}
                                     r="4"
                                   />
-                                )}
+                                ))}
                               </svg>
                             </>
                           )}
@@ -2147,7 +2096,7 @@ export function App({
 
                         <div className="blotter-pane">
                           <div className="blotter-toolbar">
-                            <h3>Fil d’activité en direct</h3>
+                            <h3>Historique des cycles</h3>
                             {/* biome-ignore lint/a11y/useSemanticElements: groupe de boutons de présentation */}
                             <div
                               className="cadence-group"

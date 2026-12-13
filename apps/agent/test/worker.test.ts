@@ -1,3 +1,4 @@
+import { projectDashboardPortfolioSummary } from "@dodash/models";
 import { describe, expect, it, vi } from "vitest";
 
 import type { TradingEnv } from "../src/trading-agent.js";
@@ -64,13 +65,14 @@ describe("Agent Worker live preflight route", () => {
     });
   });
 
-  it("routes an authenticated portfolio summary read and fails closed on projection error", async () => {
-    const summary = {
-      ok: true as const,
-      value: {
-        kind: "portfolio" as const,
+  it.each([
+    {
+      status: 200,
+      summary: projectDashboardPortfolioSummary({
+        asOf: 360_000,
         phase: "running",
         killSwitchActive: false,
+        portfolioRisk: { maxGrossExposure: 30_000, maxDailyLoss: 1_500 },
         products: [
           {
             productId: "BTC-USD",
@@ -79,57 +81,46 @@ describe("Agent Worker live preflight route", () => {
             cash: 9_800,
             positionQuantity: 0.1,
             averagePrice: 60_000,
-            marketPrice: 62_000,
-            grossExposure: 6_200,
+            lastPaperMark: {
+              price: 62_000,
+              source: "COINBASE_CANDLE_CLOSE",
+              timeframe: "FIVE_MINUTE",
+              candleClosedAt: 300_000,
+              maxMarketStalenessMs: 360_000,
+            },
             maxGrossExposure: 20_000,
             dailyPnl: 42.5,
             lastCycle: null,
           },
         ],
-        consolidated: {
-          grossExposure: 6_200,
-          maxGrossExposure: 30_000,
-          dailyPnl: 42.5,
-          maxDailyLoss: 1_500,
-        },
-      },
-    };
-    const getPortfolioSummary = vi.fn(() => summary);
+      }),
+    },
+    {
+      status: 500,
+      summary: { ok: false, error: { code: "INVALID_PORTFOLIO_SESSION" } },
+    },
+  ])("awaits the portfolio RPC and matches /state on HTTP $status", async ({ status, summary }) => {
+    const getPortfolioSummary = vi.fn(async () => summary);
+    const getAgentState = vi.fn(async () => ({ portfolioSummary: summary }));
     const env = {
       CONTROL_API_TOKEN: token,
-      TRADING_AGENT: { getByName: () => ({ getPortfolioSummary }) },
+      TRADING_AGENT: { getByName: () => ({ getPortfolioSummary, getAgentState }) },
     } as unknown as TradingEnv;
-    const response = await handleWorkerRequest(
-      new Request("https://agent.test/api/agents/btc-usd--multi/portfolio", {
-        headers: { authorization: `Bearer ${token}` },
-      }),
-      env,
-    );
-    expect(response.status).toBe(200);
+    const read = (action: string) =>
+      handleWorkerRequest(
+        new Request(`https://agent.test/api/agents/btc-usd--multi/${action}`, {
+          headers: { authorization: `Bearer ${token}` },
+        }),
+        env,
+      );
+    const response = await read("portfolio");
+    expect(response.status).toBe(status);
     expect(getPortfolioSummary).toHaveBeenCalledOnce();
-    await expect(response.json()).resolves.toEqual(summary);
-
-    const failing = await handleWorkerRequest(
-      new Request("https://agent.test/api/agents/btc-usd--multi/portfolio", {
-        headers: { authorization: `Bearer ${token}` },
-      }),
-      {
-        ...env,
-        TRADING_AGENT: {
-          getByName: () => ({
-            getPortfolioSummary: () => ({
-              ok: false as const,
-              error: { code: "INVALID_PORTFOLIO_SESSION" },
-            }),
-          }),
-        },
-      } as unknown as TradingEnv,
-    );
-    expect(failing.status).toBe(500);
-    await expect(failing.json()).resolves.toMatchObject({
-      ok: false,
-      error: { code: "INVALID_PORTFOLIO_SESSION" },
-    });
+    const portfolio = await response.json();
+    expect(portfolio).toEqual(summary);
+    const state = await read("state");
+    expect(state.status).toBe(200);
+    await expect(state.json()).resolves.toMatchObject({ portfolioSummary: portfolio });
   });
 
   it("routes an authenticated state read carrying the portfolio hierarchy", async () => {

@@ -876,6 +876,12 @@ body {
   gap: 8px;
 }
 
+.performance-window {
+  margin: 0 0 6px;
+  color: var(--fg-muted);
+  font-size: 0.75rem;
+}
+
 .kpi-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

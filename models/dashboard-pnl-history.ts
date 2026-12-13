@@ -36,6 +36,7 @@ export interface DashboardPnlCycleRow {
 
 /** Ligne de `dodash_orders` jointe par `cycle_id` (models/dashboard-pnl-history.md §2). */
 export interface DashboardPnlOrderRow {
+  readonly productId?: string | null;
   readonly clientOrderId: string;
   readonly cycleId: string;
   readonly status: string;
@@ -72,7 +73,7 @@ export interface DashboardPnlProtection {
 }
 
 export interface DashboardPnlHistory {
-  /** Points d'équité par `triggered_at` croissant. */
+  /** Points par fin de cycle croissante, ou déclenchement si la fin manque. */
   readonly equityCurve: readonly DashboardPnlEquityPoint[];
   /** Cycles de la fenêtre, plus récent d'abord. */
   readonly cycles: readonly DashboardPnlCycleHistory[];
@@ -185,7 +186,7 @@ const parseSubmission = (raw: string): SubmissionFacts | null => {
   }
   if (!isRecord(parsed)) return null;
   const status = parsed.status;
-  if (status === "REJECTED" || status === "TERMINAL_FAILED") {
+  if (status === "REJECTED" || status === "TERMINAL_FAILED" || status === "UNKNOWN") {
     return { kind: "none" };
   }
   if (
@@ -261,8 +262,10 @@ const parseArtifacts = (raw: string): ArtifactsFacts | null => {
     ) {
       return null;
     }
-    if (productId === null && isNonEmptyText(parsed.order.productId)) {
-      productId = parsed.order.productId.trim();
+    if (isNonEmptyText(parsed.order.productId)) {
+      const orderProduct = parsed.order.productId.trim();
+      if (productId !== null && orderProduct !== productId) return null;
+      productId = orderProduct;
     }
     side = parsed.order.side;
     quantity = parsed.order.quantity;
@@ -328,6 +331,7 @@ const parseOrderRow = (
     !isNonEmptyText(row.clientOrderId) ||
     !isNonEmptyText(row.cycleId) ||
     !isNonEmptyText(row.status) ||
+    !(row.productId == null || isNonEmptyText(row.productId)) ||
     !(row.executionJson === null || typeof row.executionJson === "string")
   ) {
     return "INVALID_ORDER_ROW";
@@ -387,16 +391,33 @@ export const projectDashboardPnlHistory = (
   const equityCurve: DashboardPnlEquityPoint[] = [];
   const cyclesAscending: DashboardPnlCycleHistory[] = [];
 
+  // Le repli sans identité n'est sûr que si toute la fenêtre est mono-produit.
+  const products = new Set<string>();
+  const entries = [];
   for (const cycleRow of [...cycleRows].sort(compareCycles)) {
     const invalidCycle = parseCycleRow(cycleRow);
     if (invalidCycle !== null) return failure(invalidCycle);
     const artifacts = parseArtifacts(cycleRow.artifactsJson);
     if (artifacts === null) return failure("INVALID_ARTIFACTS_JSON");
-    const explicitProductId =
-      typeof cycleRow.productId === "string"
-        ? cycleRow.productId.trim()
-        : artifacts.productId;
-    const productKey = explicitProductId ?? lastProductKey;
+    let explicitProductId = cycleRow.productId?.trim() ?? artifacts.productId;
+    if (artifacts.productId !== null && artifacts.productId !== explicitProductId) {
+      return failure("INVALID_ARTIFACTS_JSON");
+    }
+    const orders = ordersByCycle.get(cycleRow.cycleId) ?? [];
+    for (const order of orders) {
+      if (order.productId == null) continue;
+      const orderProduct = order.productId.trim();
+      if (explicitProductId !== null && orderProduct !== explicitProductId) {
+        return failure("INVALID_ORDER_ROW");
+      }
+      explicitProductId = orderProduct;
+    }
+    if (explicitProductId !== null) products.add(explicitProductId);
+    entries.push({ cycleRow, artifacts, explicitProductId, orders });
+  }
+
+  for (const { cycleRow, artifacts, explicitProductId, orders } of entries) {
+    const productKey = explicitProductId ?? (products.size > 1 ? "__single__" : lastProductKey);
     if (explicitProductId !== null) {
       lastProductKey = explicitProductId;
     }
@@ -415,11 +436,14 @@ export const projectDashboardPnlHistory = (
         }
       | null = null;
 
-    for (const orderRow of ordersByCycle.get(cycleRow.cycleId) ?? []) {
+    for (const orderRow of orders) {
       if (orderRow.executionJson === null) continue;
       const submission = parseSubmission(orderRow.executionJson);
       if (submission === null) return failure("INVALID_EXECUTION_JSON");
       if (submission.kind === "none") continue;
+      if (explicitProductId === null && products.size > 1) return failure("INVALID_ORDER_ROW");
+      const status = submission.kind === "trade" ? submission.status : "NO_SELL_NEEDED";
+      if (orderRow.status !== status) return failure("INVALID_EXECUTION_JSON");
       // §3.2 : chaque soumission porteuse met à jour le portefeuille porté du produit.
       carriedPortfolioByProduct.set(productKey, submission.portfolio);
       // §3.2 : le premier ordre porteur d'un fill confirme le trade du
@@ -576,7 +600,7 @@ export const projectDashboardPnlHistory = (
   return Object.freeze({
     ok: true as const,
     value: Object.freeze({
-      equityCurve: Object.freeze(equityCurve),
+      equityCurve: Object.freeze(equityCurve.sort((left, right) => left.t - right.t)),
       cycles: Object.freeze(cyclesAscending.reverse()),
       openPosition: openPosition === null ? null : Object.freeze(openPosition),
       protection:
