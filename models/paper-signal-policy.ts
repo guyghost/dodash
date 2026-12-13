@@ -1,4 +1,5 @@
 import type { PaperPositionProtection } from "./paper-position-protection.js";
+import type { TradingCycleContext } from "./trading-cycle.types.js";
 
 /**
  * Politique pure de signaux, sorties et dimensionnement Paper Trading
@@ -27,6 +28,73 @@ export interface PaperPolicyIndicators {
 	readonly plusDi?: number;
 	readonly minusDi?: number;
 }
+
+export interface PaperLeaderIndicators extends PaperPolicyIndicators {
+	/** IndicatorSnapshot.candleClosedAt identifie le début de la bougie. */
+	readonly candleClosedAt: number;
+}
+
+type LeaderCycle = Pick<TradingCycleContext, "cycleId" | "triggeredAt" | "outcome">;
+
+interface PaperLeaderRuntime<T> {
+	readonly previousIndicators: T | null;
+	readonly lastCycle: LeaderCycle | null;
+	readonly machine: {
+		readonly value: string;
+		readonly context: LeaderCycle &
+			Pick<TradingCycleContext, "indicatorsId" | "lastDecisionCandleClosedAt">;
+	};
+}
+
+/**
+ * Un redémarrage peut conserver un snapshot sans son cycle, ou sur une autre
+ * granularité. La machine date la décision à la fin de la bougie admise.
+ * La comparaison avec la bougie locale intervient ensuite dans leaderForCandle.
+ */
+export const selectPaperLeaderIndicators = <
+	T extends PaperLeaderIndicators & { readonly snapshotId: string },
+>(
+	leader: PaperLeaderRuntime<T> | undefined,
+	timeframeMs: number,
+): T | null => {
+	if (leader?.machine.value !== "waiting") return null;
+	const { previousIndicators: snapshot, lastCycle } = leader;
+	const { context } = leader.machine;
+	if (
+		!snapshot ||
+		!lastCycle ||
+		!context.cycleId ||
+		context.cycleId !== lastCycle.cycleId ||
+		context.triggeredAt === null ||
+		!Number.isSafeInteger(context.triggeredAt) ||
+		context.triggeredAt !== lastCycle.triggeredAt ||
+		context.outcome !== lastCycle.outcome ||
+		(context.outcome !== "NO_ACTION" &&
+			context.outcome !== "RISK_REJECTED" &&
+			context.outcome !== "ORDER_REJECTED" &&
+			context.outcome !== "ORDER_CONFIRMED") ||
+		!context.indicatorsId ||
+		context.indicatorsId !== snapshot.snapshotId ||
+		!Number.isSafeInteger(timeframeMs) ||
+		timeframeMs <= 0 ||
+		!Number.isSafeInteger(snapshot.candleClosedAt) ||
+		snapshot.candleClosedAt < 0 ||
+		snapshot.candleClosedAt + timeframeMs !== context.lastDecisionCandleClosedAt ||
+		context.lastDecisionCandleClosedAt > context.triggeredAt
+	) {
+		return null;
+	}
+	return Object.freeze({ ...snapshot });
+};
+
+const leaderForCandle = (
+	productId: string,
+	start: number,
+	leader: PaperLeaderIndicators | null | undefined,
+): PaperLeaderIndicators | null =>
+	productId !== "BTC-USD" && leader?.candleClosedAt === start
+		? leader
+		: null;
 
 export interface PaperPolicySignal {
 	readonly strategyId: string;
@@ -214,7 +282,7 @@ export interface PaperOpenPositionExitInput<
 	 */
 	readonly wickStopLossPrice?: number;
 	readonly indicators?: PaperPolicyIndicators | null;
-	readonly leaderIndicators?: PaperPolicyIndicators | null;
+	readonly leaderIndicators?: PaperLeaderIndicators | null;
 	readonly signals: readonly TSignal[];
 	readonly policy?: Partial<PaperSignalPolicyConfig>;
 }
@@ -266,10 +334,9 @@ export const evaluatePaperOpenPositionExit = <
 		input.enteredAt !== null &&
 		last.start + input.timeframeMs > input.enteredAt;
 
-	const openLeader =
-		!isOneMinute && input.productId !== "BTC-USD"
-			? (input.leaderIndicators ?? null)
-			: null;
+	const openLeader = isOneMinute
+		? null
+		: leaderForCandle(input.productId, last.start, input.leaderIndicators);
 	const leaderReversalHit =
 		openLeader !== null &&
 		openLeader.plusDi !== undefined &&
@@ -408,7 +475,7 @@ export interface PaperEntryFilterInput<
 	readonly candles: readonly PaperPolicyCandle[];
 	readonly indicators: PaperPolicyIndicators;
 	readonly previousIndicators: PaperPolicyIndicators | null;
-	readonly leaderIndicators?: PaperPolicyIndicators | null;
+	readonly leaderIndicators?: PaperLeaderIndicators | null;
 	readonly signals: readonly TSignal[];
 	readonly policy?: Partial<PaperSignalPolicyConfig>;
 }
@@ -520,8 +587,7 @@ export const filterPaperEntrySignals = <TSignal extends PaperPolicySignal>(
 		ind.trendStrength < cfg.boxStretchMaxAdx &&
 		(Math.abs(last.close - trendEma) / trendEma) * 10_000 > cfg.boxStretchMaxBps;
 
-	const leader =
-		input.productId !== "BTC-USD" ? (input.leaderIndicators ?? null) : null;
+	const leader = leaderForCandle(input.productId, last.start, input.leaderIndicators);
 	const btcBearBlock =
 		leader !== null && leader.emaFast < leader.emaSlow && leader.rsi < 48;
 	const btcBullBlock =

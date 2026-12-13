@@ -34,6 +34,7 @@ import {
 	resolveDailyRiskWindow,
 	resolveMissedDecision,
 	resolveRetryWake,
+	selectPaperLeaderIndicators,
 	shouldRecoverDurablePortfolio,
 	shouldStartPendingCycle,
 	type TradingCycleEvent,
@@ -2098,24 +2099,18 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			maxMarketStalenessMs: configuration.maxMarketStalenessMs,
 		}, product.machine);
 		active.session = machineSession;
-		const leaderProductId =
-			productId === "BTC-USD"
-				? undefined
-				: session.configuration.products.find(
-						(slot) => slot.productId === "BTC-USD",
-					)?.productId;
-		const leaderSlot =
-			leaderProductId === undefined
-				? null
-				: projectProductSlotConfiguration(
-						session.configuration,
-						leaderProductId,
-					);
-		const leaderIndicators =
-			leaderSlot?.ok &&
-			leaderSlot.value.timeframe === configuration.timeframe
-				? (session.products["BTC-USD"]?.previousIndicators ?? null)
-				: null;
+		const leaderProductId = productId === "BTC-USD"
+			? undefined
+			: session.configuration.products.find((slot) => slot.productId === "BTC-USD")?.productId;
+		const leaderSlot = leaderProductId === undefined
+			? null
+			: projectProductSlotConfiguration(session.configuration, leaderProductId);
+		const leaderIndicators = selectPaperLeaderIndicators(
+			leaderSlot?.ok && leaderSlot.value.timeframe === configuration.timeframe
+				? session.products[leaderSlot.value.productId]
+				: undefined,
+			TIMEFRAME_MILLISECONDS[configuration.timeframe],
+		);
 		const completed = await runTradingCycle({
 			session: machineSession,
 			agentId: this.name,

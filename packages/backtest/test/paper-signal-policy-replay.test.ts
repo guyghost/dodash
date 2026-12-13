@@ -88,7 +88,7 @@ const baseConfig = (
 });
 
 describe("packages/backtest paper-signal-policy parity (INV-PSP5)", () => {
-	it("caps flat opening notional at ~6 bps equity risk and exits on symmetric post-entry wick SL", async () => {
+	const longEntryScenario = () => {
 		// Oscillating uptrend so RSI stays ~55-62 (below 66 climax) and ADX >= 22,
 		// then candle 20 triggers BUY, fills at candle 21 open, candle 22 wicks below 50bps SL and bounces.
 		const candles: Candle[] = [];
@@ -147,20 +147,45 @@ describe("packages/backtest paper-signal-policy parity (INV-PSP5)", () => {
 			return [];
 		});
 
-		const result = await replayBacktest(
-			candles,
-			baseConfig(registry, {
-				paperSignalPolicy: {
-					enabled: true,
-					allowShort: true,
-					executionStyle: "LIMIT_PASSIVE",
-					policy: {
-						climaxRsiHighMultiMinute: 85,
-						climaxAtrMultMultiMinute: 4,
+		const config = baseConfig(registry, {
+			paperSignalPolicy: {
+				enabled: true,
+				allowShort: true,
+				executionStyle: "LIMIT_PASSIVE",
+				policy: {
+					climaxRsiHighMultiMinute: 85,
+					climaxAtrMultMultiMinute: 4,
+				},
+			},
+		});
+		return { candles, config };
+	};
+
+	it.each([
+		{ dated: false, trades: 0 },
+		{ dated: true, trades: 2 },
+	])("uses the BTC map key only for undated snapshots (dated=$dated)", async ({ dated, trades }) => {
+		const { candles, config } = longEntryScenario();
+		const start = candles[20]!.start;
+		const result = await replayBacktest(candles, {
+			...config,
+			paperSignalPolicy: {
+				...config.paperSignalPolicy!,
+				leaderIndicatorsByStart: {
+					[start]: {
+						emaFast: 99, emaSlow: 100, rsi: 38, trendStrength: 35,
+						...(dated ? { candleClosedAt: start - FIVE_MIN } : {}),
 					},
 				},
-			}),
-		);
+			},
+		});
+		expect(result.ok).toBe(true);
+		if (result.ok) expect(result.value.trades).toHaveLength(trades);
+	}, 15_000);
+
+	it("caps flat opening notional at ~6 bps equity risk and exits on symmetric post-entry wick SL", async () => {
+		const { candles, config } = longEntryScenario();
+		const result = await replayBacktest(candles, config);
 
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;

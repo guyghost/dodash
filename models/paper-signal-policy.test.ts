@@ -6,11 +6,13 @@ import {
 	filterPaperEntrySignals,
 	resolveEffectivePaperProtectionRisk,
 	resolvePaperPassiveBook,
+	selectPaperLeaderIndicators,
 	type PaperPolicyCandle,
 	type PaperPolicyIndicators,
 	type PaperPolicySignal,
 } from "./paper-signal-policy.js";
 import type { PaperPositionProtection } from "./paper-position-protection.js";
+import type { CycleOutcome } from "./trading-cycle.types.js";
 
 const FIVE_MIN = 300_000;
 const ONE_MIN = 60_000;
@@ -65,6 +67,67 @@ const makeShortProtection = (
 });
 
 describe("models/paper-signal-policy", () => {
+	describe("selectPaperLeaderIndicators", () => {
+		const previousIndicators = {
+			...makeIndicators(),
+			snapshotId: "btc-1",
+			candleClosedAt: 1_500_000,
+		};
+		const runtime = (outcome: CycleOutcome = "NO_ACTION") => {
+			const lastCycle = { cycleId: "cycle-1", triggeredAt: 1_805_000, outcome };
+			const context = {
+				...lastCycle,
+				indicatorsId: previousIndicators.snapshotId,
+				lastDecisionCandleClosedAt: previousIndicators.candleClosedAt + FIVE_MIN,
+			};
+			return { previousIndicators, lastCycle, machine: { value: "waiting", context } };
+		};
+
+		it.each(["NO_ACTION", "ORDER_CONFIRMED", "ORDER_REJECTED", "RISK_REJECTED"] as const)(
+			"accepts an admitted BTC snapshot after %s",
+			(outcome) => {
+				const selected = selectPaperLeaderIndicators(runtime(outcome), FIVE_MIN);
+				expect(selected).toEqual(previousIndicators);
+				expect(Object.isFrozen(selected)).toBe(true);
+				expect(Object.isFrozen(previousIndicators)).toBe(false);
+			},
+		);
+
+		it.each(["IDLE", "RUNNING", "CANCELLED", "FAILED"] as const)(
+			"ignores stale indicators even if the machine returns to waiting after %s",
+			(outcome) => {
+				expect(selectPaperLeaderIndicators(runtime(outcome), FIVE_MIN)).toBeNull();
+			},
+		);
+
+		it.each([
+			{ cycleId: "other-cycle" },
+			{ triggeredAt: 1_806_000 },
+			{ indicatorsId: "other-snapshot" },
+			{ indicatorsId: null },
+			{ lastDecisionCandleClosedAt: null },
+		])("rejects a mismatch with the admitted decision %j", (change) => {
+			const leader = runtime();
+			const context = { ...leader.machine.context, ...change };
+			const machine = { ...leader.machine, context };
+			expect(selectPaperLeaderIndicators({ ...leader, machine }, FIVE_MIN)).toBeNull();
+		});
+
+		it("rejects a restored close after the BTC trigger even if both cycle records agree", () => {
+			const leader = runtime();
+			const triggeredAt = leader.machine.context.lastDecisionCandleClosedAt - 1;
+			const lastCycle = { ...leader.lastCycle, triggeredAt };
+			const context = { ...leader.machine.context, triggeredAt };
+			const machine = { ...leader.machine, context };
+			expect(selectPaperLeaderIndicators({ ...leader, lastCycle, machine }, FIVE_MIN)).toBeNull();
+		});
+
+		it("requires both a leader and the timeframe used to admit its candle", () => {
+			expect(selectPaperLeaderIndicators(undefined, FIVE_MIN)).toBeNull();
+			expect(selectPaperLeaderIndicators(runtime(), ONE_MIN)).toBeNull();
+		});
+	});
+
 	describe("resolveEffectivePaperProtectionRisk (INV-PSP3)", () => {
 		it("caps takeProfitBps at 105 and atrTakeProfitMultiple at 2.5 on 5m", () => {
 			const risk = {
@@ -303,7 +366,12 @@ describe("models/paper-signal-policy", () => {
 			expect(decision.kind).toBe("FILTER_SIGNALS");
 		});
 
-		it("triggers PAPER_LEADER_REVERSAL on BTC reversal for altcoins", () => {
+		it.each([
+			{ offset: -FIVE_MIN, low: 99.8, reason: null },
+			{ offset: FIVE_MIN, low: 99.8, reason: null },
+			{ offset: -FIVE_MIN, low: 98, reason: "PAPER_STOP_LOSS" },
+			{ offset: 0, low: 99.8, reason: "PAPER_LEADER_REVERSAL" },
+		])("checks the BTC candle before an altcoin exit (offset $offset, low $low)", ({ offset, low, reason }) => {
 			const decision = evaluatePaperOpenPositionExit({
 				productId: "ETH-USD",
 				timeframeMs: FIVE_MIN,
@@ -314,25 +382,26 @@ describe("models/paper-signal-policy", () => {
 					start: 1_000_000,
 					open: 100,
 					high: 100.3,
-					low: 99.8,
+					low,
 					close: 100.1,
 				},
 				protection: makeLongProtection(),
-				leaderIndicators: makeIndicators({
-					emaFast: 99,
-					emaSlow: 100,
-					rsi: 40,
-					plusDi: 12,
-					minusDi: 28,
-				}),
+				leaderIndicators: {
+					...makeIndicators({ emaFast: 99, emaSlow: 100, rsi: 40, plusDi: 12, minusDi: 28 }),
+					candleClosedAt: 1_000_000 + offset,
+				},
 				signals: [],
 			});
+			if (reason === null) {
+				expect(decision).toEqual({ kind: "FILTER_SIGNALS", signals: [] });
+				return;
+			}
 			expect(decision).toEqual({
 				kind: "EXIT",
 				side: "SELL",
 				quantity: 1,
-				reasonCode: "PAPER_LEADER_REVERSAL",
-				forceMarketExecution: false,
+				reasonCode: reason,
+				forceMarketExecution: reason === "PAPER_STOP_LOSS",
 				wickTakeProfitPrice: null,
 			});
 		});
@@ -350,6 +419,29 @@ describe("models/paper-signal-policy", () => {
 					close,
 				};
 			});
+
+		it("only applies the BTC entry filter on the same candle", () => {
+			const candles = risingCandles(65, 100, 0.02);
+			const start = candles.at(-1)!.start;
+			const entries = (candleClosedAt: number) => filterPaperEntrySignals({
+				productId: "ETH-USD",
+				timeframeMs: FIVE_MIN,
+				triggeredAt: start + FIVE_MIN + 8_500,
+				lastTradeAt: null,
+				riskCooldownMs: 0,
+				candles,
+				indicators: makeIndicators({ emaFast: 101.2, emaSlow: 101, rsi: 58 }),
+				previousIndicators: makeIndicators(),
+				leaderIndicators: {
+					...makeIndicators({ emaFast: 99, emaSlow: 100, rsi: 38 }),
+					candleClosedAt,
+				},
+				signals: [makeSignal({ strategyId: "ema-cross" })],
+			});
+			expect(entries(start)).toHaveLength(0);
+			expect(entries(start - FIVE_MIN)).toHaveLength(1);
+			expect(entries(start + FIVE_MIN)).toHaveLength(1);
+		});
 
 		it("blocks all entries during post-close cooldown", () => {
 			const result = filterPaperEntrySignals({

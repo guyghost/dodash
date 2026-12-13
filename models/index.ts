@@ -735,10 +735,12 @@ export {
 	filterPaperEntrySignals,
 	resolveEffectivePaperProtectionRisk,
 	resolvePaperPassiveBook,
+	selectPaperLeaderIndicators,
 } from "./paper-signal-policy.js";
 export type {
 	PaperEntryFilterInput,
 	PaperExitReasonCode,
+	PaperLeaderIndicators,
 	PaperOpenPositionExitDecision,
 	PaperOpenPositionExitInput,
 	PaperOrderBookTop,
