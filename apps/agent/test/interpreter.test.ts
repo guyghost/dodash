@@ -1408,7 +1408,7 @@ describe("runTradingCycle", () => {
       expect(submitted).toEqual([]);
     });
 
-    it("Amendement v10 : initialise paperProtection dès ORDER_CONFIRMED et applique le cooldown 3xTF en 5m", async () => {
+    const fiveMinuteBreakoutConfig = () => {
       const parsed = parseAgentConfiguration({
         productId: "BTC-USD",
         timeframe: "FIVE_MINUTE",
@@ -1447,7 +1447,11 @@ describe("runTradingCycle", () => {
         },
       });
       if (!parsed.ok) throw new Error("invalid config");
-      const config = parsed.value;
+      return parsed.value;
+    };
+
+    it("applique le cooldown 5m, protège l'ouverture et vérifie le filtre BTC et les mèches (INV-AR15/17/18)", async () => {
+      const config = fiveMinuteBreakoutConfig();
       // 21 bougies en oscillation autour de 100 puis cassure haussière franche à 100.50 (closePos >= 0.65, >= +0.12x ATR, sous RSI 66 et < 1.95x ATR)
       const closes = [
         100, 100.2, 99.8, 100.1, 99.9, 100.2, 99.8, 100.1, 99.9, 100.2,
@@ -1794,9 +1798,10 @@ describe("runTradingCycle", () => {
       expect(xrpLeaderExit.portfolio.positionQuantity).toBe(0);
       expect(leaderExitIntents[0]?.side).toBe("BUY");
       expect(leaderExitIntents[0]?.type).toBe("LIMIT");
+    });
 
-      // 6) Amendement v13 (INV-AR19 — N8) : en cascade baissière forte (ADX >= 36, minusDi > plusDi * 1.7, emaFast < emaSlow),
-      // autorise un SHORT momentum dans la bande 24 <= RSI < 34 (bloqué en v12), mais bloque toujours RSI < 24
+    const wilderBreakoutConfig = () => {
+      const config = fiveMinuteBreakoutConfig();
       const v13Parsed = parseAgentConfiguration({
         ...config,
         indicators: {
@@ -1807,7 +1812,11 @@ describe("runTradingCycle", () => {
         },
       });
       if (!v13Parsed.ok) throw new Error("invalid v13 config");
-      const v13Config = v13Parsed.value;
+      return v13Parsed.value;
+    };
+
+    it("autorise un short en cascade entre 24 et 34 de RSI et bloque la capitulation sous 24 (INV-AR19)", async () => {
+      const v13Config = wilderBreakoutConfig();
       const cascadeCloses = [
         100, 100.3, 99.9, 100.2, 99.8, 100.2, 99.8, 100.1, 99.9, 100.2,
         99.9, 100.1, 99.8, 100.0, 99.8, 99.6, 99.4, 99.25, 99.1, 98.95, 98.8,
@@ -1943,10 +1952,10 @@ describe("runTradingCycle", () => {
       });
       expect(blockedCapitulation.artifacts?.indicators?.rsi).toBeLessThan(24);
       expect(blockedCapitulation.machine.context.outcome).toBe("NO_ACTION");
+    });
 
-      // 7) Amendement v14 (INV-AR20 & INV-AR21 — P3) : sur >= 65 bougies 5m,
-      // - bloque un BUY dont la pente 1 barre est positive mais la vraie pente 30 min (6 barres) de EMA60 est négative (INV-AR20)
-      // - autorise une cassure avec pente 30 min positive et étirement <= 60 bps sous ADX < 32, mais bloque si étirement > 60 bps (INV-AR21)
+    const ema60BreakoutFixture = () => {
+      const v13Config = wilderBreakoutConfig();
       const v14Parsed = parseAgentConfiguration({
         ...v13Config,
         candleLimit: 65,
@@ -1984,6 +1993,11 @@ describe("runTradingCycle", () => {
         }),
       );
       const v14Now = negLag6Candles.at(-1)!.start + 300_000;
+      return { v14Config, negLag6Candles, v14Now };
+    };
+
+    it("bloque une cassure si l'EMA60 monte sur une bougie mais baisse sur 30 minutes (INV-AR20)", async () => {
+      const { v14Config, negLag6Candles, v14Now } = ema60BreakoutFixture();
       const blockedByLag6Slope = await runTradingCycle({
         agentId: "agent-v14-lag6-block",
         configuration: v14Config,
@@ -2031,7 +2045,10 @@ describe("runTradingCycle", () => {
         },
       });
       expect(blockedByLag6Slope.machine.context.outcome).toBe("NO_ACTION");
+    });
 
+    it("borne l'étirement d'une cassure à 60 bps quand l'ADX est inférieur à 32 (INV-AR21)", async () => {
+      const { v14Config, v14Now } = ema60BreakoutFixture();
       const makeBoxCandles = (finalClose: number): readonly Candle[] => {
         const boxCloses = [
           ...Array.from(
