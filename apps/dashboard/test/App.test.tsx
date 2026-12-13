@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App, type AppGateways } from "../src/App.js";
+import { consolidatedEquity } from "../src/equity-chart.js";
 import {
   DashboardRequestError,
   parsePnlHistory,
@@ -414,6 +415,26 @@ describe("dashboard journey", () => {
     expect(screen.getByText("Position ouverte · ETH-USD").nextElementSibling?.textContent).toBe("—");
   });
 
+  it("uses the last observation per pair and close even if polls arrive out of order", () => {
+    const point = (productId: string, ageMs: number, equity: number | null) => {
+      const t = 300_000 + ageMs;
+      return {
+        productId, t, equity,
+        valuation: { ...testValuation(t, equity, 100), candleClosedAt: 300_000, ageMs },
+      };
+    };
+    const btc = point("BTC-USD", 1_000, 100);
+    const eth = point("ETH-USD", 2_000, 200);
+    const latest = point("BTC-USD", 61_000, 105);
+    const pairs = ["BTC-USD", "ETH-USD"];
+    expect(consolidatedEquity([latest, eth, btc], pairs)).toMatchObject([{ t: 300_000, equity: 305 }]);
+    expect(consolidatedEquity([btc, latest], pairs)).toMatchObject([{ equity: null }]);
+    expect(consolidatedEquity([btc, eth, point("BTC-USD", 61_000, null)], pairs))
+      .toMatchObject([{ equity: null }]);
+    const mismatched = { ...latest, valuation: { ...latest.valuation, timeframe: "ONE_MINUTE" } };
+    expect(consolidatedEquity([btc, eth, mismatched], pairs)).toMatchObject([{ equity: null }]);
+  });
+
   it("breaks consolidated equity across missing closes and scopes the window to the selected pair", async () => {
     const active = { ...stoppedAgent(), portfolioSummary: portfolioSummary() };
     const point = (productId: string, close: number, equity: number | null) => {
@@ -434,6 +455,7 @@ describe("dashboard journey", () => {
       equityCurve: [
         point("BTC-USD", 300_000, 99),
         point("BTC-USD", 600_000, 100), point("ETH-USD", 600_000, 200),
+        point("ETH-USD", 600_000, 200),
         point("BTC-USD", 900_000, 101), point("ETH-USD", 900_000, 201),
         point("BTC-USD", 1_200_000, 102), point("ETH-USD", 1_200_000, null),
         point("BTC-USD", 1_500_000, 103), point("ETH-USD", 1_500_000, 203),

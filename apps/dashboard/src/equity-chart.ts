@@ -20,7 +20,7 @@ export const consolidatedEquity = (
   points: readonly PnlEquityPointView[],
   products: readonly string[],
 ): ChartPoint[] => {
-  const closes = new Map<number, PnlEquityPointView[]>();
+  const closes = new Map<number, Map<string | null, PnlEquityPointView>>();
   const series: ChartPoint[] = [];
   for (const point of points) {
     const close = point.valuation.candleClosedAt;
@@ -29,22 +29,26 @@ export const consolidatedEquity = (
       series.push({ t: point.t, equity: null, valuation: point.valuation });
       continue;
     }
-    const group = closes.get(close) ?? [];
-    group.push(point);
+    // A one-minute poll can see the same five-minute close several times.
+    // Select before checking quality so a later gap cannot revive an old value.
+    const group = closes.get(close) ?? new Map<string | null, PnlEquityPointView>();
+    const id = point.productId ?? null;
+    const previous = group.get(id);
+    if (!previous || point.t >= previous.t) group.set(id, point);
     closes.set(close, group);
   }
 
   const orderedProducts = [...products].sort();
   for (const [t, group] of closes) {
-    const { valuation } = group[0]!;
+    const { valuation } = group.values().next().value!;
     const timeframe = valuation.timeframe;
     const values = new Map<string, number>();
-    for (const point of group) {
+    for (const point of group.values()) {
       if (point.productId && point.equity !== null && point.valuation.timeframe === timeframe) {
         values.set(point.productId, point.equity);
       }
     }
-    const complete = group.length === products.length && products.every((id) => values.has(id));
+    const complete = group.size === products.length && products.every((id) => values.has(id));
     const total = complete ? orderedProducts.reduce((sum, id) => sum + values.get(id)!, 0) : null;
     series.push({ t, equity: Number.isFinite(total) ? total : null, valuation });
   }
