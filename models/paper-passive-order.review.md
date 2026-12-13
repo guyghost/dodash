@@ -1,8 +1,30 @@
 # Revue technique des ordres limites en simulation
 
-13 décembre 2026 · [Proposition](paper-passive-order.md) à valider, non activée.
-Relecture statique du modèle. Aucune approbation humaine ni vérification
-d’exécution de la proposition.
+13 décembre 2026 · [Modèle](paper-passive-order.md) revu pour le rejeu
+mono-produit sur option. L'activation dans l'agent reste à étudier.
+
+La première sous-bougie ne suffit pas à conclure à l'expiration. La
+résolution attend la clôture primaire et conserve le stop connu avant
+la bougie. Le plafonnement spot utilise le prix limite et les frais maker
+sans glissement. La confirmation doit correspondre à l'intention figée.
+Une réduction partielle conserve la protection. Les identifiants de campagne
+et les résultats sans option restent inchangés.
+
+Le calcul actuel du funding débite la position après la décision. Il pourrait
+facturer une bougie entière à une position ouverte à sa clôture. Ce lot
+refuse donc le funding et les brackets concurrents dans la nouvelle convention.
+Les tests doivent couvrir le contact tardif, le double contact long et short,
+le refus de preuve discordante et la dernière limite sans bougie suivante.
+L'allocateur générique peut basculer au marché sur un carnet invalide.
+Le rejeu exige donc un demi-spread valide et vérifie le type obtenu.
+Un achat réduit pour couvrir les frais maker serait compté à tort comme
+un rejet du risque si son notionnel avant plafonnement servait de référence.
+Utiliser le montant plafonné pour les diagnostics et vérifier séparément
+les nombres de rejets et d'abandons.
+Une vente à découvert allouée pour 1 000 USD avec un demi-spread de 20 pb
+peut engager 1 002 USD. Vérifier le risque au prix le plus élevé des deux.
+Des frais non finis ne doivent pas transformer une erreur de configuration
+en simple absence de transaction.
 
 ## Points clarifiés
 
@@ -12,9 +34,9 @@ en cas de gap favorable. L’acteur arbitre le stop antérieur avant la limite.
 Une reprise après rapprochement préserve le capital et reste distincte
 du `/reset` audité du portefeuille.
 
-## Conditions avant activation
+## Conditions avant activation dans l'agent
 
-- Amender INV-PSP8/9, INV-P1, INV-AR10 et INV-B2. Faire valider la convention
+- Étendre INV-PSP8/9 au runtime et amender INV-P1, INV-AR10 et INV-B2. Faire valider la convention
   par campagne et son comportement à la reprise.
 - Étendre [les événements et issues](trading-cycle.types.ts) et
   [la machine mère](trading-cycle.machine.ts). Aujourd’hui, `submittingOrder`

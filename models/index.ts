@@ -717,6 +717,13 @@ export {
 	targetExposureRiskGate,
 } from "./target-exposure.js";
 export { tradingCycleMachine } from "./trading-cycle.machine.js";
+export { resolvePassiveOrder } from "./paper-passive-order.js";
+export type {
+	PassiveObservation,
+	PassiveOrder,
+	PassiveResolution,
+} from "./paper-passive-order.js";
+export { paperPassiveOrderMachine } from "./paper-passive-order.machine.js";
 export {
 	DEFAULT_PAPER_POSITION_PROTECTION_OPTIONS,
 	normalizePaperPositionProtection,

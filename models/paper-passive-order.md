@@ -1,7 +1,8 @@
 # Ordres limites en simulation et en rejeu
 
-**Proposition du 13 décembre 2026 à valider. Non implémentée et non activée.**
-Elle complète [la politique paper](paper-signal-policy.md) pour les ordres
+**13 décembre 2026. Le premier lot couvre le rejeu mono-produit sur option.
+L'intégration de l'agent persistant reste une proposition.**
+Ce modèle complète [la politique paper](paper-signal-policy.md) pour les ordres
 `LIMIT_PASSIVE` du portefeuille paper. Les ordres réels, le moteur d’exécution
 au marché et les campagnes historiques restent inchangés.
 
@@ -13,7 +14,7 @@ paper les a confirmées dès la décision. Le rejeu les aurait laissées expirer
 Les trois écarts concernent deux positions. La trajectoire après une expiration
 doit être recalculée depuis la décision suivante.
 
-## Contrat commun proposé
+## Contrat de résolution
 
 Soit T la clôture de la bougie de décision et D sa durée. La simulation
 pose une limite à T, valable uniquement sur [T, T + D[. Elle tient compte du
@@ -21,7 +22,7 @@ décalage de l’alarme dans les diagnostics. Le modèle OHLC ne peut garantir
 ni le rang dans le carnet ni la liquidité après l’alarme.
 
 ```ts
-type ExecutionCandle =
+type PassiveObservation =
   | { kind: "MISSING" }
   | { kind: "AMBIGUOUS" }
   | { kind: "UNIQUE"; candle: PaperPolicyCandle & { productId: string; intervalMs: number } }
@@ -30,39 +31,84 @@ type PassiveResolution =
   | { kind: "WAIT" }
   | { kind: "FILL"; price: number; effectiveAt: number }
   | { kind: "EXPIRE"; reason: "LIMIT_NOT_CROSSED" }
-  | { kind: "FAIL"; reason: "INVALID_LIMIT_PRICE" | "MISSING_EXECUTION_CANDLE" | "INVALID_EXECUTION_CANDLE" }
+  | { kind: "CANCEL"; reason: "PRIOR_STOP" }
+  | { kind: "FAIL"; reason: "INVALID_LIMIT_PRICE" | "MISSING_EXECUTION_CANDLE"
+      | "INVALID_EXECUTION_CANDLE" | "INVALID_ORDER" | "INVALID_TIME" }
 
 declare function resolvePassiveOrder(
-  order: { productId: string; side: "BUY" | "SELL"; limitPrice: number; decisionClose: number; intervalMs: number },
-  observation: ExecutionCandle,
+  order: PassiveOrder,
+  observation: PassiveObservation,
   observedAt: number,
 ): PassiveResolution
 ```
 
-Les temps sont des entiers sûrs en millisecondes UTC. D est la durée de
+Une intention `PassiveOrder` fige `clientOrderId`, `productId`, `side`,
+`quantity`, `limitPrice`, `decisionClose` (T), `intervalMs` (D) et
+`priorStop` (nul si à plat, sinon côté LONG ou SHORT et prix du stop à T).
+Elle exige deux identifiants non vides, un sens BUY ou SELL, une quantité,
+une limite et un éventuel stop finis strictement positifs. Les temps sont
+des entiers sûrs non négatifs en millisecondes UTC, y compris T + D. D est la durée de
 la bougie, strictement positive, indépendante de la fréquence des alarmes.
 Avant T + D, la résolution retourne `WAIT` sans lire les OHLC. Dès T + D,
 même en cas de réveil tardif, elle exige le même produit, `start === T`,
 `intervalMs === D` et des prix finis, positifs, avec open et close compris
 entre low et high. Sur `MISSING`, le résolveur signale `MISSING_EXECUTION_CANDLE`.
-L’acteur épuise les reprises marché bornées avant de conclure à l’échec.
+Le rejeu échoue immédiatement. Les reprises marché bornées sont réservées
+au futur acteur persistant.
 Plusieurs candidats au même créneau ou une bougie incohérente donnent
 `INVALID_EXECUTION_CANDLE`. La relivraison
 du même événement déjà traité est sans effet (PP1).
 
-Après validation, `evaluatePaperPassiveLimitFill` exige une limite positive
+Après validation, si le stop antérieur est touché (LONG avec low ≤ stop,
+SHORT avec high ≥ stop), la limite est annulée, même en cas de double
+contact. Sinon `evaluatePaperPassiveLimitFill` exige une limite positive
 finie et applique `low <= limitPrice` pour BUY, `high >= limitPrice` pour SELL.
 Même si toute la bougie est sous une limite d’achat ou au-dessus d’une limite
 de vente, le prix retenu reste la limite, sans amélioration supposée.
 
 Le règlement est horodaté à T + D. Une nouvelle position prend
-`enteredAt = T + D`. Une réduction partielle conserve l’ancre initiale.
+`enteredAt = T + D`, comme un renfort ou une inversion. Une réduction
+partielle conserve la protection et l’ancre initiales.
 Aucune mèche de la bougie de règlement ne peut déclencher une
 protection sur une position qui vient de s’ouvrir. Le cours de clôture
 reste éligible. La première bougie suivante est entièrement éligible
 (INV-AR12, INV-PSP2).
 
-## Événements et effets
+## Acteur XState du rejeu mono-produit
+
+Seul `paperSignalPolicy.passiveExecution = "NEXT_PRIMARY_CLOSE"` avec la
+politique activée et `executionStyle = "LIMIT_PASSIVE"` sélectionne ce chemin.
+Refuser une convention inconnue, une configuration incompatible, une seconde
+politique `protectiveExit` active ou une série `fundingRates`. Le rejeu
+historique reste inchangé en l'absence de l'option. Le demi-spread synthétique
+doit être fini et appartenir à [0, 10 000[ points de base. Si le carnet ne
+permet pas de placer une limite, refuser la substitution par un ordre marché.
+Valider frais maker, frais taker et glissement sur le même intervalle avant
+tout plafonnement. Le risque évalue la limite au maximum entre le cours de
+clôture et le prix limite. L'allocation et ses diagnostics gardent le cours
+de clôture comme unité de comparaison.
+
+| État | Événement ou garde | Destination et effet |
+| --- | --- | --- |
+| création | Une intention approuvée par le risque, quantité spot plafonnée au prix limite frais maker compris | pending, figer une seule intention pour le produit |
+| pending | CANDLE_OBSERVED | Évaluer une fois le contrat pur. WAIT reste en attente, FAIL mène à failed et invalide le rejeu |
+| pending | EXPIRE ou CANCEL | expired ou cancelled, sans écriture de solde. Pour PRIOR_STOP la politique paper réévalue le stop antérieur avant toute autre allocation et soumet la réduction au risque par le chemin MARKET habituel |
+| pending | FILL | settling, demander une seule exécution au broker synchrone au prix limite à T + D |
+| settling | FILL_CONFIRMED avec identifiant, prix, quantité et date conformes | filled, appliquer une seule fois le nouveau portefeuille |
+| settling | Preuve discordante ou rejet du broker | failed avec INVALID_FILL_PROOF ou BROKER_REJECTED, invalider le rejeu |
+
+Les états terminaux ignorent les relivraisons. Une dernière décision sans
+bougie suivante reste en attente sans exécution ni expiration fictive.
+Le résultat `passiveExecution` indique la convention et une ligne par intention
+avec son identifiant, la clôture de décision et l'issue FILLED, EXPIRED,
+CANCELLED ou PENDING. La courbe et l'évaluation du risque utilisent l'heure
+de clôture dans cette convention. La résolution se fait après les sous-bougies
+validées, à partir de la seule bougie primaire complète, avant les indicateurs.
+Les ordres MARKET restent exécutés à l'ouverture suivante.
+Une réduction protectrice peut être refusée par le risque ou rester sans
+exécution si le jeu de données s'arrête avant l'ouverture suivante.
+
+## Extension proposée pour le runtime
 
 Un acteur XState par produit porte l’intention persistée et son identifiant.
 Il ne peut y avoir qu’une limite en attente par produit. La simulation et le
@@ -116,13 +162,10 @@ attend le rapprochement. Une confirmation journalisée prime sur une annulation
 tardive. Le `/reset` du portefeuille est refusé tant qu’une issue est
 incertaine. Il conserve son effet distinct de réinitialisation auditée.
 
-## Invariants à amender avant implémentation
+## Invariants avant activation du runtime
 
-- [INV-PSP8 et INV-PSP9](paper-signal-policy.md) doivent couvrir les deux
-  moteurs sous la nouvelle convention. Pour une bougie valide et une limite
-  valide sans stop prioritaire, seule une limite BUY sous le bas ou SELL
-  au-dessus du haut expire. La formulation actuelle de PSP9 exclut aussi
-  les gaps favorables et contredit le test directionnel de PSP8.
+- [INV-PSP8 et INV-PSP9](paper-signal-policy.md) s'appliquent au rejeu.
+  Leur extension au runtime exige les garanties ci-dessous.
 - [INV-P1](multi-product-portfolio.md) doit compter le surcroît d’exposition
   réservé une fois par intention dans le plafond consolidé. Une réduction
   en attente ne libère aucune capacité avant confirmation. [INV-AR10](agent-runtime.md)
