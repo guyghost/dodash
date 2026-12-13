@@ -134,6 +134,7 @@ import {
 } from "./operator-notifications.js";
 import {
 	orderProductsLeaderFirst,
+	persistPaperOrderOutcome,
 	reconcilePaperOrder as reconcileStoredPaperOrder,
 	type SqlExecutor,
 	submitPaperOrder as submitStoredPaperOrder,
@@ -157,6 +158,7 @@ import {
 } from "./portfolio-runtime.js";
 import {
 	type AgentStateSnapshot,
+	type CycleInvocationIdentity,
 	type CycleSummary,
 	INITIAL_AGENT_STATE,
 	machineIsEnabled,
@@ -184,6 +186,7 @@ import type {
 	ExecutionAuthorization,
 	MarketSnapshot,
 	OrderSubmission,
+	PaperSettlement,
 	TradingCycleEffects,
 } from "./types.js";
 import {
@@ -1340,9 +1343,16 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			triggeredAt: identity.triggeredAt,
 			cycleId: identity.cycleId,
 			triggerAlarm: wake.triggerAlarm,
-			effects: this.createEffects(configuration),
+			effects: this.createEffects(configuration, identity),
 		});
-		const result = { ...completed, machine: session.record };
+		// En paper, seul PERSIST_SUCCEEDED valide le solde de l’ordre.
+		const result = {
+			...completed,
+			machine: session.record,
+			portfolio: configuration.executionMode === "paper"
+				? this.state.portfolio
+				: completed.portfolio,
+		};
 
 		const acceptedPaperMark: PaperValuationMark | null =
 			configuration.executionMode === "paper"
@@ -1363,7 +1373,10 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				identity.triggeredAt,
 			),
 		);
-		const executed = result.artifacts?.execution !== undefined;
+		const executed =
+			result.artifacts?.execution !== undefined &&
+			(configuration.executionMode !== "paper" ||
+				this.state.lastTradeAt === result.artifacts.triggeredAt);
 		const lastCycle = this.toCycleSummary(result.artifacts, result.machine);
 		this.setState({
 			...this.state,
@@ -1854,6 +1867,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 	private persistProductMachine(
 		productId: ProductId,
 		machine: PersistedTradingMachine,
+		settlement?: PaperSettlement,
 	): void {
 		const session = this.state.portfolioSession;
 		if (session === null) return;
@@ -1861,7 +1875,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		if (product === undefined) return;
 		const products = {
 			...session.products,
-			[productId]: { ...product, machine },
+			[productId]: { ...product, machine, ...settlement },
 		};
 		const next = { ...session, products: Object.freeze(products) };
 		this.setState({
@@ -2117,9 +2131,14 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			triggeredAt: identity.triggeredAt,
 			cycleId: identity.cycleId,
 			triggerAlarm: wake.triggerAlarm,
-			effects: this.createProductEffects(configuration),
+			effects: this.createProductEffects(configuration, identity),
 		});
-		const result = { ...completed, machine: machineSession.record };
+		const settled = this.state.portfolioSession?.products[productId] ?? product;
+		const result = {
+			...completed,
+			machine: machineSession.record,
+			portfolio: settled.portfolio,
+		};
 
 		const lastPaperMark = acceptPaperValuationMark(
 			result.artifacts?.market?.valuationMark,
@@ -2137,7 +2156,9 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				identity.triggeredAt,
 			),
 		);
-		const executed = result.artifacts?.execution !== undefined;
+		const executed =
+			result.artifacts?.execution !== undefined &&
+			settled.lastTradeAt === result.artifacts.triggeredAt;
 		const lastCycle = this.toCycleSummary(result.artifacts, result.machine);
 		const missed =
 			result.artifacts !== null && result.machine.context.outcome !== "RUNNING"
@@ -2157,9 +2178,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			portfolio: result.portfolio,
 			dailyRiskWindow: dailyRisk.window,
 			dailyPnl: dailyRisk.dailyPnl,
-			lastTradeAt: executed
-				? (result.artifacts?.triggeredAt ?? product.lastTradeAt)
-				: product.lastTradeAt,
+			lastTradeAt: settled.lastTradeAt,
 			lastPaperMark,
 			previousIndicators: result.previousIndicators,
 			lastCycle: lastCycle ?? product.lastCycle,
@@ -2276,6 +2295,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 	 */
 	private createProductEffects(
 		configuration: AgentConfiguration,
+		identity: CycleInvocationIdentity,
 	): TradingCycleEffects {
 		const productId = configuration.productId;
 		const base = createTradingCycleEffects({
@@ -2293,17 +2313,17 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			scheduleRetry: (at, attempt) =>
 				this.scheduleMarketRetry(at, attempt, productId),
 			checkpoint: (artifacts) => this.checkpoint(artifacts, productId),
-			persistMachine: async (nextMachine) =>
-				this.persistProductMachine(productId, nextMachine),
+			persistMachine: async (nextMachine, settlement) =>
+				this.persistProductMachine(productId, nextMachine, settlement),
 			persistOrderIntent: (cycleId, intent) =>
 				this.persistOrderIntent(cycleId, intent, productId),
-			submitPaperOrder: (intent, marketPrice, portfolio, executedAt, config) =>
+			submitPaperOrder: (intent, marketPrice, portfolio) =>
 				this.submitPaperOrder(
 					intent,
 					marketPrice,
 					portfolio,
-					executedAt,
-					config,
+					identity,
+					configuration,
 					productId,
 				),
 			submitLiveOrder: (settings, intent, riskDecision, authorization) =>
@@ -2311,7 +2331,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			submitPerpOrder: (settings, intent, riskDecision, marketPrice) =>
 				this.submitPerpSignalOrder(settings, intent, riskDecision, marketPrice),
 			reconcilePaperOrder: (intent) =>
-				this.reconcilePaperOrder(intent, productId),
+				this.reconcilePaperOrder(intent, identity, productId),
 			reconcileLiveOrder: (settings, intent, riskDecision, portfolio) =>
 				this.reconcileLiveOrder(settings, intent, riskDecision, portfolio),
 			reconcilePerpOrder: (settings, intent) =>
@@ -2348,6 +2368,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 
 	private createEffects(
 		configuration: AgentConfiguration,
+		identity: CycleInvocationIdentity,
 	): TradingCycleEffects {
 		return createTradingCycleEffects({
 			configuration,
@@ -2361,22 +2382,23 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			scheduleRetry: (at, attempt) =>
 				this.scheduleMarketRetry(at, attempt, null),
 			checkpoint: (artifacts) => this.checkpoint(artifacts),
-			persistMachine: (nextMachine) => this.persistMachine(nextMachine),
+			persistMachine: (nextMachine, settlement) =>
+				this.persistMachine(nextMachine, settlement),
 			persistOrderIntent: (cycleId, intent) =>
 				this.persistOrderIntent(cycleId, intent),
-			submitPaperOrder: (intent, marketPrice, portfolio, executedAt, config) =>
+			submitPaperOrder: (intent, marketPrice, portfolio) =>
 				this.submitPaperOrder(
 					intent,
 					marketPrice,
 					portfolio,
-					executedAt,
-					config,
+					identity,
+					configuration,
 				),
 			submitLiveOrder: (settings, intent, riskDecision, authorization) =>
 				this.submitLiveOrder(settings, intent, riskDecision, authorization),
 			submitPerpOrder: (settings, intent, riskDecision, marketPrice) =>
 				this.submitPerpSignalOrder(settings, intent, riskDecision, marketPrice),
-			reconcilePaperOrder: (intent) => this.reconcilePaperOrder(intent),
+			reconcilePaperOrder: (intent) => this.reconcilePaperOrder(intent, identity),
 			reconcileLiveOrder: (settings, intent, riskDecision, portfolio) =>
 				this.reconcileLiveOrder(settings, intent, riskDecision, portfolio),
 			reconcilePerpOrder: (settings, intent) =>
@@ -2893,9 +2915,11 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 
 	private async persistMachine(
 		machine: PersistedTradingMachine,
+		settlement?: PaperSettlement,
 	): Promise<void> {
 		this.setState({
 			...this.state,
+			...settlement,
 			machine,
 			enabled: machineIsEnabled(machine.value),
 			updatedAt: Date.now(),
@@ -3003,7 +3027,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		intent: OrderIntent,
 		marketPrice: number,
 		portfolio: TradingAgentState["portfolio"],
-		executedAt: number,
+		identity: CycleInvocationIdentity,
 		configuration: AgentConfiguration,
 		productId?: ProductId,
 	): Promise<OrderSubmission> {
@@ -3012,7 +3036,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			intent,
 			marketPrice,
 			portfolio,
-			executedAt,
+			identity,
 			configuration,
 			productId,
 		);
@@ -3020,12 +3044,13 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 
 	private reconcilePaperOrder(
 		intent: OrderIntent,
+		identity: CycleInvocationIdentity,
 		productId?: ProductId,
 	): Promise<
 		| ReturnType<typeof ok<OrderSubmission>>
 		| ReturnType<typeof err<WorkflowError>>
 	> {
-		return reconcileStoredPaperOrder(this.paperSql, intent, productId);
+		return reconcileStoredPaperOrder(this.paperSql, intent, identity, productId);
 	}
 
 	private loadExchangeOrderId(clientOrderId: string): string | null {
@@ -3439,9 +3464,26 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		artifacts: CycleArtifacts | null,
 		machine: PersistedTradingMachine,
 		productId?: ProductId,
-	): Promise<
-		ReturnType<typeof ok<void>> | ReturnType<typeof err<WorkflowError>>
-	> {
+	): Promise<Result<PaperSettlement | undefined, WorkflowError>> {
+		const single = this.state.configuration;
+		const configuration = productId === undefined
+			? single
+			: this.state.portfolioSession?.configuration;
+		if (
+			configuration?.executionMode === "paper" &&
+			(machine.context.outcome === "ORDER_CONFIRMED" || machine.context.outcome === "ORDER_REJECTED")
+		) {
+			if (!artifacts || artifacts.order?.productId !== (productId ?? single?.productId)) {
+				return err(storageError(false));
+			}
+			try {
+				return this.ctx.storage.transactionSync(() =>
+					persistPaperOrderOutcome(this.paperSql, artifacts, machine, productId),
+				);
+			} catch {
+				return err(storageError());
+			}
+		}
 		if (artifacts === null) return ok(undefined);
 		try {
 			const now = Date.now();

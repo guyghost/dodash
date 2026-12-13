@@ -35,7 +35,6 @@ import {
 } from "./hyperliquid-execution.js";
 import type { HyperliquidExecutionSettings } from "./hyperliquid-settings.js";
 import { resolveHyperliquidSettings } from "./hyperliquid-settings.js";
-import type { PersistedTradingMachine } from "./machine-session.js";
 import { guardExecutionPrice } from "./execution-price-guard.js";
 import { fetchExecutionQuote, fetchMarketSnapshot } from "./market-service.js";
 import type { TradingEnv } from "./trading-agent.js";
@@ -77,7 +76,7 @@ export interface TradingEffectsDependencies {
 		snapshot: MarketSnapshot,
 	): void;
 	checkpoint(artifacts: CycleArtifacts): Promise<Result<void, WorkflowError>>;
-	persistMachine(machine: PersistedTradingMachine): Promise<void>;
+	readonly persistMachine: TradingCycleEffects["persistMachine"];
 	persistOrderIntent(
 		cycleId: string,
 		intent: OrderIntent,
@@ -114,10 +113,7 @@ export interface TradingEffectsDependencies {
 		settings: HyperliquidExecutionSettings,
 		intent: OrderIntent,
 	): Promise<Result<OrderSubmission, WorkflowError>>;
-	persistCycle(
-		artifacts: CycleArtifacts | null,
-		machine: PersistedTradingMachine,
-	): Promise<Result<void, WorkflowError>>;
+	readonly persistCycle: TradingCycleEffects["persistCycle"];
 	loadKnownProtectiveOrderIds(): Result<readonly string[], WorkflowError>;
 	getKillContext(): {
 		readonly killRequestId: string;
@@ -251,7 +247,8 @@ export const createTradingCycleEffects = (
 						deps.scheduleRetry?.(at, attempt) ?? Promise.resolve(),
 				}),
 		checkpoint: async (artifacts) => deps.checkpoint(artifacts),
-		persistMachine: async (nextMachine) => deps.persistMachine(nextMachine),
+		persistMachine: (nextMachine, settlement) =>
+			deps.persistMachine(nextMachine, settlement),
 		persistOrderIntent: async (cycleId, intent) =>
 			deps.persistOrderIntent(cycleId, intent),
 		authorize: async () => {

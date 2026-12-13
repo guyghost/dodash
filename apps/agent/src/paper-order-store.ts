@@ -10,9 +10,16 @@ import {
 	executePaperOrder,
 	type PaperPortfolio,
 } from "@dodash/paper-execution";
+import { z } from "zod";
 import type { AgentConfiguration } from "./configuration.js";
-import type { OrderSubmission } from "./types.js";
-import { executionWorkflowError } from "./workflow-errors.js";
+import type { PersistedTradingMachine } from "./machine-session.js";
+import type { CycleInvocationIdentity } from "./state.js";
+import type { CycleArtifacts, OrderSubmission, PaperSettlement } from "./types.js";
+import {
+	executionWorkflowError,
+	reconciliationWorkflowError,
+	storageWorkflowError,
+} from "./workflow-errors.js";
 
 /**
  * Interface minimale correspondant à `Agent.sql` (tagged template SQLite du
@@ -24,14 +31,6 @@ export type SqlExecutor = <
 	strings: TemplateStringsArray,
 	...values: (string | number | boolean | null)[]
 ) => T[];
-
-const parseJson = <T>(raw: string): T | null => {
-	try {
-		return JSON.parse(raw) as T;
-	} catch {
-		return null;
-	}
-};
 
 /**
  * Place le produit leader (par défaut `BTC-USD`) en tête de liste lorsqu'il
@@ -58,42 +57,120 @@ export const paperRejectionError = (detail: string): WorkflowError => ({
 	detail,
 });
 
+const confirmationSchema = z.object({
+	status: z.literal("CONFIRMED"),
+	exchangeOrderId: z.string().min(1),
+	portfolio: z
+		.object({
+			cash: z.number().nonnegative(),
+			positionQuantity: z.number(),
+			averagePrice: z.number().nonnegative(),
+		})
+		.refine(
+			({ positionQuantity, averagePrice }) =>
+				(positionQuantity === 0) === (averagePrice === 0),
+		),
+	fill: z.object({
+		fillId: z.string().min(1),
+		clientOrderId: z.string(),
+		exchangeOrderId: z.string(),
+		quantity: z.number().positive(),
+		price: z.number().positive(),
+		fee: z.number().nonnegative(),
+		executedAt: z.int().nonnegative(),
+	}),
+	realizedPnl: z.number().nullable().default(null),
+});
+
+type PaperCycle = Pick<CycleInvocationIdentity, "cycleId" | "triggeredAt">;
+
+export type StoredPaperOrder =
+	| "MISSING"
+	| "INTENT_PERSISTED"
+	| "REJECTED"
+	| z.infer<typeof confirmationSchema>;
+
+export const readPaperOrder = (
+	sql: SqlExecutor,
+	intent: OrderIntent,
+	cycle: PaperCycle,
+	productId?: ProductId,
+): Result<StoredPaperOrder, WorkflowError> => {
+	try {
+		const row = sql<{
+			cycle_id: string;
+			product_id: string | null;
+			intent_json: string;
+			status: string;
+			exchange_order_id: string | null;
+			execution_json: string | null;
+		}>`
+			SELECT cycle_id, product_id, intent_json, status, exchange_order_id, execution_json
+			FROM dodash_orders WHERE client_order_id = ${intent.clientOrderId}
+		`.at(0);
+		if (!row) return ok("MISSING");
+		if (
+			cycle.cycleId !== row.cycle_id ||
+			row.product_id !== (productId ?? null) ||
+			(productId !== undefined && intent.productId !== productId) ||
+			row.intent_json !== JSON.stringify(intent)
+		) {
+			return err(reconciliationWorkflowError());
+		}
+
+		if (
+			(row.status === "INTENT_PERSISTED" || row.status === "REJECTED") &&
+			row.exchange_order_id === null &&
+			row.execution_json === null
+		) {
+			return ok(row.status);
+		}
+		if (row.status !== "CONFIRMED" || row.execution_json === null) {
+			return err(reconciliationWorkflowError());
+		}
+		const confirmation = confirmationSchema.parse(
+			JSON.parse(row.execution_json),
+		);
+		const { fill, exchangeOrderId } = confirmation;
+		if (
+			exchangeOrderId !== row.exchange_order_id ||
+			exchangeOrderId !== `paper:${intent.clientOrderId}` ||
+			fill.exchangeOrderId !== exchangeOrderId ||
+			fill.executedAt !== cycle.triggeredAt ||
+			fill.fillId !== `${exchangeOrderId}:${fill.executedAt}` ||
+			fill.clientOrderId !== intent.clientOrderId ||
+			fill.quantity !== intent.quantity ||
+			(intent.type === "LIMIT" && fill.price !== intent.limitPrice)
+		) {
+			return err(reconciliationWorkflowError());
+		}
+
+		return ok(confirmation);
+	} catch {
+		return err(reconciliationWorkflowError());
+	}
+};
+
+const unknownSubmission = (): OrderSubmission => ({
+	status: "UNKNOWN",
+	error: executionWorkflowError("ORDER_OUTCOME_UNKNOWN", true),
+});
+
+const rejectedSubmission = (): OrderSubmission => ({
+	status: "REJECTED",
+	error: executionWorkflowError("ORDER_REJECTED", false),
+});
+
 export const reconcilePaperOrder = async (
 	sql: SqlExecutor,
 	intent: OrderIntent,
+	cycle: PaperCycle,
 	productId?: ProductId,
 ): Promise<Result<OrderSubmission, WorkflowError>> => {
-	try {
-		const row =
-			productId === undefined
-				? sql<{ status: string; execution_json: string | null }>`
-            SELECT status, execution_json FROM dodash_orders
-            WHERE client_order_id = ${intent.clientOrderId}
-            LIMIT 1
-          `.at(0)
-				: sql<{ status: string; execution_json: string | null }>`
-            SELECT status, execution_json FROM dodash_orders
-            WHERE client_order_id = ${intent.clientOrderId}
-              AND product_id = ${productId}
-            LIMIT 1
-          `.at(0);
-		if (row?.status === "CONFIRMED" && row.execution_json !== null) {
-			const submission = parseJson<OrderSubmission>(row.execution_json);
-			if (submission !== null && submission.status === "CONFIRMED") {
-				return ok(submission);
-			}
-		}
-		return ok({
-			status: "REJECTED",
-			error: executionWorkflowError("ORDER_REJECTED", false),
-		});
-	} catch {
-		return err({
-			phase: "reconciliation",
-			code: "RECONCILIATION_FAILURE",
-			retryable: true,
-		});
-	}
+	const stored = readPaperOrder(sql, intent, cycle, productId);
+	if (!stored.ok) return stored;
+	// En paper, une lecture fiable sans exécution persistée établit l’absence de fill.
+	return ok(typeof stored.value === "string" ? rejectedSubmission() : stored.value);
 };
 
 export const submitPaperOrder = async (
@@ -101,14 +178,15 @@ export const submitPaperOrder = async (
 	intent: OrderIntent,
 	marketPrice: number,
 	portfolio: PaperPortfolio,
-	executedAt: number,
+	cycle: PaperCycle,
 	configuration: AgentConfiguration,
 	productId?: ProductId,
 ): Promise<OrderSubmission> => {
-	const reconciled = await reconcilePaperOrder(sql, intent, productId);
-	if (reconciled.ok && reconciled.value.status === "CONFIRMED") {
-		return reconciled.value;
-	}
+	if (configuration.productId !== intent.productId) return unknownSubmission();
+	const stored = readPaperOrder(sql, intent, cycle, productId);
+	if (!stored.ok || stored.value === "MISSING") return unknownSubmission();
+	if (stored.value === "REJECTED") return rejectedSubmission();
+	if (stored.value !== "INTENT_PERSISTED") return stored.value;
 
 	const allowPaperShort =
 		configuration.executionMode === "paper" &&
@@ -117,7 +195,7 @@ export const submitPaperOrder = async (
 		portfolio,
 		intent,
 		marketPrice,
-		executedAt,
+		cycle.triggeredAt,
 		allowPaperShort
 			? { ...configuration.broker, allowShort: true }
 			: configuration.broker,
@@ -140,32 +218,108 @@ export const submitPaperOrder = async (
 	};
 
 	try {
-		const now = Date.now();
-		if (productId === undefined) {
-			sql`
-        UPDATE dodash_orders SET
-          status = 'CONFIRMED',
-          exchange_order_id = ${submission.exchangeOrderId},
-          execution_json = ${JSON.stringify(submission)},
-          updated_at = ${now}
-        WHERE client_order_id = ${intent.clientOrderId}
-      `;
-		} else {
-			sql`
-        UPDATE dodash_orders SET
-          status = 'CONFIRMED',
-          exchange_order_id = ${submission.exchangeOrderId},
-          execution_json = ${JSON.stringify(submission)},
-          updated_at = ${now}
-        WHERE client_order_id = ${intent.clientOrderId}
-          AND product_id = ${productId}
-      `;
-		}
-		return submission;
+		// IS compare aussi le créneau mono-produit (NULL). Un seul appel
+		// peut transformer l’intention persistée en exécution durable.
+		const updated = sql<{ client_order_id: string }>`
+			UPDATE dodash_orders SET
+				status = 'CONFIRMED',
+				exchange_order_id = ${submission.exchangeOrderId},
+				execution_json = ${JSON.stringify(submission)},
+				updated_at = ${Date.now()}
+			WHERE client_order_id = ${intent.clientOrderId}
+				AND cycle_id = ${cycle.cycleId}
+				AND product_id IS ${productId ?? null}
+				AND intent_json = ${JSON.stringify(intent)}
+				AND status = 'INTENT_PERSISTED'
+				AND exchange_order_id IS NULL AND execution_json IS NULL
+			RETURNING client_order_id
+		`;
+		if (updated[0]?.client_order_id === intent.clientOrderId) return submission;
+		// Une écriture concurrente peut avoir gagné. Ne publier que son résultat.
+		const winner = readPaperOrder(sql, intent, cycle, productId);
+		return winner.ok && typeof winner.value !== "string"
+			? winner.value
+			: unknownSubmission();
 	} catch {
-		return {
-			status: "UNKNOWN",
-			error: executionWorkflowError("ORDER_OUTCOME_UNKNOWN", true),
-		};
+		return unknownSubmission();
 	}
+};
+
+/**
+ * Effet de persisting pour les ordres paper. À exécuter dans transactionSync.
+ * Un échec après la première écriture doit lever pour annuler la transaction.
+ */
+export const persistPaperOrderOutcome = (
+	sql: SqlExecutor,
+	artifacts: CycleArtifacts,
+	machine: PersistedTradingMachine,
+	productId?: ProductId,
+): Result<PaperSettlement | undefined, WorkflowError> => {
+	const { cycleId, triggeredAt, clientOrderId, exchangeOrderId, outcome, lastError } = machine.context;
+	const { order, execution } = artifacts;
+	if (
+		!order || cycleId !== artifacts.cycleId || triggeredAt !== artifacts.triggeredAt ||
+		clientOrderId !== order.clientOrderId
+	) return err(storageWorkflowError(false));
+
+	const stored = readPaperOrder(sql, order, artifacts, productId);
+	if (!stored.ok) return err(storageWorkflowError());
+	let settlement: PaperSettlement | undefined;
+	if (outcome === "ORDER_CONFIRMED") {
+		const fill = execution?.fill;
+		if (
+			typeof stored.value === "string" ||
+			stored.value.exchangeOrderId !== exchangeOrderId ||
+			exchangeOrderId !== execution?.exchangeOrderId ||
+			!fill ||
+			stored.value.fill.fillId !== fill.fillId ||
+			stored.value.fill.clientOrderId !== fill.clientOrderId ||
+			stored.value.fill.exchangeOrderId !== fill.exchangeOrderId ||
+			stored.value.fill.executedAt !== fill.executedAt ||
+			stored.value.fill.quantity !== fill.quantity ||
+			stored.value.fill.price !== fill.price ||
+			stored.value.fill.fee !== fill.fee
+		) return err(storageWorkflowError(false));
+		settlement = { portfolio: stored.value.portfolio, lastTradeAt: triggeredAt };
+	} else if (
+		outcome !== "ORDER_REJECTED" ||
+		exchangeOrderId !== null || execution !== undefined ||
+		(stored.value !== "INTENT_PERSISTED" && stored.value !== "REJECTED")
+	) return err(storageWorkflowError(false));
+
+	// Le dernier checkpoint du risque ou du fill précède toujours persisting.
+	// Ne jamais remplacer les faits ni l'heure d'un cycle déjà finalisé.
+	const cycle = sql<{ outcome: string; completed_at: number | null }>`
+		SELECT outcome, completed_at FROM dodash_cycles
+		WHERE cycle_id = ${cycleId} AND triggered_at = ${triggeredAt}
+			AND product_id IS ${productId ?? null}
+			AND artifacts_json = ${JSON.stringify(artifacts)}
+	`.at(0);
+	if (!cycle || cycle.outcome !== (cycle.completed_at === null ? "RUNNING" : outcome)) {
+		return err(storageWorkflowError(false));
+	}
+
+	const now = Date.now();
+	if (stored.value === "INTENT_PERSISTED") {
+		const rejected = sql<{ client_order_id: string }>`
+			UPDATE dodash_orders SET status = 'REJECTED', updated_at = ${now}
+			WHERE client_order_id = ${clientOrderId} AND cycle_id = ${cycleId}
+				AND product_id IS ${productId ?? null}
+				AND intent_json = ${JSON.stringify(order)} AND status = 'INTENT_PERSISTED'
+				AND exchange_order_id IS NULL AND execution_json IS NULL
+			RETURNING client_order_id
+		`;
+		if (rejected[0]?.client_order_id !== clientOrderId) throw new Error("PERSISTENCE_FAILURE");
+	}
+	if (cycle.completed_at === null) {
+		const completed = sql<{ cycle_id: string }>`
+			UPDATE dodash_cycles SET completed_at = ${now}, phase = ${machine.value},
+				outcome = ${outcome}, error_json = ${lastError === null ? null : JSON.stringify(lastError)},
+				updated_at = ${now}
+			WHERE cycle_id = ${cycleId} AND outcome = 'RUNNING' AND completed_at IS NULL
+			RETURNING cycle_id
+		`;
+		if (completed[0]?.cycle_id !== cycleId) throw new Error("PERSISTENCE_FAILURE");
+	}
+	return ok(settlement);
 };

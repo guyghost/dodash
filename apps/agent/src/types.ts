@@ -131,6 +131,12 @@ export interface PortfolioAdmissionDecision {
 	readonly reasonCode: string | null;
 }
 
+/** Solde absolu de l'ordre paper confirmé, à enregistrer avec la machine. */
+export interface PaperSettlement {
+	readonly portfolio: PaperPortfolio;
+	readonly lastTradeAt: number;
+}
+
 export interface TradingCycleEffects {
 	reconcileAccount(
 		portfolio: PaperPortfolio,
@@ -168,7 +174,10 @@ export interface TradingCycleEffects {
 	 */
 	scheduleRetry?(at: number, attempt: number): Promise<void>;
 	checkpoint(artifacts: CycleArtifacts): Promise<Result<void, WorkflowError>>;
-	persistMachine(machine: PersistedTradingMachine): Promise<void>;
+	persistMachine(
+		machine: PersistedTradingMachine,
+		settlement?: PaperSettlement,
+	): Promise<void>;
 	persistOrderIntent(
 		cycleId: string,
 		intent: OrderIntent,
@@ -195,7 +204,7 @@ export interface TradingCycleEffects {
 	persistCycle(
 		artifacts: CycleArtifacts | null,
 		machine: PersistedTradingMachine,
-	): Promise<Result<void, WorkflowError>>;
+	): Promise<Result<PaperSettlement | undefined, WorkflowError>>;
 	/**
 	 * Couture portefeuille optionnelle (models/multi-product-portfolio.md
 	 * §9.3) : consultée en phase `checkingRisk` après un `checkRisk` local
