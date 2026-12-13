@@ -64,6 +64,9 @@ remise à zéro.
   porte un audit `portfolio.reset` avec le book avant et le book après.
   `explicit === false` est un refus `RESET_NOT_EXPLICIT` : le book
   d'entrée n'est pas réécrit.
+  L'agent refuse aussi tout démarrage ou reset susceptible de remplacer
+  le portefeuille tant que le [journal passif](paper-passive-order.md)
+  contient une réservation ou que sa lecture est incertaine.
 - **INV-B3** : un blob d'état absent se résout par `paperBookAfterRestart`
   vers la copie durable, jamais vers un book synthétique à 10 000 $. Une
   copie mémoire déjà présente gagne sur la copie durable (un reset déjà

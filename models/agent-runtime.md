@@ -383,6 +383,8 @@ Suite à l'étude d'ablation sur 5 jours réels Hyperliquid (`5m`, 1 441 bougies
 - **INV-AR8** : Un `SHORT` ouvert en `paper` immobilise son produit de vente plus `100 %` de marge initiale ; `executePaperOrder` rejette `INSUFFICIENT_CASH` dès que `openingShortQty * price + fee > freeCashForShort + cashTolerance`.
 - **INV-AR9** : Toute clôture intégrale à `±1e-12` près est traitée comme `projectedQuantity === 0` dans la couture portefeuille.
 - **INV-AR10** : Aucune ligne de `dodash_orders` ne survit sans cycle parent dans `dodash_cycles`.
+  La purge, les checkpoints et la finalisation ordinaire préservent les
+  [ordres passifs](paper-passive-order.md) en attente et leurs parents.
 
 ### 4. Vérification requise
 
