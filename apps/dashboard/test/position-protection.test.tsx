@@ -125,6 +125,7 @@ const renderPortfolio = async (
 		loadCycles: async () => [],
 		loadPnlHistory: async () => history,
 		command: async () => state,
+		submitPerpOrder: async () => { throw new Error("unexpected perp order"); },
 	};
 	render(
 		<App gateways={{ createHttp: () => gateway, createDemo: () => gateway }} />,
@@ -229,6 +230,7 @@ it("resolves BTC-USD protection from /state protectionsByProduct even when XRP-U
 		loadCycles: async () => [],
 		loadPnlHistory: async () => history,
 		command: async () => state,
+		submitPerpOrder: async () => { throw new Error("unexpected perp order"); },
 	};
 	render(
 		<App gateways={{ createHttp: () => gateway, createDemo: () => gateway }} />,

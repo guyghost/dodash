@@ -1,4 +1,4 @@
-import { LIVE_TRADING_POLICY } from "@dodash/models";
+import { LIVE_TRADING_POLICY, projectDashboardPnlHistory } from "@dodash/models";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App, type AppGateways } from "../src/App.js";
 import {
   DashboardRequestError,
+  parsePnlHistory,
   type AgentStateView,
   type CycleView,
   type DashboardGateway,
@@ -119,6 +120,7 @@ const createGateway = (
   loadCycles: async (): Promise<readonly CycleView[]> => [],
   loadPnlHistory: async () => emptyPnlHistory(),
   command: async () => stoppedAgent(),
+  submitPerpOrder: async () => { throw new Error("unexpected perp order"); },
   ...overrides,
 });
 
@@ -163,7 +165,7 @@ describe("dashboard journey", () => {
 
   it("returns to access with an explicit error after a failed request", async () => {
     const failure = new DashboardRequestError({
-      code: "UNAUTHORIZED",
+      code: "INVALID_CREDENTIAL",
       retryable: false,
     });
     render(
@@ -176,7 +178,7 @@ describe("dashboard journey", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Voir la démo" }));
 
-    expect((await screen.findByRole("alert")).textContent).toContain("UNAUTHORIZED");
+    expect((await screen.findByRole("alert")).textContent).toContain("INVALID_CREDENTIAL");
     expect(screen.getByText("VERROUILLÉE")).toBeTruthy();
   });
 
@@ -188,7 +190,10 @@ describe("dashboard journey", () => {
               ...stoppedAgent(),
               enabled: true,
               phase: "waiting",
-              configuration: configuration ?? null,
+              configuration: configuration === undefined ? null : {
+                ...configuration,
+                intervalSeconds: configuration.intervalSeconds ?? LIVE_TRADING_POLICY.intervalSeconds,
+              },
             }
           : stoppedAgent(),
     );
@@ -285,11 +290,199 @@ describe("dashboard journey", () => {
       screen.getByRole("group", { name: "Position et protections" }).textContent,
     ).toContain("TAKE-PROFIT 63\u202f000,00\u00a0$US");
     expect(screen.getByRole("img", { name: "Courbe d’équité" })).toBeTruthy();
+    expect(screen.getByText("Historique chargé · 1 exécution sur 2 cycles")).toBeTruthy();
     expect(screen.getByText("Portefeuille")).toBeTruthy();
     expect(screen.getByText("BTC/USD")).toBeTruthy();
     expect(screen.getByText("cycle-buy")).toBeTruthy();
+    expect(screen.queryByTitle("Prix de marque actuel")).toBeNull();
     expect(screen.getByText("Slippage")).toBeTruthy();
     expect(screen.getByText("+10,00 bps")).toBeTruthy();
+  });
+
+  it("uses only observed values across a 50-cycle window and never bridges missing candles", async () => {
+    const summary = portfolioSummary();
+    if (summary.kind !== "portfolio") throw new Error("expected multi-product fixture");
+    const products = ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD"];
+    const active = {
+      ...stoppedAgent(),
+      portfolioSummary: {
+        ...summary,
+        products: products.map((productId) => ({ ...summary.products[0]!, productId })),
+      },
+    };
+    const rows = Array.from({ length: 50 }, (_, index) => {
+      const slot = Math.floor(index / products.length);
+      // The window combines older fills with recent cycles. Two complete closes are absent.
+      const close = Date.UTC(2026, 11, 13, 9) + (slot + (slot >= 7 ? 2 : 0)) * 300_000;
+      const triggeredAt = close + (index % products.length) * 1_000;
+      return {
+        cycleId: `cycle-${index}`, productId: products[index % products.length]!,
+        triggeredAt, completedAt: triggeredAt + 500,
+        outcome: index < 25 ? "ORDER_CONFIRMED" : "NO_ACTION",
+        artifactsJson: JSON.stringify({
+          market: {
+            candles: [{ close: 100 }],
+            valuationMark: index === 0 ? undefined : {
+              price: 100, source: "HYPERLIQUID_CANDLE_CLOSE", timeframe: "FIVE_MINUTE",
+              candleClosedAt: close, maxMarketStalenessMs: 60_000,
+            },
+          },
+          order: index < 25 ? { side: slot % 2 === 0 ? "BUY" : "SELL", quantity: 1 } : undefined,
+        }),
+      };
+    });
+    const orders = rows.slice(0, 25).map(({ cycleId }, index) => {
+      const slot = Math.floor(index / products.length);
+      const opening = slot % 2 === 0;
+      const flatCash = 10_000 - Math.floor(slot / 2) * 0.4;
+      return {
+        clientOrderId: `order-${index}`, cycleId, status: "CONFIRMED",
+        executionJson: JSON.stringify({
+          status: "CONFIRMED",
+          portfolio: opening
+            ? { cash: flatCash - 100.2, positionQuantity: 1, averagePrice: 100.2 }
+            : { cash: flatCash - 0.4, positionQuantity: 0, averagePrice: 0 },
+          fill: { price: opening ? 100.1 : 99.9, fee: 0.1, quantity: 1 },
+          realizedPnl: opening ? null : -0.4,
+        }),
+      };
+    });
+    const history = parsePnlHistory(projectDashboardPnlHistory(rows, orders, 50));
+    render(<App gateways={gateways(createGateway({
+      loadState: async () => active, loadPnlHistory: async () => history,
+    }))} />);
+    await userEvent.click(screen.getByRole("button", { name: "Voir la démo" }));
+    const chart = await screen.findByRole("img", { name: "Courbe d’équité" });
+    const metrics = () => Array.from(document.querySelectorAll(".kpi-cell strong"), (el) =>
+      el.textContent?.replace(/\s/g, " "),
+    );
+    expect(metrics()).toEqual(["25", "-4,80 $US", "2,50 $US", "10,00 bps"]);
+    expect(screen.getByText(/25 exécutions sur 50 cycles/)).toBeTruthy();
+    expect(screen.getByText(/24 mesures/)).toBeTruthy();
+    expect(chart.querySelector(".line")?.getAttribute("d")?.match(/M/g)).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "BTC (7)" }));
+    expect(chart.querySelector(".line")?.getAttribute("d")?.match(/M/g)).toHaveLength(2);
+    expect(metrics()).toEqual(["7", "-1,20 $US", "0,70 $US", "10,00 bps"]);
+  });
+
+  it.each([
+    { value: null, amounts: ["1", "—", "—", "—"] },
+    { value: 0, amounts: ["1", "0,00 $US", "0,00 $US", "0,00 bps"] },
+  ])("distinguishes missing from measured mono-product values ($value)", async ({ value, amounts }) => {
+    const fill = {
+      cycleId: "closing", triggeredAt: 300_000, completedAt: 301_000,
+      outcome: "ORDER_CONFIRMED", marketPrice: 100, valuation: null, side: "SELL",
+      quantity: 1, fillPrice: 100, fee: value, realizedPnl: value, slippageBps: value,
+    };
+    const history = parsePnlHistory({ ...emptyPnlHistory(), cycles: [fill] });
+    render(<App gateways={gateways(createGateway({ loadPnlHistory: async () => history }))} />);
+    await userEvent.click(screen.getByRole("button", { name: "Voir la démo" }));
+    await screen.findByText("PERFORMANCE");
+    expect(Array.from(document.querySelectorAll(".kpi-cell strong"), (el) =>
+      el.textContent?.replace(/\s/g, " "),
+    )).toEqual(amounts);
+  });
+
+  it("does not substitute BTC prices or indicators for an unmarked ETH position", async () => {
+    const summary = portfolioSummary();
+    if (summary.kind !== "portfolio") throw new Error("expected multi-product fixture");
+    const eth = {
+      ...summary.products[1]!, positionQuantity: 1, averagePrice: 100,
+      valuation: { ...testValuation(summary.asOf, null, null), exposureQuality: "unavailable" as const, exposureNotional: null },
+      grossExposure: null, exposureQuality: "unavailable" as const,
+    };
+    const active: AgentStateView = {
+      ...stoppedAgent(),
+      enabled: true,
+      indicators: { emaFast: 62_000, emaSlow: 61_000, rsi: 51, atr: 1, macd: 0 },
+      paperValuation: { ok: true, value: summary.products[0]!.valuation },
+      lastCycle: { cycleId: "btc", outcome: "ORDER_CONFIRMED", marketPrice: 62_000, signalCount: 1, completedAt: summary.asOf },
+      protectionsByProduct: { "ETH-USD": { stopLossPrice: 97, takeProfitPrice: 110, protectiveOrderConfirmed: false } },
+      portfolioSummary: {
+        ...summary,
+        products: [summary.products[0]!, eth],
+        consolidated: { ...summary.consolidated, equity: null, grossExposure: null, exposureQuality: "unavailable" },
+      },
+    };
+    render(<App gateways={gateways(createGateway({ loadState: async () => active }))} />);
+    await userEvent.click(screen.getByRole("button", { name: "Voir la démo" }));
+    await userEvent.click(await screen.findByRole("button", { name: "ETH (0)" }));
+    expect(screen.getByTitle("Prix moyen d'entrée")).toBeTruthy();
+    expect(screen.queryByTitle("Prix de marque actuel")).toBeNull();
+    expect(screen.getByText("Aucun snapshot calculé.")).toBeTruthy();
+    expect(screen.queryByText(/Ordre confirmé sur ETH/)).toBeNull();
+    expect(screen.getByText("Position ouverte · ETH-USD").nextElementSibling?.textContent).toBe("—");
+  });
+
+  it("breaks consolidated equity across missing closes and scopes the window to the selected pair", async () => {
+    const active = { ...stoppedAgent(), portfolioSummary: portfolioSummary() };
+    const point = (productId: string, close: number, equity: number | null) => {
+      const ageMs = productId === "BTC-USD" ? 1_000 : 3_000;
+      const t = close + ageMs;
+      return {
+        productId, t, equity,
+        valuation: { ...testValuation(t, equity, 100), candleClosedAt: close, ageMs },
+      };
+    };
+    const fill = (productId: string, realizedPnl: number, fee: number) => ({
+      productId, cycleId: productId, triggeredAt: 300_000, completedAt: 301_000,
+      outcome: "ORDER_CONFIRMED", marketPrice: 100, valuation: null, side: "SELL" as const,
+      quantity: 1, fillPrice: 100, fee, realizedPnl, slippageBps: 0,
+    });
+    const history: PnlHistoryView = {
+      ...emptyPnlHistory(),
+      equityCurve: [
+        point("BTC-USD", 300_000, 99),
+        point("BTC-USD", 600_000, 100), point("ETH-USD", 600_000, 200),
+        point("BTC-USD", 900_000, 101), point("ETH-USD", 900_000, 201),
+        point("BTC-USD", 1_200_000, 102), point("ETH-USD", 1_200_000, null),
+        point("BTC-USD", 1_500_000, 103), point("ETH-USD", 1_500_000, 203),
+        point("BTC-USD", 1_800_000, 104), point("ETH-USD", 1_800_000, 204),
+        point("BTC-USD", 2_100_000, 105),
+      ],
+      cycles: [fill("BTC-USD", 2, 0.1), fill("ETH-USD", 5, 0.25)],
+    };
+    render(<App gateways={gateways(createGateway({
+      loadState: async () => active, loadPnlHistory: async () => history,
+    }))} />);
+    await userEvent.click(screen.getByRole("button", { name: "Voir la démo" }));
+    const chart = await screen.findByRole("img", { name: "Courbe d’équité" });
+    expect(screen.getByText("4 POINTS")).toBeTruthy();
+    expect(screen.getByText(/Min 300,00/)).toBeTruthy();
+    expect(screen.getByText(/Max 308,00/)).toBeTruthy();
+    expect(screen.getByText("Dernier —")).toBeTruthy();
+    expect(screen.getByText(/Clôtures incomplètes/)).toBeTruthy();
+    expect(chart.querySelector(".line")?.getAttribute("d")?.match(/M/g)).toHaveLength(2);
+    expect(screen.getByText("Historique chargé · 2 exécutions sur 2 cycles")).toBeTruthy();
+    expect(screen.getByText(/7,00 \$US/)).toBeTruthy();
+    expect(screen.getByText(/0,35 \$US/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "BTC (1)" }));
+    expect(screen.getByText("7 POINTS")).toBeTruthy();
+    expect(screen.queryByText(/Clôtures incomplètes/)).toBeNull();
+    expect(screen.getByText("Historique chargé · 1 exécution sur 1 cycle")).toBeTruthy();
+    expect(screen.getByText(/Min 99,00/)).toBeTruthy();
+    expect(screen.getByText(/Max 105,00/)).toBeTruthy();
+  });
+
+  it("does not seed a missing pair with current cash or an undated valuation", async () => {
+    const active = { ...stoppedAgent(), portfolioSummary: portfolioSummary() };
+    const t = 301_000;
+    const btc = { t, productId: "BTC-USD", equity: 120, valuation: testValuation(t, 120, 100) };
+    const history: PnlHistoryView = {
+      ...emptyPnlHistory(),
+      equityCurve: [
+        btc, btc,
+        { t, productId: "ETH-USD", equity: 140, valuation: testValuation(t, 140, null) },
+        { ...btc, t: 601_000, valuation: testValuation(601_000, 120, 101) },
+      ],
+    };
+    render(<App gateways={gateways(createGateway({
+      loadState: async () => active, loadPnlHistory: async () => history,
+    }))} />);
+    await userEvent.click(screen.getByRole("button", { name: "Voir la démo" }));
+    expect(await screen.findByText("0 POINTS")).toBeTruthy();
+    expect(screen.getByText(/Clôtures incomplètes/)).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "Courbe d’équité" })).toBeNull();
   });
 
   it("shows an unprotected open position as fail-closed", async () => {
@@ -406,9 +599,7 @@ const installWalletProvider = (
   const provider = {
     request: async (args: WalletRequest) => {
       if (reject !== undefined && args.method === "eth_requestAccounts") {
-        const rejection = new Error("user rejected") as { code: number };
-        rejection.code = reject.code;
-        throw rejection;
+        throw Object.assign(new Error("user rejected"), { code: reject.code });
       }
       return responses[args.method as "eth_requestAccounts"] ?? (args.method === "eth_chainId" ? "0x2105" : []);
     },

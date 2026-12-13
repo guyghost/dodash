@@ -1170,7 +1170,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				: (
 						this.ctx.storage.sql
 							.exec(
-								`SELECT client_order_id, cycle_id, status, execution_json
+								`SELECT client_order_id, cycle_id, product_id, status, execution_json
                FROM dodash_orders
                WHERE cycle_id IN (${cycleIds.map(() => "?").join(", ")})
                ORDER BY client_order_id ASC`,
@@ -1179,6 +1179,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 							.toArray() as readonly Record<string, string | number | null>[]
 					).map(
 						(row): DashboardPnlOrderRow => ({
+							productId: row.product_id as string | null,
 							clientOrderId: row.client_order_id as string,
 							cycleId: row.cycle_id as string,
 							status: row.status as string,
