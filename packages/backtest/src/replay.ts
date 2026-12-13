@@ -94,9 +94,18 @@ import {
   executePaperOrder,
   type PaperBrokerConfig,
   type PaperBrokerError,
+  type PaperExecution,
   type PaperPortfolio,
   type PaperTrade,
 } from "./paper-broker.js";
+import {
+  acceptPassiveOrder,
+  passiveEntry,
+  settlePassiveOrder,
+  type PassiveReplayEntry,
+  type PassiveReplayFailure,
+  type PendingPassiveOrder,
+} from "./passive-replay.js";
 import type { PreparedBacktestIndicators } from "./prepared-indicators.js";
 
 export interface BacktestConfig {
@@ -136,6 +145,8 @@ export interface BacktestConfig {
     readonly enabled: true;
     readonly allowShort?: boolean;
     readonly executionStyle?: "MARKET" | "LIMIT_PASSIVE";
+    /** Sans option, conserver l'exécution historique à la première sous-bougie. */
+    readonly passiveExecution?: "NEXT_PRIMARY_CLOSE";
     /** Fenêtre glissante de bougies alignée sur `configuration.candleLimit` du runtime (défaut 200). */
     readonly candleLimit?: number;
     readonly policy?: Partial<PaperSignalPolicyConfig>;
@@ -191,9 +202,14 @@ export interface BacktestResult {
   readonly diagnostics: BacktestDiagnostics;
   readonly diagnosticSamples: BacktestDiagnosticSamples | null;
   readonly regimeGating: RegimeGatingSummary | null;
+  readonly passiveExecution?: {
+    readonly convention: "NEXT_PRIMARY_CLOSE";
+    readonly orders: readonly PassiveReplayEntry[];
+  };
 }
 
 export type BacktestReplayError =
+  | PassiveReplayFailure
   | { readonly code: "INVALID_BACKTEST_CONFIG" }
   | {
       readonly code: "INVALID_CANDLES";
@@ -229,6 +245,20 @@ const validProtectivePolicy = (policy: ProtectiveExitPolicy | undefined): boolea
   return isValidProtectiveExitPolicy(policy);
 };
 
+const validPassiveExecution = (config: BacktestConfig): boolean => {
+  const policy = config.paperSignalPolicy;
+  if (policy?.passiveExecution === undefined) return true;
+  const { feeBps, makerFeeBps = feeBps, slippageBps } = config.broker;
+  const { syntheticPassiveHalfSpreadBps = 0 } = policy.policy ?? {};
+  return policy.passiveExecution === "NEXT_PRIMARY_CLOSE" &&
+    policy.enabled === true && policy.executionStyle === "LIMIT_PASSIVE" &&
+    (config.protectiveExit === undefined || config.protectiveExit.mode === "NONE") &&
+    config.fundingRates === undefined &&
+    [feeBps, makerFeeBps, slippageBps, syntheticPassiveHalfSpreadBps].every(
+      (bps) => Number.isFinite(bps) && bps >= 0 && bps < 10_000,
+    );
+};
+
 const validConfig = (config: BacktestConfig): boolean =>
   config.runId.trim().length > 0 &&
   config.agentId.trim().length > 0 &&
@@ -238,6 +268,7 @@ const validConfig = (config: BacktestConfig): boolean =>
   config.maxDecisionNotional > 0 &&
   Number.isFinite(config.minNetQuantity) &&
   config.minNetQuantity >= 0 &&
+  validPassiveExecution(config) &&
   validProtectivePolicy(config.protectiveExit) &&
   (config.protectiveExit?.mode !== "REGIME_CONDITIONAL" ||
     config.regimeFilter !== undefined) &&
@@ -401,7 +432,10 @@ export const replayBacktest = async (
   let previousIndicators: IndicatorSnapshot | null = null;
   let lastTradeAt: number | null = null;
   let dailyRiskWindow: DailyRiskWindow | null = null;
-  let pendingOrders: readonly OrderIntent[] = [];
+  type PendingOrder =
+    | { readonly at: "OPEN"; readonly intent: OrderIntent }
+    | { readonly at: "CLOSE"; readonly passive: PendingPassiveOrder };
+  let pendingOrders: PendingOrder[] = [];
   const protectivePolicy = config.protectiveExit ?? ({ mode: "NONE" } as const);
   let activeProtectivePolicy: ActiveProtectiveExitPolicy | null =
     protectivePolicy.mode === "NONE"
@@ -417,6 +451,8 @@ export const replayBacktest = async (
     ? config.paperSignalPolicy
     : null;
   const allowPaperShort = paperPolicy?.allowShort === true;
+  const passiveExecution = paperPolicy?.passiveExecution;
+  const passiveJournal: PassiveReplayEntry[] = [];
   const paperCandleLimit = paperPolicy?.candleLimit ?? 200;
   const effectiveBroker: PaperBrokerConfig = allowPaperShort
     ? { ...config.broker, allowShort: true }
@@ -594,6 +630,10 @@ export const replayBacktest = async (
   for (let index = 0; index < validated.value.length; index += 1) {
     const candle = validated.value[index];
     if (candle === undefined) continue;
+    const decisionAt = passiveExecution === undefined
+      ? candle.start
+      : candle.start + config.intervalMs;
+    if (!Number.isSafeInteger(decisionAt)) return err({ code: "INVALID_BACKTEST_CONFIG" });
     const executionBucket = executionSchedule.value.buckets[index];
     if (executionBucket === undefined) {
       return err({
@@ -622,43 +662,48 @@ export const replayBacktest = async (
         if (failure !== null) return err(failure);
       }
 
-      if (executionIndex === 0) {
-        for (const pendingOrder of pendingOrders) {
+      const lastExecution = executionIndex === executionBucket.executionCandles.length - 1;
+      if (executionIndex === 0 || lastExecution) {
+        for (const pending of pendingOrders) {
           const positionBefore = portfolio.positionQuantity;
-          const order = allowPaperShort
-            ? pendingOrder
-            : capSpotOrder(
-                pendingOrder,
-                portfolio,
-                executionCandle.open,
-                effectiveBroker,
-                config.minNetQuantity,
-              );
-          if (order === null) continue;
-          if (paperPolicy !== null) {
-            const fillCheck = evaluatePaperPassiveLimitFill({
+          let execution: PaperExecution;
+          if (pending.at === "CLOSE") {
+            if (!lastExecution) continue;
+            const settled = settlePassiveOrder(
+              pending.passive, candle, config.productId, config.intervalMs, portfolio, effectiveBroker,
+            );
+            if (!settled.ok) return settled;
+            passiveJournal.push(settled.value.entry);
+            if (settled.value.execution === null) continue;
+            execution = settled.value.execution;
+          } else {
+            if (executionIndex !== 0) continue;
+            const order = allowPaperShort
+              ? pending.intent
+              : capSpotOrder(
+                  pending.intent, portfolio, executionCandle.open, effectiveBroker, config.minNetQuantity,
+                );
+            if (order === null) continue;
+            if (paperPolicy !== null && !evaluatePaperPassiveLimitFill({
               orderType: order.type,
               side: order.side,
               limitPrice: order.limitPrice,
               executionCandle,
-            });
-            if (!fillCheck.filled) continue;
+            }).filled) continue;
+            const result = executePaperOrder(
+              portfolio, order, executionCandle.open, executionCandle.start, effectiveBroker,
+            );
+            if (!result.ok) return err({ code: "BROKER_FAILURE", cause: result.error });
+            execution = result.value;
           }
-          const execution = executePaperOrder(
-            portfolio,
-            order,
-            executionCandle.open,
-            executionCandle.start,
-            effectiveBroker,
-          );
-          if (!execution.ok) {
-            return err({ code: "BROKER_FAILURE", cause: execution.error });
-          }
-          portfolio = execution.value.portfolio;
-          trades.push(execution.value.trade);
-          lastTradeAt = executionCandle.start;
+          portfolio = execution.portfolio;
+          trades.push(execution.trade);
+          lastTradeAt = execution.trade.fill.executedAt;
 
-          if (paperPolicy !== null) {
+          const partialReduction = pending.at === "CLOSE" &&
+            Math.sign(positionBefore) === Math.sign(portfolio.positionQuantity) &&
+            Math.abs(portfolio.positionQuantity) < Math.abs(positionBefore);
+          if (paperPolicy !== null && !partialReduction) {
             const effectiveProtectionRisk = resolveEffectivePaperProtectionRisk(
               config.intervalMs,
               config.risk,
@@ -668,15 +713,17 @@ export const replayBacktest = async (
               // INV-PSP2 : l'horodatage d'entrée est la clôture de la bougie
               // d'exécution afin que la bougie d'entrée ne soit jamais classée
               // post-entrée sur ses mèches.
-              paperPositionEnteredAt = executionCandle.start + config.intervalMs;
-              const anchorPrice = execution.value.trade.fill.price;
+              paperPositionEnteredAt = pending.at === "CLOSE"
+                ? lastTradeAt
+                : executionCandle.start + config.intervalMs;
+              const anchorPrice = execution.trade.fill.price;
               paperProtection = resolvePaperPositionProtection(null, {
                 positionQuantity: portfolio.positionQuantity,
                 averagePrice: portfolio.averagePrice,
                 enteredAt: paperPositionEnteredAt,
                 candles: [
                   {
-                    start: executionCandle.start,
+                    start: pending.at === "CLOSE" ? candle.start : executionCandle.start,
                     high: anchorPrice,
                     low: anchorPrice,
                     close: anchorPrice,
@@ -755,7 +802,7 @@ export const replayBacktest = async (
             }
           }
         }
-        pendingOrders = [];
+        if (lastExecution) pendingOrders = [];
       }
 
       const actorAtRange = protectiveState.actor;
@@ -782,7 +829,7 @@ export const replayBacktest = async (
       applyFundingCost(candle, index);
       equityCurve.push(
         Object.freeze({
-          at: candle.start,
+          at: decisionAt,
           equity: portfolio.cash + portfolio.positionQuantity * candle.close,
         }),
       );
@@ -1136,10 +1183,7 @@ export const replayBacktest = async (
       allocation.value.netQuantities[config.productId] ?? 0,
     );
     const requestedNetNotional = requestedNetQuantity * candle.close;
-    const allocatedNotional = allocation.value.orders.reduce(
-      (total, order) => total + order.quantity * candle.close,
-      0,
-    );
+    let allocatedNotional = 0;
 
     const approvedOrders: OrderIntent[] = [];
     const rejectedReasonCodes: RiskRejectionReasonCode[] = [];
@@ -1148,12 +1192,34 @@ export const replayBacktest = async (
     // chaque candle évalué, miroir du live qui roule à chaque cycle. En
     // ONE_DAY aligné UTC, chaque candle rouvre la fenêtre (INV-P3).
     const equityCandle = portfolio.cash + portfolio.positionQuantity * candle.close;
-    const dailyRisk = resolveDailyRiskWindow(dailyRiskWindow, candle.start, equityCandle);
+    const dailyRisk = resolveDailyRiskWindow(dailyRiskWindow, decisionAt, equityCandle);
     dailyRiskWindow = dailyRisk.window;
     const effectiveRiskConfig: RiskConfig = allowPaperShort
       ? { ...config.risk, allowShort: true }
       : config.risk;
-    for (const order of allocation.value.orders) {
+    for (const allocated of allocation.value.orders) {
+      let order = allocated;
+      if (passiveExecution && executionStyle === "LIMIT_PASSIVE") {
+        if (allocated.type !== "LIMIT" || allocated.limitPrice === null) {
+          return err({ code: "PASSIVE_ORDER_FAILURE", cause: "INVALID_INTENT" });
+        }
+        if (!allowPaperShort && allocated.side === "BUY") {
+          const capped = capSpotOrder(
+            allocated, portfolio, allocated.limitPrice,
+            { feeBps: effectiveBroker.makerFeeBps ?? effectiveBroker.feeBps, slippageBps: 0 },
+            config.minNetQuantity,
+          );
+          if (capped === null) {
+            allocatedNotional += allocated.quantity * candle.close;
+            spotInexecutableNotional += allocated.quantity * candle.close;
+            continue;
+          }
+          order = capped;
+        }
+      }
+      // INV-S3. Only the capped amount reaches risk. A partial cash cap
+      // counts as neither a rejected order nor a dropped spot opportunity.
+      allocatedNotional += order.quantity * candle.close;
       // Pré-validation spot amont (models/spot-prevalidation.md) : un
       // ordre inexécutable est abandonné AVANT le risk engine et
       // n'entame jamais sa métrique de rejet. Ignorée lorsque allowShort
@@ -1179,12 +1245,14 @@ export const replayBacktest = async (
       const risk = checkRisk(
         order,
         {
-          marketPrice: candle.close,
+          marketPrice: passiveExecution && order.limitPrice !== null
+            ? Math.max(candle.close, order.limitPrice)
+            : candle.close,
           currentPositionQuantity: portfolio.positionQuantity,
           otherExposureNotional: 0,
           dailyPnl: dailyRisk.dailyPnl,
           lastTradeAt,
-          now: resolveRiskEvaluationTimestamp(candle.start, lastTradeAt),
+          now: resolveRiskEvaluationTimestamp(decisionAt, lastTradeAt),
           killSwitchActive: false,
           ...(Number.isFinite(atr) && atr > 0 ? { atr } : {}),
         },
@@ -1211,18 +1279,29 @@ export const replayBacktest = async (
         }),
       );
     }
-    pendingOrders = Object.freeze(approvedOrders);
+    for (const intent of approvedOrders) {
+      if (passiveExecution && intent.type === "LIMIT") {
+        const accepted = acceptPassiveOrder(intent, decisionAt, config.intervalMs, paperProtection);
+        if (!accepted.ok) return accepted;
+        pendingOrders.push({ at: "CLOSE", passive: accepted.value });
+      } else {
+        pendingOrders.push({ at: "OPEN", intent });
+      }
+    }
 
     applyFundingCost(candle, index);
     equityCurve.push(
       Object.freeze({
-        at: candle.start,
+        at: decisionAt,
         equity: portfolio.cash + portfolio.positionQuantity * candle.close,
       }),
     );
     previousIndicators = indicatorResult.value;
   }
 
+  for (const pending of pendingOrders) {
+    if (pending.at === "CLOSE") passiveJournal.push(passiveEntry(pending.passive, "PENDING"));
+  }
   const diagnostics = summarizeBacktestDiagnostics(
     signalDiagnosticObservations,
     allocationDiagnosticObservations,
@@ -1267,6 +1346,11 @@ export const replayBacktest = async (
   return ok(
     Object.freeze({
       runId: config.runId,
+      ...(passiveExecution === undefined ? {} : {
+        passiveExecution: Object.freeze({
+          convention: passiveExecution, orders: Object.freeze(passiveJournal),
+        }),
+      }),
       trades: Object.freeze(trades),
       equityCurve: Object.freeze(equityCurve),
       metrics,

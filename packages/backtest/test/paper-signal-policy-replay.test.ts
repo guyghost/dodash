@@ -190,6 +190,8 @@ describe("packages/backtest paper-signal-policy parity (INV-PSP5)", () => {
 
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
+		expect(result.value).not.toHaveProperty("passiveExecution");
+		expect(result.value.trades[0]!.fill.executedAt).toBe(candles[21]!.start);
 
 		// Trade 1: BUY entry capped by 6 bps risk sizing (~$1,200 notional, well below $5,000 maxDecisionNotional)
 		expect(result.value.trades.length).toBe(2);
@@ -267,6 +269,149 @@ describe("packages/backtest paper-signal-policy parity (INV-PSP5)", () => {
 		});
 		return { candles, config };
 	};
+
+	describe("NEXT_PRIMARY_CLOSE", () => {
+		const atClose = (config: BacktestConfig) => ({
+			...config.paperSignalPolicy!,
+			executionStyle: "LIMIT_PASSIVE" as const,
+			passiveExecution: "NEXT_PRIMARY_CLOSE" as const,
+		});
+
+		it.each([
+			{ count: 21, outcome: "PENDING" },
+			{ count: 23, outcome: "EXPIRED" },
+		])("preserves cash and fees when an entry is $outcome", async ({ count, outcome }) => {
+			const { candles, config } = longEntryScenario();
+			const price = candles[20]!.close;
+			// Only candle 22 crosses the limit, after expiration.
+			candles[21] = makeCandle(21, price + 1, price + 2, price + 0.1, price + 1);
+			const result = await replayBacktest(candles.slice(0, count), {
+				...config,
+				paperSignalPolicy: atClose(config),
+			});
+			expect(result.ok).toBe(true);
+			if (!result.ok) return;
+			expect(result.value).toMatchObject({
+				passiveExecution: {
+					convention: "NEXT_PRIMARY_CLOSE",
+					orders: [{ decisionClose: candles[20]!.start + FIVE_MIN, outcome }],
+				},
+				trades: [],
+				metrics: { fees: 0 },
+				finalPortfolio: { cash: config.initialCapital, positionQuantity: 0, averagePrice: 0 },
+			});
+		}, 15_000);
+
+		it("settles a last-minute touch at the primary close using only maker costs for the spot cap", async () => {
+			const { candles, config } = longEntryScenario();
+			const limit = candles[20]!.close;
+			// The entry wick crosses the stop too. Only the wick on candle 22 may trigger it.
+			candles[21] = makeCandle(21, limit + 0.2, limit + 0.25, limit * 0.99, limit + 0.08);
+			const executionIntervalMs = FIVE_MIN / 5;
+			const executionCandles = candles.flatMap((bar) => Array.from({ length: 5 }, (_, i) => ({
+				...bar,
+				start: bar.start + i * executionIntervalMs,
+				...(i < 4 ? { high: bar.open, low: bar.open, close: bar.open, volume: 0 } : {}),
+			})));
+			const initialCapital = 1_000;
+			const result = await replayBacktest(candles, {
+				...config,
+				initialCapital,
+				paperSignalPolicy: { ...atClose(config), allowShort: false },
+			}, undefined, { executionCandles, executionIntervalMs });
+			expect(result.ok).toBe(true);
+			if (!result.ok) return;
+			const { trades, equityCurve, passiveExecution } = result.value;
+			expect(trades).toHaveLength(2);
+			const { fill } = trades[0]!;
+			const feeRate = config.broker.makerFeeBps! / 10_000;
+			expect(passiveExecution?.orders).toMatchObject([{
+				clientOrderId: fill.clientOrderId,
+				decisionClose: candles[21]!.start,
+				outcome: "FILLED",
+			}]);
+			expect(fill.executedAt).toBe(candles[22]!.start);
+			expect(fill.price).toBe(limit);
+			expect(fill.quantity).toBeCloseTo(initialCapital / (limit * (1 + feeRate)), 10);
+			expect(fill.fee).toBeCloseTo(fill.quantity * limit * feeRate, 10);
+			expect(result.value.diagnostics.allocation).toMatchObject({
+				spotInexecutableCount: 0, riskRejectedCount: 0, riskRejectionRate: 0,
+			});
+			expect(equityCurve[20]).toEqual({ at: candles[21]!.start, equity: initialCapital });
+			expect(equityCurve[21]!.at).toBe(fill.executedAt);
+			expect(equityCurve[21]!.equity).toBeCloseTo(fill.quantity * candles[21]!.close, 9);
+			expect(trades[1]!.fill.executedAt).toBe(candles[23]!.start);
+		}, 15_000);
+
+		it.each(["LONG", "SHORT"])("cancels the %s exit limit on double contact and pays taker fees once", async (side) => {
+			const { candles, config } = side === "LONG" ? longEntryScenario() : shortEntryScenario();
+			const sign = side === "LONG" ? 1 : -1;
+			const price = candles[20]!.close;
+			const target = price * (1 + sign * 0.02);
+			// Close through TP, then touch both the exit limit and the prior stop.
+			candles[22] = makeCandle(22, price, Math.max(price, target), Math.min(price, target), target);
+			candles[23] = makeCandle(23, target, price * 1.02, price * 0.98, target);
+			candles.push(makeCandle(24, price, price + 0.1, price - 0.1, price));
+			const result = await replayBacktest(candles, { ...config, paperSignalPolicy: atClose(config) });
+			expect(result.ok).toBe(true);
+			if (!result.ok) return;
+			const { trades, finalPortfolio, passiveExecution, metrics } = result.value;
+			expect(passiveExecution?.orders).toMatchObject([
+				{ outcome: "FILLED" },
+				{ outcome: "CANCELLED", decisionClose: candles[23]!.start },
+			]);
+			expect(trades).toHaveLength(2);
+			const exit = trades[1]!.fill;
+			expect(exit.executedAt).toBe(candles[24]!.start);
+			expect(exit.price).toBeCloseTo(price * (1 - sign * config.broker.slippageBps / 10_000), 10);
+			expect(exit.fee).toBeCloseTo(exit.price * exit.quantity * config.broker.feeBps / 10_000, 10);
+			expect(metrics.fees).toBeCloseTo(trades[0]!.fill.fee + exit.fee, 10);
+			expect(finalPortfolio.positionQuantity).toBe(0);
+		}, 15_000);
+
+		it("checks the short limit notional against risk before accepting the order", async () => {
+			const { candles, config } = shortEntryScenario();
+			const price = candles[20]!.close;
+			candles[21] = makeCandle(21, price, price + 1, price - 0.1, price);
+			// A 1,000 order at the close would fill at 1,002 at the ask.
+			const result = await replayBacktest(candles.slice(0, 22), {
+				...config,
+				maxDecisionNotional: 1_000,
+				risk: { ...config.risk, maxOrderNotional: 1_000.01 },
+				paperSignalPolicy: {
+					...atClose(config),
+					policy: { ...config.paperSignalPolicy!.policy, syntheticPassiveHalfSpreadBps: 20 },
+				},
+			});
+			expect(result).toMatchObject({
+				ok: true,
+				value: {
+					trades: [],
+					passiveExecution: { orders: [] },
+					diagnostics: { allocation: { riskRejectionReasons: { ORDER_NOTIONAL_LIMIT: 1 } } },
+				},
+			});
+		}, 15_000);
+
+		it("rejects incompatible execution, funding and bracket settings even in spot mode", async () => {
+			const { candles, config } = longEntryScenario();
+			const policy = { ...atClose(config), allowShort: false };
+			const conflicts: Partial<BacktestConfig>[] = [
+				{ paperSignalPolicy: { ...policy, executionStyle: "MARKET" } },
+				{ broker: { ...config.broker, makerFeeBps: Number.NaN } },
+				{ broker: { ...config.broker, feeBps: 10_000 } },
+				{ broker: { ...config.broker, slippageBps: -1 } },
+				// A zero bid would otherwise turn the limit into a market order.
+				{ paperSignalPolicy: { ...policy, policy: { syntheticPassiveHalfSpreadBps: 10_000 } } },
+				{ fundingRates: candles.map(() => 0) },
+				{ protectiveExit: { mode: "FIXED_BPS", stopLossBps: 50, takeProfitBps: 150 } },
+			];
+			for (const conflict of conflicts) {
+				const result = await replayBacktest(candles, { ...config, paperSignalPolicy: policy, ...conflict });
+				expect(result).toMatchObject({ ok: false, error: { code: "INVALID_BACKTEST_CONFIG" } });
+			}
+		});
+	});
 
 	it.each([
 		{ side: "LONG", favorableBps: 20, wins: 1 },
