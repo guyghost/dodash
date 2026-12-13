@@ -5,6 +5,7 @@ import {
   multiProductPortfolioMachine,
   projectDashboardPortfolioSummary,
   tradingCycleMachine,
+  validatePassiveOrder,
   type DashboardPortfolioProductInput,
   type DashboardPortfolioSummaryResult,
   type DurablePaperBook,
@@ -12,6 +13,7 @@ import {
   type MultiProductPortfolioContext,
   type MultiProductPortfolioEvent,
   type MultiProductPortfolioInput,
+  type PassiveOrder,
   type PortfolioProductStatus,
   type PaperValuationMark,
 } from "@dodash/models";
@@ -149,19 +151,24 @@ export const proposePortfolioRisk = (
   productId: string,
   proposedGrossExposure: number,
   positionChange?: { readonly currentQuantity: number; readonly projectedQuantity: number },
+  passiveFloors?: Readonly<Record<string, number>> | null,
 ): { readonly record: PersistedPortfolioMachine; readonly decision: PortfolioAdmissionDecision } => {
   const record = sendPortfolioEvent(current, {
     type: "RISK_PROPOSED",
     productId,
     proposedGrossExposure,
     ...(positionChange === undefined ? {} : { positionChange }),
+    ...(passiveFloors === undefined ? {} : { passiveFloors }),
   });
-  const last = record.context.lastDecision;
+  // Les phases terminales ignorent la proposition et conservent l'ancienne décision.
+  const last = current.value === "running" || current.value === "draining"
+    ? record.context.lastDecision
+    : null;
   const own = last?.productId === productId ? last : null;
   return {
     record,
     decision: {
-      approved: own?.approved === true,
+      approved: current.value === "running" && own?.approved === true,
       reasonCode: own === null ? null : own.reasonCode,
     },
   };
@@ -287,6 +294,44 @@ export const productGrossExposure = (
   Math.abs(portfolio.positionQuantity) *
   (marketPrice ?? portfolio.averagePrice);
 
+/** INV-P1. Recalcul à chaque lecture, sans écraser l'exposition réalisée. */
+export const passiveExposureFloors = (
+  reservations: readonly {
+    readonly order: PassiveOrder;
+    readonly currentQuantity: number;
+    readonly decisionPrice: number;
+  }[] | null,
+  products: PortfolioSessionState["products"],
+): Readonly<Record<string, number>> | null => {
+  if (!Array.isArray(reservations)) return null;
+  const floors = new Map<string, number>();
+  const orderIds = new Set<string>();
+  for (const reservation of reservations) {
+    if (!reservation?.order) return null;
+    const { order, currentQuantity, decisionPrice } = reservation;
+    if (
+      validatePassiveOrder(order) !== null ||
+      orderIds.has(order.clientOrderId) ||
+      floors.has(order.productId) ||
+      !Object.hasOwn(products, order.productId) ||
+      !Number.isFinite(currentQuantity) ||
+      !Number.isFinite(decisionPrice) ||
+      decisionPrice <= 0
+    ) return null;
+    const product = products[order.productId];
+    if (!product || product.portfolio?.positionQuantity !== currentQuantity) return null;
+    const mark = product.lastPaperMark?.price ?? product.lastCycle?.marketPrice ?? decisionPrice;
+    if (!Number.isFinite(mark) || mark <= 0) return null;
+    const projected = currentQuantity + (order.side === "BUY" ? order.quantity : -order.quantity);
+    const floor = Math.max(Math.abs(currentQuantity), Math.abs(projected)) *
+      Math.max(mark, decisionPrice, order.limitPrice);
+    if (!Number.isFinite(floor)) return null;
+    floors.set(order.productId, floor);
+    orderIds.add(order.clientOrderId);
+  }
+  return Object.freeze(Object.fromEntries(floors));
+};
+
 /** Quiescence par produit (§9.5) : phase terminale ⇒ événement portefeuille. */
 export const portfolioEventForProductPhase = (
   productId: string,
@@ -366,6 +411,8 @@ const REASON_CODES: readonly string[] = Object.freeze([
   "CONSOLIDATED_DAILY_LOSS_LIMIT",
   "CONSOLIDATED_GROSS_EXPOSURE_LIMIT",
   "CONSOLIDATED_KILL_SWITCH",
+  "PASSIVE_ORDER_PENDING",
+  "INVALID_PASSIVE_RESERVATIONS",
   "UNKNOWN_PRODUCT",
 ]);
 
