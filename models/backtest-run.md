@@ -89,9 +89,12 @@ la validation des deux datasets demandés.
    font échouer le chargement.
 2. La bougie en cours, dont la clôture n’est pas encore connue à `end`, est
    exclue du dataset.
-3. `replaying` est pur. Une décision à la clôture de la bougie `t` ne peut être
-   exécutée qu’à l’ouverture de `t+1`. La dernière décision sans bougie suivante
-   n’est jamais exécutée.
+3. `replaying` est pur. La convention historique exécute à l’ouverture de
+   `t+1`. Pour le seul rejeu mono-produit `replayBacktest`, l'option
+   [NEXT_PRIMARY_CLOSE](paper-passive-order.md) règle les limites à la
+   clôture de `t+1` et les ordres marché à son ouverture. Figer cette option
+   dans la configuration du rejeu et la restituer dans son résultat.
+   La dernière décision sans bougie suivante n’est jamais exécutée.
 4. En `SPOT_LONG_ONLY`, un achat ne peut dépasser le cash disponible après
    frais et une vente est plafonnée à la position détenue. Aucun emprunt, short
    synthétique ou levier implicite n’est autorisé.

@@ -56,6 +56,12 @@ Pour chaque opportunité nette, le replay observe successivement :
 - `riskApprovedNotional` : somme des ordres qui restent après les décisions du
   moteur de risque, toujours au close de décision.
 
+Pour [NEXT_PRIMARY_CLOSE](paper-passive-order.md), un achat spot réduit
+pour couvrir les frais maker reste une allocation. Mesurer sa quantité
+plafonnée au close de décision avant le risque. Seul un abandon complet
+alimente `spotInexecutableNotional` (INV-S3). L'expiration ultérieure de
+la limite ne modifie aucune décision de risque.
+
 Le résumé expose les trois distributions ainsi que :
 
 - `opportunityCount` ;

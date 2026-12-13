@@ -49,7 +49,12 @@ du replay. Une incohérence O/H/L/C ferme le replay avant tout fill.
 
 ## Ordre des phases
 
-Pour chaque bougie primaire :
+La convention optionnelle [NEXT_PRIMARY_CLOSE](paper-passive-order.md)
+du rejeu mono-produit conserve la validation de toutes les sous-bougies.
+Elle traite les ordres marché à la première ouverture et les limites à la
+clôture primaire, avant les indicateurs. Elle exclut les brackets séparés.
+
+Pour chaque bougie primaire en mode historique :
 
 1. pour la première sous-bougie, résoudre le gap d’un bracket existant ;
 2. exécuter les ordres de stratégie en attente à cette ouverture uniquement ;
@@ -83,7 +88,8 @@ valeurs, sans I/O, horloge, réseau ou état mutable.
 ## Invariants
 
 1. Une stratégie ne voit que les bougies primaires clôturées.
-2. Un ordre de stratégie ne s’exécute qu’au premier open d’une bougie primaire.
+2. Seule une limite en mode `NEXT_PRIMARY_CLOSE` peut déroger à l'exécution
+   au premier open. Elle est alors réglée à la clôture primaire.
 3. Les sous-bougies ne produisent aucun indicateur, signal, allocation ou ordre
    de stratégie.
 4. Chaque sous-bougie est consommée exactement une fois, `open` avant `range`.
@@ -95,5 +101,7 @@ valeurs, sans I/O, horloge, réseau ou état mutable.
    portefeuille, point d’equity ou métrique.
 9. Une série secondaire invalide échoue avant le premier effet de replay.
 10. La résolution plus fine n’active jamais le trading live.
-11. Chaque snapshot de risque respecte `now >= lastTradeAt`; une correction de
-    causalité n’avance l’horloge que jusqu’au dernier fill déjà consommé.
+11. Chaque snapshot de risque respecte `now >= lastTradeAt`. Le mode historique
+    avance l'horloge au plus jusqu'au dernier fill consommé. En
+    `NEXT_PRIMARY_CLOSE`, le risque et la valorisation sont datés de la clôture
+    primaire. Les indicateurs et le leader restent indexés par le début de bougie.

@@ -167,7 +167,7 @@ export const evaluatePaperPassiveLimitFill = (
 ### Invariants ajoutés
 
 8. **INV-PSP8 (Traversée obligatoire `LIMIT_PASSIVE`)** : aucun ordre `LIMIT` ne peut être exécuté en backtest si la bougie d'exécution ne touche pas `limitPrice` (`low <= limitPrice` pour BUY, `high >= limitPrice` pour SELL).
-9. **INV-PSP9 (Suppression du biais de spread croissant)** : placer une limite hors de l'enveloppe `[low, high]` de la bougie d'exécution produit systématiquement `LIMIT_NOT_CROSSED`.
+9. **INV-PSP9**. Sans stop prioritaire, une limite valide expire uniquement si BUY sous le bas ou SELL au-dessus du haut. Un gap favorable conserve le prix limite. Dans [le rejeu NEXT_PRIMARY_CLOSE](paper-passive-order.md), la bougie d'exécution est la bougie primaire suivante complète et le stop antérieur prime sur la limite. Le mode historique utilise toujours la première sous-bougie.
 
 ### Vérification requise (amendement)
 
