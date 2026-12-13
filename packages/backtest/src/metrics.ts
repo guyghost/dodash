@@ -52,7 +52,7 @@ export const calculateMetrics = (
   // Win rate liquidatif (models/backtest-run.md, INV-26) : une position
   // terminale non nulle compte pour un trade synthétique de PnL égal au
   // PnL latent (position forcée au dernier close, avant coûts de sortie).
-  const hasOpenPosition = openPositionQuantity > 0;
+  const hasOpenPosition = openPositionQuantity !== 0;
   const liquidativeTrades = closedTrades.length + (hasOpenPosition ? 1 : 0);
   const liquidativeWins =
     wins.length + (hasOpenPosition && unrealizedPnl > 0 ? 1 : 0);
