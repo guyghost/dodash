@@ -2050,7 +2050,7 @@ export function App({
                                 : "Certaines valorisations sont indisponibles."}
                             </span>
                           )}
-                          {chartGeometry.count === 0 ? (
+                          {chartGeometry.min === null ? (
                             <p className="empty-state">Aucun point d’équité.</p>
                           ) : (
                             <>

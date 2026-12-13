@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App, type AppGateways } from "../src/App.js";
-import { consolidatedEquity } from "../src/equity-chart.js";
+import { consolidatedEquity, equityGeometry } from "../src/equity-chart.js";
 import {
   DashboardRequestError,
   parsePnlHistory,
@@ -413,6 +413,14 @@ describe("dashboard journey", () => {
     expect(screen.getByText("Aucun snapshot calculé.")).toBeTruthy();
     expect(screen.queryByText(/Ordre confirmé sur ETH/)).toBeNull();
     expect(screen.getByText("Position ouverte · ETH-USD").nextElementSibling?.textContent).toBe("—");
+  });
+
+  it("returns no extrema for an empty or entirely unpriced equity curve", () => {
+    const empty = { count: 0, min: null, max: null, last: null, line: "", area: "", markers: [] };
+    const point = { t: 301_000, equity: null, valuation: testValuation(301_000, null, null) };
+    expect(equityGeometry([])).toEqual(empty);
+    expect(equityGeometry([point])).toEqual(empty);
+    expect(equityGeometry([{ ...point, equity: 0 }])).toMatchObject({ count: 1, min: 0, max: 0 });
   });
 
   it("uses the last observation per pair and close even if polls arrive out of order", () => {

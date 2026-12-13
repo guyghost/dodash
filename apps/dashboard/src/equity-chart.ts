@@ -57,6 +57,9 @@ export const consolidatedEquity = (
 
 export const equityGeometry = (points: readonly ChartPoint[]) => {
   const values = points.flatMap(({ equity }) => equity === null ? [] : [equity]);
+  if (values.length === 0) {
+    return { count: 0, min: null, max: null, last: null, line: "", area: "", markers: [] };
+  }
   const min = Math.min(...values);
   const max = Math.max(...values);
   const times = points.map((point) => point.t);
