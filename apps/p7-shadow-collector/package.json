@@ -10,15 +10,15 @@
 	},
 	"dependencies": {
 		"@dodash/paper-execution": "workspace:*",
-		"xstate": "5.33.4",
+		"xstate": "5.33.5",
 		"@dodash/risk": "workspace:*",
 		"@dodash/domain": "workspace:*",
 		"@dodash/models": "workspace:*"
 	},
 	"devDependencies": {
-		"@cloudflare/workers-types": "5.20261110.1",
+		"@cloudflare/workers-types": "5.20261209.1",
 		"esbuild": "0.28.2",
-		"miniflare": "5.20260820.0-alpha",
+		"miniflare": "5.20261208.1",
 		"typescript": "^7.0.2"
 	}
 }
