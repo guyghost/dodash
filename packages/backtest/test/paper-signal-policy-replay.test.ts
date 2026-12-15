@@ -713,4 +713,30 @@ describe("packages/backtest paper-signal-policy parity (INV-PSP5)", () => {
 		expect(exitTrade.closedQuantity).toBeCloseTo(entryTrade.fill.quantity, 8);
 		expect(exitTrade.fill.quantity).toBeGreaterThanOrEqual(entryTrade.fill.quantity);
 	}, 15_000);
+
+	it("INV-PSP14 : preserves riskBudgetSizing on allowShort=false when opted in", async () => {
+		const { candles, config } = longEntryScenario();
+		const fullSpot = await replayBacktest(candles, {
+			...config,
+			paperSignalPolicy: {
+				...config.paperSignalPolicy!,
+				allowShort: false,
+			},
+		});
+		const cappedSpot = await replayBacktest(candles, {
+			...config,
+			paperSignalPolicy: {
+				...config.paperSignalPolicy!,
+				allowShort: false,
+				riskBudgetSizing: true,
+			},
+		});
+		expect(fullSpot.ok).toBe(true);
+		expect(cappedSpot.ok).toBe(true);
+		if (!fullSpot.ok || !cappedSpot.ok) return;
+		const fullEntry = fullSpot.value.trades[0]!;
+		const cappedEntry = cappedSpot.value.trades[0]!;
+		expect(fullEntry.fill.price * fullEntry.fill.quantity).toBeGreaterThan(2_000);
+		expect(cappedEntry.fill.price * cappedEntry.fill.quantity).toBeLessThan(1_500);
+	}, 15_000);
 });

@@ -145,6 +145,8 @@ export interface BacktestConfig {
   readonly paperSignalPolicy?: {
     readonly enabled: true;
     readonly allowShort?: boolean;
+    /** Active le plafonnement par budget de risque à plat même en long-only (`allowShort: false`). */
+    readonly riskBudgetSizing?: boolean;
     readonly executionStyle?: "MARKET" | "LIMIT_PASSIVE";
     /** Sans option, conserver l'exécution historique à la première sous-bougie. */
     readonly passiveExecution?: "NEXT_PRIMARY_CLOSE";
@@ -1121,8 +1123,13 @@ export const replayBacktest = async (
         allocationSignals = Object.freeze(scaled);
       }
 
+      const riskBudgetSizing =
+        paperPolicy.riskBudgetSizing ??
+        (allowPaperShort ||
+          paperPolicy.policy?.riskBudgetEquityRatio !== undefined);
       const bounds = computePaperRiskBasedAllocationBounds({
         allowPaperShort,
+        riskBudgetSizing,
         cash: portfolio.cash,
         positionQuantity: portfolio.positionQuantity,
         lastClose: candle.close,

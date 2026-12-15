@@ -839,6 +839,8 @@ export const filterPaperEntrySignals = <TSignal extends PaperPolicySignal>(
 
 export interface PaperRiskBoundsInput {
 	readonly allowPaperShort: boolean;
+	/** Active le plafonnement d'ouverture par `riskBudgetEquityRatio` même lorsque `allowPaperShort` vaut `false` (défaut : `allowPaperShort`). */
+	readonly riskBudgetSizing?: boolean;
 	readonly cash: number;
 	readonly positionQuantity: number;
 	readonly lastClose: number;
@@ -857,8 +859,8 @@ export interface PaperRiskBounds {
 }
 
 /**
- * INV-PSP6 : ségrégation du collatéral short (2× notionnel) et plafonnement
- * des nouvelles ouvertures à ~6 bps de l'équité marquée par SL.
+ * INV-PSP6 / INV-PSP14 : ségrégation du collatéral short (2× notionnel) et
+ * plafonnement des nouvelles ouvertures au budget de risque de l'équité marquée.
  */
 export const computePaperRiskBasedAllocationBounds = (
 	input: PaperRiskBoundsInput,
@@ -873,7 +875,8 @@ export const computePaperRiskBasedAllocationBounds = (
 				)
 			: Math.max(0, input.cash);
 
-	if (!input.allowPaperShort || input.positionQuantity !== 0) {
+	const applyRiskBudget = input.riskBudgetSizing ?? input.allowPaperShort;
+	if (!applyRiskBudget || input.positionQuantity !== 0) {
 		return Object.freeze({
 			freeCollateral,
 			effectiveMaxDecisionNotional: input.maxDecisionNotional,

@@ -537,6 +537,43 @@ describe("models/paper-signal-policy", () => {
 			expect(flatBounds.freeCollateral).toBe(10_000);
 			expect(flatBounds.effectiveMaxDecisionNotional).toBeCloseTo(1_200);
 		});
+
+		it("INV-PSP14 : applique le budget de risque en long-only ssi riskBudgetSizing est activé", () => {
+			const legacySpot = computePaperRiskBasedAllocationBounds({
+				allowPaperShort: false,
+				cash: 10_000,
+				positionQuantity: 0,
+				lastClose: 100,
+				maxDecisionNotional: 5_000,
+				risk: { stopLossBps: 50 },
+			});
+			expect(legacySpot.freeCollateral).toBe(10_000);
+			expect(legacySpot.effectiveMaxDecisionNotional).toBe(5_000);
+
+			const cappedSpot = computePaperRiskBasedAllocationBounds({
+				allowPaperShort: false,
+				riskBudgetSizing: true,
+				cash: 10_000,
+				positionQuantity: 0,
+				lastClose: 100,
+				maxDecisionNotional: 5_000,
+				risk: { stopLossBps: 50 },
+			});
+			expect(cappedSpot.freeCollateral).toBe(10_000);
+			expect(cappedSpot.effectiveMaxDecisionNotional).toBeCloseTo(1_200);
+
+			const customRatioSpot = computePaperRiskBasedAllocationBounds({
+				allowPaperShort: false,
+				riskBudgetSizing: true,
+				cash: 10_000,
+				positionQuantity: 0,
+				lastClose: 100,
+				maxDecisionNotional: 5_000,
+				risk: { stopLossBps: 50 },
+				policy: { riskBudgetEquityRatio: 0.0015 }, // $15 / 0.005 = $3,000
+			});
+			expect(customRatioSpot.effectiveMaxDecisionNotional).toBeCloseTo(3_000);
+		});
 	});
 
 	describe("evaluatePaperPassiveLimitFill (INV-PSP8 & INV-PSP9)", () => {

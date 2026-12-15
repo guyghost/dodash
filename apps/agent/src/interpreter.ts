@@ -635,6 +635,9 @@ export const runTradingCycle = async (
                   const { freeCollateral, effectiveMaxDecisionNotional } =
                     computePaperRiskBasedAllocationBounds({
                       allowPaperShort,
+                      riskBudgetSizing:
+                        allowPaperShort ||
+                        runtimePaperPolicy?.riskBudgetEquityRatio !== undefined,
                       cash: portfolio.cash,
                       positionQuantity: portfolio.positionQuantity,
                       lastClose: last.close,

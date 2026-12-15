@@ -248,10 +248,14 @@ Règles lorsque `atrAdaptiveMode === true` (ou `atrAdaptiveTrailing === true` po
 11. **INV-PSP11 (Confiance bornée et déterministe)** : tout `confidenceOverride` émis appartient à `[0.60, 1.00]` et ne dépend que des bougies closes et des indicateurs de la bougie de décision.
 12. **INV-PSP12 (Invariance de monotonie sous ATR variable)** : même avec `atrAdaptiveTrailing === true` et une hausse brutale d'ATR sur une bougie ultérieure faisant repasser `peakGainBps` sous `effectiveTrailActivateBps`, `resolvePaperPositionProtection` ne relâche jamais un `stopLossPrice` déjà resserré (`INV-PSP4` préservé).
 13. **INV-PSP13 (Parité Backtest ↔ Runtime)** : `replay.ts` et `interpreter.ts` appliquent identiquement `confidenceOverride` et `resolveEffectivePaperProtectionOptions`.
+14. **INV-PSP14 (Séparation budget de risque / autorisation short)** : dans `computePaperRiskBasedAllocationBounds`, le champ optionnel `riskBudgetSizing?: boolean` gouverne le plafonnement d'ouverture à plat par `riskBudgetEquityRatio` indépendamment de `allowPaperShort` (défaut : `input.allowPaperShort`). La ségrégation du collatéral short (`freeCollateral`) reste exclusivement liée à `allowPaperShort && positionQuantity < 0`. Côté `replay.ts` et `interpreter.ts`, `riskBudgetSizing` vaut par défaut `allowPaperShort || policy?.riskBudgetEquityRatio !== undefined` (surchargeable explicitement dans `BacktestConfig.paperSignalPolicy.riskBudgetSizing`), préservant à l'identique les tests spot historiques sans `riskBudgetSizing`/`riskBudgetEquityRatio` tout en permettant d'isoler l'ablation long-only (`allowShort: false`) sans lever le plafond de risque par trade.
 
 ### Vérification requise (amendement 2026-12-15)
 
 - Bit-identité lorsque `atrAdaptiveMode` / `atrAdaptiveTrailing` sont omis ou `false`.
+- `computePaperRiskBasedAllocationBounds` :
+  - avec `allowPaperShort: false` et `riskBudgetSizing` omis, `effectiveMaxDecisionNotional === maxDecisionNotional` ;
+  - avec `allowPaperShort: false` et `riskBudgetSizing: true` à plat, `effectiveMaxDecisionNotional <= maxDecisionNotional` (plafonné par `riskBudgetUsd / stopDistPct`) avec `freeCollateral === cash`.
 - `filterPaperEntrySignals` avec `atrAdaptiveMode: true` :
   - débloque une entrée `breakout` / `ema-cross` sur bougie `1h` à `180 bps` de `EMA60` lorsque `ATR = 100 bps` (`180 <= 3.2 * 100 = 320 bps`), alors que le mode par défaut la bloquait (`180 > 60 bps`) ;
   - émet `confidenceOverride` dans `[0.60, 1.00]` pour `breakout` et `ema-cross`, et n'émet aucun override pour `rsi-reversion`.
@@ -260,4 +264,5 @@ Règles lorsque `atrAdaptiveMode === true` (ou `atrAdaptiveTrailing === true` po
   - n'active pas le trailing à `+80 bps` lorsque `ATR = 100 bps` (`80 < 1.8 * 100 = 180 bps`), mais l'active à `+200 bps` ;
   - préserve strictement la monotonie du stop-loss si l'ATR double sur la bougie suivante.
 - `packages/backtest` : avec `atrAdaptiveMode: true`, augmenter `riskBudgetEquityRatio` de `6 bps` à `30 bps` fait effectivement croître le notionnel exécuté au-delà du plafond historique de `~600–800 $`.
+- `packages/backtest` : avec `allowShort: false` et `riskBudgetSizing: true` (ou `policy.riskBudgetEquityRatio` renseigné), les ouvertures à plat sont bornées par le budget de risque sans déduire de collatéral short.
 
