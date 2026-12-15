@@ -2800,5 +2800,142 @@ describe("runTradingCycle", () => {
       expect(adaptiveNotional).toBeGreaterThan(2_000);
       expect(adaptiveNotional).toBeGreaterThan(baselineNotional * 2);
     });
+
+    it("INV-PSP14 : n'applique jamais le budget de risque paper en mode live même si riskBudgetEquityRatio est configuré", async () => {
+      const closes = [
+        100, 100.1, 99.9, 100.05, 99.95, 100.1, 99.9, 100.05, 99.95, 100.1,
+        99.9, 100.05, 99.95, 100.1, 99.9, 100.05, 99.95, 100.1, 99.9, 100.05,
+        100.0, 105.0,
+      ];
+      const candles: readonly Candle[] = closes.map((close, index) => ({
+        start: index * 300_000,
+        open: index === closes.length - 1 ? 100.05 : close - 0.02,
+        high: index === closes.length - 1 ? 105.5 : Math.min(100.15, close + 0.05),
+        low: index === closes.length - 1 ? 100.0 : close - 0.1,
+        close,
+        volume: index === closes.length - 1 ? 500 : 100,
+      }));
+      const nowMs = candles.at(-1)!.start + 300_000;
+      const lastClose = candles.at(-1)!.close;
+
+      const runForMode = async (executionMode: "paper" | "live") => {
+        const parsed = parseAgentConfiguration({
+          executionMode,
+          productId: "BTC-USD",
+          timeframe: "FIVE_MINUTE",
+          strategyIds: ["breakout"],
+          strategyOptions: {
+            positionAware: false,
+            atrAdaptiveMode: true,
+            riskBudgetEquityRatio: 0.0006,
+          },
+          executionStyle: "MARKET",
+          candleLimit: 25,
+          intervalSeconds: 300,
+          maxMarketStalenessMs: 420_000,
+          maxDecisionNotional: 5_000,
+          sizingPolicy: {
+            type: "TARGET_SIGNAL_NOTIONAL",
+            targetSignalNotional: 4_000,
+            confidenceCalibration: "POWER_QUARTER",
+          },
+          broker: { feeBps: 6, slippageBps: 2, makerFeeBps: 1 },
+          indicators: {
+            rsiPeriod: 14,
+            emaFastPeriod: 3,
+            emaSlowPeriod: 5,
+            atrPeriod: 3,
+            historicalVolatilityPeriod: 2,
+            momentumPeriod: 1,
+            returnPeriods: [1],
+            vwapPeriod: 2,
+            relativeVolumePeriod: 1,
+            volumeSpikeThreshold: 2,
+            volumeTrendPeriod: 2,
+            trendStrengthPeriod: 1,
+          },
+          risk: {
+            maxOrderNotional: 5_000,
+            maxPositionNotional: 10_000,
+            maxGrossExposure: 20_000,
+            maxDailyLoss: 1_000,
+            cooldownMs: 0,
+            stopLossBps: 100,
+            takeProfitBps: 300,
+          },
+        });
+        if (!parsed.ok) throw new Error(`invalid config: ${parsed.error.code}`);
+        const config = parsed.value;
+        const orders: OrderIntent[] = [];
+        const res = await runTradingCycle({
+          agentId: `agent-${executionMode}`,
+          configuration: config,
+          machine: readyMachine(`agent-${executionMode}`, config.strategyIds),
+          artifacts: null,
+          previousIndicators: null,
+          portfolio: { cash: 10_000, positionQuantity: 0, averagePrice: 0 },
+          dailyPnl: 0,
+          lastTradeAt: null,
+          triggeredAt: nowMs,
+          cycleId: `cycle-${executionMode}`,
+          now: () => nowMs,
+          triggerAlarm: true,
+          effects: {
+            reconcileAccount: async (p, observedAt) =>
+              ok({
+                snapshotId: `s:${observedAt}`,
+                observedAt,
+                portfolio: p,
+                accountEquity: p.cash,
+                otherExposureNotional: 0,
+              }),
+            fetchMarketData: async () =>
+              ok({
+                productId: config.productId,
+                timeframe: config.timeframe,
+                candles,
+                source: "coinbase",
+                cached: false,
+              }),
+            ensureSchedule: async () => ok({ nextWakeAt: nowMs + 300_000 }),
+            checkpoint: async () => ok(undefined),
+            persistMachine: async () => undefined,
+            persistOrderIntent: async (_id, intent) => {
+              orders.push(intent);
+              return ok(undefined);
+            },
+            authorize: async () =>
+              ok({ issuedAt: nowMs, expiresAt: nowMs + 60_000 }),
+            submitOrder: async (intent, _r, _a, price, p, at) => {
+              const executed = executePaperOrder(p, intent, price, at, config.broker);
+              if (!executed.ok) throw new Error(executed.error.code);
+              return {
+                status: "CONFIRMED",
+                exchangeOrderId: executed.value.trade.fill.exchangeOrderId,
+                fill: executed.value.trade.fill,
+                portfolio: executed.value.portfolio,
+              };
+            },
+            reconcileOrder: async () => {
+              throw new Error("no reconcile expected");
+            },
+            cancelCurrentEffect: async () => ok(undefined),
+            persistCycle: async () => ok(undefined),
+          },
+        });
+        return { res, orders };
+      };
+
+      const paper = await runForMode("paper");
+      const live = await runForMode("live");
+      expect(paper.res.machine.context.outcome).toBe("ORDER_CONFIRMED");
+      expect(live.res.machine.context.outcome).toBe("ORDER_CONFIRMED");
+      const paperNotional = (paper.orders[0]?.quantity ?? 0) * lastClose;
+      const liveNotional = (live.orders[0]?.quantity ?? 0) * lastClose;
+      // Paper cap: equity $10,000 * 6 bps / 100 bps SL = $600
+      expect(paperNotional).toBeLessThanOrEqual(650);
+      // Live ignores paper risk-budget sizing and keeps full native/capped signal sizing
+      expect(liveNotional).toBeGreaterThan(1_200);
+    });
   });
 });

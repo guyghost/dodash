@@ -619,19 +619,25 @@ export function App({
     return () => globalThis.clearInterval(clock);
   }, [isPollingActive]);
 
+  const resolveTargetAgentName = () => {
+    const target = agentName.trim() || initialAgentName;
+    setAgentName(target);
+    return target;
+  };
+
   const connect = (event: FormEvent) => {
     event.preventDefault();
+    const target = resolveTargetAgentName();
     gatewayRef.current = gateways.createHttp(apiBaseUrl, token);
     actor.send({
       type: "CONNECT_REQUESTED",
-      agentName,
+      agentName: target,
       credentialPresent: token.trim().length > 0,
     });
   };
 
   const connectDemo = () => {
-    const target = agentName.trim() || initialAgentName;
-    setAgentName(target);
+    const target = resolveTargetAgentName();
     gatewayRef.current = gateways.createDemo();
     actor.send({
       type: "CONNECT_REQUESTED",
@@ -641,10 +647,11 @@ export function App({
   };
 
   const connectReadOnly = () => {
+    const target = resolveTargetAgentName();
     gatewayRef.current = gateways.createHttp(apiBaseUrl, "");
     actor.send({
       type: "CONNECT_REQUESTED",
-      agentName,
+      agentName: target,
       credentialPresent: false,
       readOnly: true,
     });

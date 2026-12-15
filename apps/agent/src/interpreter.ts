@@ -142,10 +142,12 @@ export const runTradingCycle = async (
   // models/daily-risk.md §3 : en paper, la fenêtre journalière est résolue par
   // le runtime sur le mark daté ; les réconciliations paper (équité au coût)
   // ne la ré-ancrent jamais. Live et perp gardent leur ancrage réel.
+  const isPaperExecution = input.configuration.executionMode === "paper";
   const stratOpts = input.configuration.strategyOptions;
   const runtimePaperPolicy: Partial<PaperSignalPolicyConfig> | undefined =
-    stratOpts?.atrAdaptiveMode !== undefined ||
-    stratOpts?.riskBudgetEquityRatio !== undefined
+    isPaperExecution &&
+    (stratOpts?.atrAdaptiveMode !== undefined ||
+      stratOpts?.riskBudgetEquityRatio !== undefined)
       ? Object.freeze({
           ...(stratOpts.atrAdaptiveMode === undefined
             ? {}
@@ -637,7 +639,8 @@ export const runTradingCycle = async (
                       allowPaperShort,
                       riskBudgetSizing:
                         allowPaperShort ||
-                        runtimePaperPolicy?.riskBudgetEquityRatio !== undefined,
+                        (isPaperExecution &&
+                          runtimePaperPolicy?.riskBudgetEquityRatio !== undefined),
                       cash: portfolio.cash,
                       positionQuantity: portfolio.positionQuantity,
                       lastClose: last.close,
