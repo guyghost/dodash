@@ -8,6 +8,12 @@ updates:
       day: monday
     open-pull-requests-limit: 10
     groups:
+      # vitest pins @vitest/* to its exact version. Listed before
+      # minor-and-patch so every vitest update, majors included, lands in one PR.
+      vitest:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
       minor-and-patch:
         update-types:
           - "minor"
