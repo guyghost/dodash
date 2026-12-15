@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T13:49:20.763Z",
+  "generatedAt": "2026-12-15T19:15:20.347Z",
   "protocol": "models/paper-optimization-campaign.md",
   "datasets": {
     "FIVE_MINUTE": {
@@ -72,26 +72,26 @@
           "endIso": "2026-12-15T13:20:00.000Z",
           "bars": 4799,
           "openingCapital": 40000,
-          "finalEquity": 40088.25732364377,
-          "pnlUsd": 88.25732364376745,
-          "totalReturn": 0.0022064330910941863,
-          "realizedPnlUsd": 89.32431414504521,
-          "feesUsd": 52.14420150262771,
-          "closedTrades": 166,
+          "finalEquity": 40093.63504936375,
+          "pnlUsd": 93.63504936375102,
+          "totalReturn": 0.0023408762340937756,
+          "realizedPnlUsd": 93.6350493637552,
+          "feesUsd": 51.283386862073485,
+          "closedTrades": 163,
           "winningTrades": 94,
-          "winRate": 0.5662650602409639,
-          "profitFactor": 1.3228291613018275,
-          "avgEntryNotionalUsd": 622.7131338811633,
-          "avgEntryPctOfSleeve": 0.06227131338811633,
-          "maxDrawdown": 0.001718684282091341,
-          "sharpeLegacy252": 0.295379524911824,
+          "winRate": 0.5766871165644172,
+          "profitFactor": 1.3437571250208726,
+          "avgEntryNotionalUsd": 622.7175961769886,
+          "avgEntryPctOfSleeve": 0.06227175961769887,
+          "maxDrawdown": 0.0017186112580069987,
+          "sharpeLegacy252": 0.31402938041947615,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 300000
             },
-            "sharpe": 6.032853697081438,
+            "sharpe": 6.413759752718313,
             "periodsPerYear": 105120,
             "observations": 4799
           },
@@ -115,36 +115,36 @@
       ],
       "perProductOos": {
         "BTC-USD": {
-          "pnlUsd": 26.283892319680646,
-          "totalReturn": 0.0026283892319680646,
+          "pnlUsd": 26.283994514173514,
+          "totalReturn": 0.0026283994514173514,
           "closedTrades": 47,
           "winRate": 0.5531914893617021,
-          "profitFactor": 1.3172914194890764,
-          "feesUsd": 14.940292010015183
+          "profitFactor": 1.3172908924196096,
+          "feesUsd": 14.940274923739095
         },
         "ETH-USD": {
-          "pnlUsd": 23.416960442657064,
-          "totalReturn": 0.0023416960442657064,
-          "closedTrades": 50,
-          "winRate": 0.6,
-          "profitFactor": 1.3224479291910223,
-          "feesUsd": 16.39729854196547
+          "pnlUsd": 24.70292837889021,
+          "totalReturn": 0.002470292837889021,
+          "closedTrades": 49,
+          "winRate": 0.6122448979591837,
+          "profitFactor": 1.3472007959179653,
+          "feesUsd": 16.082288990517494
         },
         "SOL-USD": {
-          "pnlUsd": 18.18200199678266,
-          "totalReturn": 0.001818200199678266,
-          "closedTrades": 37,
-          "winRate": 0.5945945945945946,
-          "profitFactor": 1.308712285902808,
-          "feesUsd": 10.955877757177317
+          "pnlUsd": 20.092645828109212,
+          "totalReturn": 0.0020092645828109212,
+          "closedTrades": 36,
+          "winRate": 0.6111111111111112,
+          "profitFactor": 1.3414339788261556,
+          "feesUsd": 10.671772116169327
         },
         "XRP-USD": {
-          "pnlUsd": 20.374291418554513,
-          "totalReturn": 0.0020374291418554513,
-          "closedTrades": 32,
-          "winRate": 0.5,
-          "profitFactor": 1.3447412379753692,
-          "feesUsd": 9.850733193469738
+          "pnlUsd": 22.55548064257651,
+          "totalReturn": 0.002255548064257651,
+          "closedTrades": 31,
+          "winRate": 0.5161290322580645,
+          "profitFactor": 1.3787540552449953,
+          "feesUsd": 9.58905083164756
         }
       },
       "oosGate": null
@@ -159,26 +159,26 @@
           "endIso": "2026-12-15T13:25:00.000Z",
           "bars": 4799,
           "openingCapital": 40000,
-          "finalEquity": 40066.55020053737,
-          "pnlUsd": 66.55020053737098,
-          "totalReturn": 0.0016637550134342746,
-          "realizedPnlUsd": 67.61482118353413,
-          "feesUsd": 57.13509099326737,
-          "closedTrades": 166,
+          "finalEquity": 40071.927123201196,
+          "pnlUsd": 71.92712320119608,
+          "totalReturn": 0.001798178080029902,
+          "realizedPnlUsd": 71.92712320118278,
+          "feesUsd": 56.274336101564074,
+          "closedTrades": 163,
           "winningTrades": 93,
-          "winRate": 0.5602409638554217,
-          "profitFactor": 1.2428846806148302,
-          "avgEntryNotionalUsd": 622.6890851747622,
-          "avgEntryPctOfSleeve": 0.06226890851747622,
-          "maxDrawdown": 0.0017944336073704046,
-          "sharpeLegacy252": 0.21939472450181235,
+          "winRate": 0.5705521472392638,
+          "profitFactor": 1.2624335964381626,
+          "avgEntryNotionalUsd": 622.6935520249938,
+          "avgEntryPctOfSleeve": 0.06226935520249938,
+          "maxDrawdown": 0.0017943586120384286,
+          "sharpeLegacy252": 0.23758965941952148,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 300000
             },
-            "sharpe": 4.480934402016728,
+            "sharpe": 4.852549125206985,
             "periodsPerYear": 105120,
             "observations": 4799
           },
@@ -207,36 +207,36 @@
       ],
       "perProductOos": {
         "BTC-USD": {
-          "pnlUsd": 9.270902587834584,
-          "totalReturn": 0.0009270902587834584,
+          "pnlUsd": 9.270899548201594,
+          "totalReturn": 0.0009270899548201594,
           "closedTrades": 47,
           "winRate": 0.5319148936170213,
-          "profitFactor": 1.1111823785903752,
-          "feesUsd": 16.94407189173691
+          "profitFactor": 1.1111817240395978,
+          "feesUsd": 16.944052074292813
         },
         "ETH-USD": {
-          "pnlUsd": 13.828218426354955,
-          "totalReturn": 0.0013828218426354955,
-          "closedTrades": 50,
-          "winRate": 0.6,
-          "profitFactor": 1.1901344700889216,
-          "feesUsd": 17.50985097314269
+          "pnlUsd": 15.112039222975326,
+          "totalReturn": 0.0015112039222975326,
+          "closedTrades": 49,
+          "winRate": 0.6122448979591837,
+          "profitFactor": 1.2124204565525887,
+          "feesUsd": 17.194794906343102
         },
         "SOL-USD": {
-          "pnlUsd": 23.048827569123187,
-          "totalReturn": 0.0023048827569123187,
-          "closedTrades": 37,
-          "winRate": 0.5945945945945946,
-          "profitFactor": 1.3893760136155813,
-          "feesUsd": 11.69884709961433
+          "pnlUsd": 24.960097240220858,
+          "totalReturn": 0.0024960097240220858,
+          "closedTrades": 36,
+          "winRate": 0.6111111111111112,
+          "profitFactor": 1.42411340401587,
+          "feesUsd": 11.41476972700028
         },
         "XRP-USD": {
-          "pnlUsd": 20.40266575165095,
-          "totalReturn": 0.002040266575165095,
-          "closedTrades": 32,
-          "winRate": 0.5,
-          "profitFactor": 1.3388458059431039,
-          "feesUsd": 10.982321028773411
+          "pnlUsd": 22.584087189800872,
+          "totalReturn": 0.002258408718980087,
+          "closedTrades": 31,
+          "winRate": 0.5161290322580645,
+          "profitFactor": 1.3720742575959923,
+          "feesUsd": 10.720719393927874
         }
       },
       "oosGate": null
@@ -251,26 +251,26 @@
           "endIso": "2026-12-15T13:25:00.000Z",
           "bars": 4799,
           "openingCapital": 40000,
-          "finalEquity": 40064.34530220737,
-          "pnlUsd": 64.3453022073736,
-          "totalReturn": 0.0016086325551843402,
-          "realizedPnlUsd": 65.40968213579268,
-          "feesUsd": 57.42639630002824,
-          "closedTrades": 166,
+          "finalEquity": 40069.7220362243,
+          "pnlUsd": 69.72203622430243,
+          "totalReturn": 0.0017430509056075606,
+          "realizedPnlUsd": 69.72203622429743,
+          "feesUsd": 56.56564142076039,
+          "closedTrades": 163,
           "winningTrades": 93,
-          "winRate": 0.5602409638554217,
-          "profitFactor": 1.2349645897726815,
-          "avgEntryNotionalUsd": 622.685063781697,
-          "avgEntryPctOfSleeve": 0.0622685063781697,
-          "maxDrawdown": 0.001794532390830731,
-          "sharpeLegacy252": 0.2118663521973989,
+          "winRate": 0.5705521472392638,
+          "profitFactor": 1.2543893913396404,
+          "avgEntryNotionalUsd": 622.6895306952932,
+          "avgEntryPctOfSleeve": 0.06226895306952932,
+          "maxDrawdown": 0.0017944573865796836,
+          "sharpeLegacy252": 0.23002158242782733,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 300000
             },
-            "sharpe": 4.327174358204361,
+            "sharpe": 4.697978149875974,
             "periodsPerYear": 105120,
             "observations": 4799
           },
@@ -299,36 +299,36 @@
       ],
       "perProductOos": {
         "BTC-USD": {
-          "pnlUsd": 9.270902587834584,
-          "totalReturn": 0.0009270902587834584,
+          "pnlUsd": 9.270899548201594,
+          "totalReturn": 0.0009270899548201594,
           "closedTrades": 47,
           "winRate": 0.5319148936170213,
-          "profitFactor": 1.1111823785903752,
-          "feesUsd": 16.94407189173691
+          "profitFactor": 1.1111817240395978,
+          "feesUsd": 16.944052074292813
         },
         "ETH-USD": {
-          "pnlUsd": 13.83647590302628,
-          "totalReturn": 0.001383647590302628,
-          "closedTrades": 50,
-          "winRate": 0.6,
-          "profitFactor": 1.1902483977342326,
-          "feesUsd": 17.50985251210127
+          "pnlUsd": 15.120299330944054,
+          "totalReturn": 0.0015120299330944054,
+          "closedTrades": 49,
+          "winRate": 0.6122448979591837,
+          "profitFactor": 1.2125365163207238,
+          "feesUsd": 17.194796445301684
         },
         "SOL-USD": {
-          "pnlUsd": 23.048827569123187,
-          "totalReturn": 0.0023048827569123187,
-          "closedTrades": 37,
-          "winRate": 0.5945945945945946,
-          "profitFactor": 1.3893760136155813,
-          "feesUsd": 11.69884709961433
+          "pnlUsd": 24.960097240220858,
+          "totalReturn": 0.0024960097240220858,
+          "closedTrades": 36,
+          "winRate": 0.6111111111111112,
+          "profitFactor": 1.42411340401587,
+          "feesUsd": 11.41476972700028
         },
         "XRP-USD": {
-          "pnlUsd": 18.189415420046817,
-          "totalReturn": 0.0018189415420046817,
-          "closedTrades": 32,
-          "winRate": 0.5,
-          "profitFactor": 1.3032678595339702,
-          "feesUsd": 11.273624796575698
+          "pnlUsd": 20.370740104942442,
+          "totalReturn": 0.002037074010494244,
+          "closedTrades": 31,
+          "winRate": 0.5161290322580645,
+          "profitFactor": 1.335616963573752,
+          "feesUsd": 11.012023174165593
         }
       },
       "oosGate": null
@@ -343,26 +343,26 @@
           "endIso": "2026-12-15T13:25:00.000Z",
           "bars": 4799,
           "openingCapital": 40000,
-          "finalEquity": 40039.44158809171,
-          "pnlUsd": 39.44158809170767,
-          "totalReturn": 0.0009860397022926919,
-          "realizedPnlUsd": 40.498111032628266,
-          "feesUsd": 18.848954307268617,
-          "closedTrades": 65,
+          "finalEquity": 40044.80456886266,
+          "pnlUsd": 44.804568862658925,
+          "totalReturn": 0.001120114221566473,
+          "realizedPnlUsd": 44.80456886265561,
+          "feesUsd": 17.987910087167442,
+          "closedTrades": 62,
           "winningTrades": 39,
-          "winRate": 0.6,
-          "profitFactor": 1.548686515630081,
-          "avgEntryNotionalUsd": 487.1560676692959,
-          "avgEntryPctOfSleeve": 0.04871560676692959,
-          "maxDrawdown": 0.0007504451774384311,
-          "sharpeLegacy252": 0.24283613481241834,
+          "winRate": 0.6290322580645161,
+          "profitFactor": 1.6446296589532157,
+          "avgEntryNotionalUsd": 487.1592090353587,
+          "avgEntryPctOfSleeve": 0.04871592090353587,
+          "maxDrawdown": 0.0007503289186349416,
+          "sharpeLegacy252": 0.2779046435673077,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 300000
             },
-            "sharpe": 4.959703534376013,
+            "sharpe": 5.67594540236986,
             "periodsPerYear": 105120,
             "observations": 4799
           },
@@ -391,36 +391,36 @@
       ],
       "perProductOos": {
         "BTC-USD": {
-          "pnlUsd": 0.1653553295666299,
-          "totalReturn": 0.00001653553295666299,
+          "pnlUsd": 0.16532111897227253,
+          "totalReturn": 0.000016532111897227253,
           "closedTrades": 12,
           "winRate": 0.5833333333333334,
           "profitFactor": 1.013468577125323,
           "feesUsd": 3.5090354380102595
         },
         "ETH-USD": {
-          "pnlUsd": 27.137197448710015,
-          "totalReturn": 0.0027137197448710015,
-          "closedTrades": 19,
-          "winRate": 0.7894736842105263,
-          "profitFactor": 3.3725803019607707,
-          "feesUsd": 5.8753467896582485
+          "pnlUsd": 28.416033160276744,
+          "totalReturn": 0.0028416033160276744,
+          "closedTrades": 18,
+          "winRate": 0.8333333333333334,
+          "profitFactor": 3.817632054167619,
+          "feesUsd": 5.560836834175761
         },
         "SOL-USD": {
-          "pnlUsd": 15.252159226049056,
-          "totalReturn": 0.0015252159226049056,
-          "closedTrades": 17,
-          "winRate": 0.5882352941176471,
-          "profitFactor": 1.7915104267697604,
-          "feesUsd": 4.5528442200999475
+          "pnlUsd": 17.161791842887908,
+          "totalReturn": 0.0017161791842887908,
+          "closedTrades": 16,
+          "winRate": 0.625,
+          "profitFactor": 1.9351015295416731,
+          "feesUsd": 4.268247375109416
         },
         "XRP-USD": {
-          "pnlUsd": -3.1146922284497336,
-          "totalReturn": -0.00031146922284497336,
-          "closedTrades": 17,
-          "winRate": 0.4117647058823529,
-          "profitFactor": 0.9193788089081665,
-          "feesUsd": 4.91172785950016
+          "pnlUsd": -0.9385772594738828,
+          "totalReturn": -0.00009385772594738828,
+          "closedTrades": 16,
+          "winRate": 0.4375,
+          "profitFactor": 0.967401270242215,
+          "feesUsd": 4.6497904398720085
         }
       },
       "oosGate": null
@@ -435,26 +435,26 @@
           "endIso": "2026-12-15T13:15:00.000Z",
           "bars": 4799,
           "openingCapital": 40000,
-          "finalEquity": 39740.9591800844,
-          "pnlUsd": -259.0408199156009,
-          "totalReturn": -0.006476020497890022,
-          "realizedPnlUsd": -259.05169920447554,
-          "feesUsd": 51.1619116520194,
+          "finalEquity": 39740.93377458991,
+          "pnlUsd": -259.0662254100898,
+          "totalReturn": -0.006476655635252245,
+          "realizedPnlUsd": -259.06622541009324,
+          "feesUsd": 51.15984350707372,
           "closedTrades": 156,
           "winningTrades": 59,
           "winRate": 0.3782051282051282,
-          "profitFactor": 0.4349961473620966,
-          "avgEntryNotionalUsd": 552.7782309559399,
-          "avgEntryPctOfSleeve": 0.05527782309559399,
-          "maxDrawdown": 0.00649311750097902,
-          "sharpeLegacy252": -0.8077661775008685,
+          "profitFactor": 0.43494046143893667,
+          "avgEntryNotionalUsd": 552.7471107184928,
+          "avgEntryPctOfSleeve": 0.055274711071849274,
+          "maxDrawdown": 0.006493754027817747,
+          "sharpeLegacy252": -0.8079225687834121,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 900000
             },
-            "sharpe": -9.525053922455388,
+            "sharpe": -9.526898064295077,
             "periodsPerYear": 35040,
             "observations": 4799
           },
@@ -486,26 +486,26 @@
           "endIso": "2026-11-25T13:15:00.000Z",
           "bars": 2879,
           "openingCapital": 40000,
-          "finalEquity": 39859.99314654166,
-          "pnlUsd": -140.00685345834063,
-          "totalReturn": -0.003500171336458516,
-          "realizedPnlUsd": -140.01273351616987,
-          "feesUsd": 32.36719977470052,
+          "finalEquity": 39859.98149689469,
+          "pnlUsd": -140.01850310531154,
+          "totalReturn": -0.0035004625776327886,
+          "realizedPnlUsd": -140.01850310531404,
+          "feesUsd": 32.366563999941384,
           "closedTrades": 95,
           "winningTrades": 37,
           "winRate": 0.3894736842105263,
-          "profitFactor": 0.49046681721962193,
-          "avgEntryNotionalUsd": 583.6331221327439,
-          "avgEntryPctOfSleeve": 0.05836331221327439,
-          "maxDrawdown": 0.0036378925922134044,
-          "sharpeLegacy252": -0.7629358098918645,
+          "profitFactor": 0.4904224938701428,
+          "avgEntryNotionalUsd": 583.6059783335693,
+          "avgEntryPctOfSleeve": 0.058360597833356925,
+          "maxDrawdown": 0.003638153504362374,
+          "sharpeLegacy252": -0.7630310541417764,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 900000
             },
-            "sharpe": -8.996421156272195,
+            "sharpe": -8.997544261755213,
             "periodsPerYear": 35040,
             "observations": 2879
           },
@@ -537,26 +537,26 @@
           "endIso": "2026-12-15T13:15:00.000Z",
           "bars": 1920,
           "openingCapital": 40000,
-          "finalEquity": 39880.54793083417,
-          "pnlUsd": -119.45206916583265,
-          "totalReturn": -0.0029863017291458164,
-          "realizedPnlUsd": -119.03896568830584,
-          "feesUsd": 18.794711877318825,
+          "finalEquity": 39880.76258323714,
+          "pnlUsd": -119.23741676285863,
+          "totalReturn": -0.0029809354190714656,
+          "realizedPnlUsd": -119.23741676286599,
+          "feesUsd": 18.824428010194104,
           "closedTrades": 61,
           "winningTrades": 22,
           "winRate": 0.36065573770491804,
-          "profitFactor": 0.3520248942451965,
-          "avgEntryNotionalUsd": 504.7255315822286,
-          "avgEntryPctOfSleeve": 0.05047255315822286,
-          "maxDrawdown": 0.0032097723259604887,
-          "sharpeLegacy252": -0.8705802388266662,
+          "profitFactor": 0.35202271574545557,
+          "avgEntryNotionalUsd": 505.53612219066264,
+          "avgEntryPctOfSleeve": 0.05055361221906626,
+          "maxDrawdown": 0.0032036807901297155,
+          "sharpeLegacy252": -0.8706202143757799,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 900000
             },
-            "sharpe": -10.265747625519413,
+            "sharpe": -10.266219011016087,
             "periodsPerYear": 35040,
             "observations": 1920
           },
@@ -585,42 +585,42 @@
       ],
       "perProductOos": {
         "BTC-USD": {
-          "pnlUsd": -26.05537995390317,
-          "totalReturn": -0.002605537995390317,
+          "pnlUsd": -26.017235488953183,
+          "totalReturn": -0.0026017235488953183,
           "closedTrades": 20,
           "winRate": 0.5,
-          "profitFactor": 0.49453457757416347,
-          "feesUsd": 5.233418358946398
+          "profitFactor": 0.49489617434432237,
+          "feesUsd": 5.245786297524781
         },
         "ETH-USD": {
-          "pnlUsd": -59.957181991131534,
-          "totalReturn": -0.005995718199113154,
+          "pnlUsd": -59.78175327151614,
+          "totalReturn": -0.005978175327151614,
           "closedTrades": 15,
           "winRate": 0.06666666666666667,
-          "profitFactor": 0.002278985120054147,
-          "feesUsd": 5.225546448167777
+          "profitFactor": 0.0022856791669706284,
+          "feesUsd": 5.232020615076932
         },
         "SOL-USD": {
-          "pnlUsd": -10.35125118862723,
-          "totalReturn": -0.001035125118862723,
+          "pnlUsd": -10.349379878096254,
+          "totalReturn": -0.0010349379878096254,
           "closedTrades": 17,
           "winRate": 0.47058823529411764,
-          "profitFactor": 0.7633213407644223,
-          "feesUsd": 5.311558137496793
+          "profitFactor": 0.7633526633607008,
+          "feesUsd": 5.312419428462343
         },
         "XRP-USD": {
-          "pnlUsd": -23.150600748662598,
-          "totalReturn": -0.0023150600748662598,
+          "pnlUsd": -23.0890481242918,
+          "totalReturn": -0.00230890481242918,
           "closedTrades": 9,
           "winRate": 0.3333333333333333,
-          "profitFactor": 0.19993438262404675,
-          "feesUsd": 3.0241889327078577
+          "profitFactor": 0.19979918663929225,
+          "feesUsd": 3.034201669130052
         }
       },
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-119.45<=0",
+          "pnl=-119.24<=0",
           "pf=0.35<=1.15",
           "sharpe365<=0"
         ]
@@ -636,26 +636,26 @@
           "endIso": "2026-12-15T13:15:00.000Z",
           "bars": 4799,
           "openingCapital": 40000,
-          "finalEquity": 39897.94302430949,
-          "pnlUsd": -102.05697569050972,
-          "totalReturn": -0.0025514243922627427,
-          "realizedPnlUsd": -102.08629094180417,
-          "feesUsd": 21.366187199178732,
+          "finalEquity": 39897.9171886995,
+          "pnlUsd": -102.08281130049727,
+          "totalReturn": -0.002552070282512432,
+          "realizedPnlUsd": -102.08281130049072,
+          "feesUsd": 21.364578173121824,
           "closedTrades": 74,
           "winningTrades": 29,
           "winRate": 0.3918918918918919,
-          "profitFactor": 0.41501046349702075,
-          "avgEntryNotionalUsd": 470.5647250085523,
-          "avgEntryPctOfSleeve": 0.04705647250085523,
-          "maxDrawdown": 0.002698417950502537,
-          "sharpeLegacy252": -0.5198371453394012,
+          "profitFactor": 0.4149816401216271,
+          "avgEntryNotionalUsd": 470.5215482050151,
+          "avgEntryPctOfSleeve": 0.04705215482050151,
+          "maxDrawdown": 0.002699053455199107,
+          "sharpeLegacy252": -0.5199056291820578,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 900000
             },
-            "sharpe": -6.129839275487414,
+            "sharpe": -6.1306468263741465,
             "periodsPerYear": 35040,
             "observations": 4799
           },
@@ -687,26 +687,26 @@
           "endIso": "2026-11-25T13:15:00.000Z",
           "bars": 2879,
           "openingCapital": 40000,
-          "finalEquity": 39950.65447539953,
-          "pnlUsd": -49.34552460046689,
-          "totalReturn": -0.0012336381150116723,
-          "realizedPnlUsd": -49.35969880506297,
-          "feesUsd": 13.436338052754287,
+          "finalEquity": 39950.641268195744,
+          "pnlUsd": -49.35873180425551,
+          "totalReturn": -0.001233968295106388,
+          "realizedPnlUsd": -49.35873180425265,
+          "feesUsd": 13.43543260110567,
           "closedTrades": 44,
           "winningTrades": 17,
           "winRate": 0.38636363636363635,
-          "profitFactor": 0.502430524002552,
-          "avgEntryNotionalUsd": 505.083339328751,
-          "avgEntryPctOfSleeve": 0.0505083339328751,
-          "maxDrawdown": 0.00146728258500829,
-          "sharpeLegacy252": -0.5186871329771674,
+          "profitFactor": 0.502405114999371,
+          "avgEntryNotionalUsd": 505.0438578817984,
+          "avgEntryPctOfSleeve": 0.05050438578817984,
+          "maxDrawdown": 0.001467627247538858,
+          "sharpeLegacy252": -0.5187249282919619,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 900000
             },
-            "sharpe": -6.116278507449121,
+            "sharpe": -6.116724183959483,
             "periodsPerYear": 35040,
             "observations": 2879
           },
@@ -738,26 +738,26 @@
           "endIso": "2026-12-15T13:15:00.000Z",
           "bars": 1920,
           "openingCapital": 40000,
-          "finalEquity": 39947.2234417361,
-          "pnlUsd": -52.77655826389673,
-          "totalReturn": -0.0013194139565974182,
-          "realizedPnlUsd": -52.726592136741154,
-          "feesUsd": 7.929849146424439,
+          "finalEquity": 39947.25803542942,
+          "pnlUsd": -52.74196457058133,
+          "totalReturn": -0.0013185491142645332,
+          "realizedPnlUsd": -52.7419645705741,
+          "feesUsd": 7.931800356782654,
           "closedTrades": 30,
           "winningTrades": 12,
           "winRate": 0.4,
-          "profitFactor": 0.2998538527946712,
-          "avgEntryNotionalUsd": 419.93742400559444,
-          "avgEntryPctOfSleeve": 0.04199374240055944,
-          "maxDrawdown": 0.0013749073469879062,
-          "sharpeLegacy252": -0.5441365293249348,
+          "profitFactor": 0.2998432201689285,
+          "avgEntryNotionalUsd": 420.0380231466678,
+          "avgEntryPctOfSleeve": 0.04200380231466678,
+          "maxDrawdown": 0.0013739900172978856,
+          "sharpeLegacy252": -0.5440337890126882,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 900000
             },
-            "sharpe": -6.4163738559134575,
+            "sharpe": -6.41516235802498,
             "periodsPerYear": 35040,
             "observations": 1920
           },
@@ -786,42 +786,42 @@
       ],
       "perProductOos": {
         "BTC-USD": {
-          "pnlUsd": 3.464847394261117,
-          "totalReturn": 0.0003464847394261117,
+          "pnlUsd": 3.466187708953683,
+          "totalReturn": 0.0003466187708953683,
           "closedTrades": 10,
           "winRate": 0.7,
-          "profitFactor": 1.3599951025145318,
-          "feesUsd": 2.2724821727128663
+          "profitFactor": 1.360186277355691,
+          "feesUsd": 2.2729413632702054
         },
         "ETH-USD": {
-          "pnlUsd": -29.809743380686538,
-          "totalReturn": -0.0029809743380686538,
+          "pnlUsd": -29.76174690973665,
+          "totalReturn": -0.0029761746909736653,
           "closedTrades": 10,
           "winRate": 0.1,
-          "profitFactor": 0.004576951825848717,
-          "feesUsd": 2.851159462968784
+          "profitFactor": 0.004584313096481689,
+          "feesUsd": 2.851950336503074
         },
         "SOL-USD": {
-          "pnlUsd": -12.933351407747873,
-          "totalReturn": -0.0012933351407747873,
+          "pnlUsd": -12.93155207525376,
+          "totalReturn": -0.001293155207525376,
           "closedTrades": 7,
           "winRate": 0.42857142857142855,
-          "profitFactor": 0.32253513280339097,
-          "feesUsd": 1.7420967628845487
+          "profitFactor": 0.32255700481262295,
+          "feesUsd": 1.7422113930516188
         },
         "XRP-USD": {
-          "pnlUsd": -13.52008741782429,
-          "totalReturn": -0.001352008741782429,
+          "pnlUsd": -13.514853294540607,
+          "totalReturn": -0.0013514853294540607,
           "closedTrades": 3,
           "winRate": 0.3333333333333333,
-          "profitFactor": 0.1917895989120346,
-          "feesUsd": 1.0641107478582377
+          "profitFactor": 0.19159346445397937,
+          "feesUsd": 1.0646972639577568
         }
       },
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-52.78<=0",
+          "pnl=-52.74<=0",
           "pf=0.30<=1.15",
           "sharpe365<=0"
         ]
@@ -837,26 +837,26 @@
           "endIso": "2026-12-15T13:00:00.000Z",
           "bars": 4799,
           "openingCapital": 40000,
-          "finalEquity": 39966.5549867914,
-          "pnlUsd": -33.44501320859854,
-          "totalReturn": -0.0008361253302149635,
-          "realizedPnlUsd": -33.44965147506777,
-          "feesUsd": 46.18116258341666,
+          "finalEquity": 39966.502537138454,
+          "pnlUsd": -33.4974628615455,
+          "totalReturn": -0.0008374365715386375,
+          "realizedPnlUsd": -33.49746286155187,
+          "feesUsd": 46.17718985583899,
           "closedTrades": 166,
           "winningTrades": 86,
           "winRate": 0.5180722891566265,
-          "profitFactor": 0.9162440430681886,
-          "avgEntryNotionalUsd": 474.43842906829735,
-          "avgEntryPctOfSleeve": 0.047443842906829736,
-          "maxDrawdown": 0.0018223258237833823,
-          "sharpeLegacy252": -0.08338437158967373,
+          "profitFactor": 0.9161247319037774,
+          "avgEntryNotionalUsd": 474.39248918066056,
+          "avgEntryPctOfSleeve": 0.04743924891806606,
+          "maxDrawdown": 0.00182272379481065,
+          "sharpeLegacy252": -0.08351426376779306,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 3600000
             },
-            "sharpe": -0.49162781124333704,
+            "sharpe": -0.492393645489167,
             "periodsPerYear": 8760,
             "observations": 4799
           },
@@ -888,26 +888,26 @@
           "endIso": "2026-09-26T13:00:00.000Z",
           "bars": 2879,
           "openingCapital": 40000,
-          "finalEquity": 40003.65491423582,
-          "pnlUsd": 3.654914235819888,
-          "totalReturn": 0.0000913728558954972,
-          "realizedPnlUsd": 3.7970188159050284,
-          "feesUsd": 29.57855570784072,
+          "finalEquity": 40003.62044722115,
+          "pnlUsd": 3.6204472211466054,
+          "totalReturn": 0.00009051118052866514,
+          "realizedPnlUsd": 3.7619104540309736,
+          "feesUsd": 29.575712678800972,
           "closedTrades": 105,
           "winningTrades": 55,
           "winRate": 0.5238095238095238,
-          "profitFactor": 1.014868118365604,
-          "avgEntryNotionalUsd": 497.9019434663625,
-          "avgEntryPctOfSleeve": 0.04979019434663625,
-          "maxDrawdown": 0.0018223258237833823,
-          "sharpeLegacy252": 0.01361459155029474,
+          "profitFactor": 1.0147305582866017,
+          "avgEntryNotionalUsd": 497.8460179268476,
+          "avgEntryPctOfSleeve": 0.04978460179268476,
+          "maxDrawdown": 0.00182272379481065,
+          "sharpeLegacy252": 0.013488898810128342,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 3600000
             },
-            "sharpe": 0.08027057969268599,
+            "sharpe": 0.0795295050090227,
             "periodsPerYear": 8760,
             "observations": 2879
           },
@@ -939,31 +939,31 @@
           "endIso": "2026-12-15T13:00:00.000Z",
           "bars": 1920,
           "openingCapital": 40000,
-          "finalEquity": 39962.90346217218,
-          "pnlUsd": -37.0965378278197,
-          "totalReturn": -0.0009274134456954925,
-          "realizedPnlUsd": -37.24667029097278,
-          "feesUsd": 16.602606875575958,
+          "finalEquity": 39965.154933014834,
+          "pnlUsd": -34.84506698516634,
+          "totalReturn": -0.0008711266746291585,
+          "realizedPnlUsd": -34.845066985168955,
+          "feesUsd": 16.597576444127753,
           "closedTrades": 61,
           "winningTrades": 31,
           "winRate": 0.5081967213114754,
-          "profitFactor": 0.7413255049188265,
-          "avgEntryNotionalUsd": 432.9862202983831,
-          "avgEntryPctOfSleeve": 0.04329862202983831,
-          "maxDrawdown": 0.0014923189631539744,
-          "sharpeLegacy252": -0.31605195543255565,
+          "profitFactor": 0.7538242750670976,
+          "avgEntryNotionalUsd": 432.64553016694106,
+          "avgEntryPctOfSleeve": 0.04326455301669411,
+          "maxDrawdown": 0.0014922519400695352,
+          "sharpeLegacy252": -0.2957574185565509,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 3600000
             },
-            "sharpe": -1.8634179058531908,
+            "sharpe": -1.7437628847239726,
             "periodsPerYear": 8760,
             "observations": 1920
           },
           "passiveStats": {
-            "filled": 68,
+            "filled": 69,
             "expired": 0,
             "cancelled": 4,
             "pending": 0
@@ -987,43 +987,43 @@
       ],
       "perProductOos": {
         "BTC-USD": {
-          "pnlUsd": 2.5671945498251247,
-          "totalReturn": 0.0002567194549825125,
+          "pnlUsd": 4.8942487306802285,
+          "totalReturn": 0.0004894248730680228,
           "closedTrades": 20,
           "winRate": 0.55,
-          "profitFactor": 1.0656591925262058,
-          "feesUsd": 5.863200358903504
+          "profitFactor": 1.1418032210922362,
+          "feesUsd": 5.858788155119495
         },
         "ETH-USD": {
-          "pnlUsd": -15.719059468484176,
-          "totalReturn": -0.0015719059468484176,
+          "pnlUsd": -15.73385890105583,
+          "totalReturn": -0.001573385890105583,
           "closedTrades": 15,
           "winRate": 0.4666666666666667,
-          "profitFactor": 0.6698372740545789,
-          "feesUsd": 4.792129528575641
+          "profitFactor": 0.6696900921146217,
+          "feesUsd": 4.788927088677768
         },
         "SOL-USD": {
-          "pnlUsd": -2.735075876346693,
-          "totalReturn": -0.0002735075876346693,
+          "pnlUsd": -2.7367338228090343,
+          "totalReturn": -0.00027367338228090343,
           "closedTrades": 14,
           "winRate": 0.5714285714285714,
-          "profitFactor": 0.8881056244753057,
-          "feesUsd": 3.412324269339397
+          "profitFactor": 0.8880890633058193,
+          "feesUsd": 3.4055978829843787
         },
         "XRP-USD": {
-          "pnlUsd": -21.288829061139047,
-          "totalReturn": -0.0021288829061139047,
+          "pnlUsd": -21.26872299198057,
+          "totalReturn": -0.002126872299198057,
           "closedTrades": 12,
           "winRate": 0.4166666666666667,
-          "profitFactor": 0.39116705691491205,
-          "feesUsd": 2.534952718757421
+          "profitFactor": 0.3913298543750523,
+          "feesUsd": 2.5442633173461107
         }
       },
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-37.10<=0",
-          "pf=0.74<=1.15",
+          "pnl=-34.85<=0",
+          "pf=0.75<=1.15",
           "sharpe365<=0"
         ]
       }
@@ -1038,26 +1038,26 @@
           "endIso": "2026-12-15T13:00:00.000Z",
           "bars": 4799,
           "openingCapital": 40000,
-          "finalEquity": 39921.405998551374,
-          "pnlUsd": -78.59400144862593,
-          "totalReturn": -0.0019648500362156483,
-          "realizedPnlUsd": -78.59925342447485,
-          "feesUsd": 15.073233803231949,
+          "finalEquity": 39921.37843181823,
+          "pnlUsd": -78.62156818177027,
+          "totalReturn": -0.0019655392045442566,
+          "realizedPnlUsd": -78.62156818176511,
+          "feesUsd": 15.073546583513757,
           "closedTrades": 54,
           "winningTrades": 23,
           "winRate": 0.42592592592592593,
-          "profitFactor": 0.4634271107286948,
-          "avgEntryNotionalUsd": 429.1944742038125,
-          "avgEntryPctOfSleeve": 0.04291944742038125,
-          "maxDrawdown": 0.0020831857765439056,
-          "sharpeLegacy252": -0.46798211696256103,
+          "profitFactor": 0.4633120939597179,
+          "avgEntryNotionalUsd": 429.1974681518346,
+          "avgEntryPctOfSleeve": 0.04291974681518346,
+          "maxDrawdown": 0.0020836115493422765,
+          "sharpeLegacy252": -0.46814669950352095,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 3600000
             },
-            "sharpe": -2.7591863976081754,
+            "sharpe": -2.7601567635512048,
             "periodsPerYear": 8760,
             "observations": 4799
           },
@@ -1089,26 +1089,26 @@
           "endIso": "2026-09-26T13:00:00.000Z",
           "bars": 2879,
           "openingCapital": 40000,
-          "finalEquity": 39949.77240851813,
-          "pnlUsd": -50.22759148186742,
-          "totalReturn": -0.0012556897870466856,
-          "realizedPnlUsd": -50.0895443004979,
-          "feesUsd": 7.4936994438301925,
+          "finalEquity": 39949.76315903503,
+          "pnlUsd": -50.236840964971634,
+          "totalReturn": -0.0012559210241242908,
+          "realizedPnlUsd": -50.09544178521181,
+          "feesUsd": 7.493817953065436,
           "closedTrades": 27,
           "winningTrades": 9,
           "winRate": 0.3333333333333333,
-          "profitFactor": 0.31117378779833305,
-          "avgEntryNotionalUsd": 430.4630521684986,
-          "avgEntryPctOfSleeve": 0.043046305216849864,
-          "maxDrawdown": 0.001480357960091169,
-          "sharpeLegacy252": -0.5571800005335528,
+          "profitFactor": 0.31109153575050763,
+          "avgEntryNotionalUsd": 430.4684599263872,
+          "avgEntryPctOfSleeve": 0.04304684599263872,
+          "maxDrawdown": 0.0014803525661252934,
+          "sharpeLegacy252": -0.5573057887471368,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 3600000
             },
-            "sharpe": -3.285090226246412,
+            "sharpe": -3.285831863831874,
             "periodsPerYear": 8760,
             "observations": 2879
           },
@@ -1140,31 +1140,31 @@
           "endIso": "2026-12-15T13:00:00.000Z",
           "bars": 1920,
           "openingCapital": 40000,
-          "finalEquity": 39971.59792583879,
-          "pnlUsd": -28.402074161211203,
-          "totalReturn": -0.00071005185403028,
-          "realizedPnlUsd": -28.509709123976943,
-          "feesUsd": 7.579534359401753,
+          "finalEquity": 39973.875977110016,
+          "pnlUsd": -26.12402288998419,
+          "totalReturn": -0.0006531005722496048,
+          "realizedPnlUsd": -26.124022889981152,
+          "feesUsd": 7.584574530422278,
           "closedTrades": 27,
           "winningTrades": 14,
           "winRate": 0.5185185185185185,
-          "profitFactor": 0.6135146022208668,
-          "avgEntryNotionalUsd": 427.82831331876554,
-          "avgEntryPctOfSleeve": 0.042782831331876554,
-          "maxDrawdown": 0.0008446230203303091,
-          "sharpeLegacy252": -0.37041984937902234,
+          "profitFactor": 0.6342448920180455,
+          "avgEntryNotionalUsd": 427.77669595726354,
+          "avgEntryPctOfSleeve": 0.042777669595726354,
+          "maxDrawdown": 0.0007963152261349913,
+          "sharpeLegacy252": -0.34236861593606327,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 3600000
             },
-            "sharpe": -2.183966807204161,
+            "sharpe": -2.0185789025281644,
             "periodsPerYear": 8760,
             "observations": 1920
           },
           "passiveStats": {
-            "filled": 28,
+            "filled": 29,
             "expired": 0,
             "cancelled": 1,
             "pending": 0
@@ -1188,44 +1188,44 @@
       ],
       "perProductOos": {
         "BTC-USD": {
-          "pnlUsd": 3.590261464923028,
-          "totalReturn": 0.0003590261464923028,
+          "pnlUsd": 5.912746653988776,
+          "totalReturn": 0.0005912746653988776,
           "closedTrades": 8,
           "winRate": 0.625,
-          "profitFactor": 1.2677132161183735,
-          "feesUsd": 2.441978745211421
+          "profitFactor": 1.5673785473391701,
+          "feesUsd": 2.440079883602318
         },
         "ETH-USD": {
-          "pnlUsd": -14.946312402434048,
-          "totalReturn": -0.0014946312402434048,
+          "pnlUsd": -14.931473780610549,
+          "totalReturn": -0.001493147378061055,
           "closedTrades": 8,
           "winRate": 0.375,
-          "profitFactor": 0.5376934929678197,
-          "feesUsd": 2.4234683237982115
+          "profitFactor": 0.5378398162855108,
+          "feesUsd": 2.4280073532748827
         },
         "SOL-USD": {
-          "pnlUsd": 4.998409701153506,
-          "totalReturn": 0.0004998409701153506,
+          "pnlUsd": 4.997919368234793,
+          "totalReturn": 0.0004997919368234793,
           "closedTrades": 5,
           "winRate": 0.8,
-          "profitFactor": 2.1753474332446583,
-          "feesUsd": 1.2036576162578836
+          "profitFactor": 2.1743176244923856,
+          "feesUsd": 1.2033877500585022
         },
         "XRP-USD": {
-          "pnlUsd": -22.117328199141582,
-          "totalReturn": -0.0022117328199141584,
+          "pnlUsd": -22.103215131592524,
+          "totalReturn": -0.0022103215131592524,
           "closedTrades": 6,
           "winRate": 0.3333333333333333,
-          "profitFactor": 0.09562690091441466,
-          "feesUsd": 1.5104296741342358
+          "profitFactor": 0.09560238568824181,
+          "feesUsd": 1.5130995434865748
         }
       },
       "oosGate": {
         "ok": false,
         "reasons": [
           "closedTrades=27<30",
-          "pnl=-28.40<=0",
-          "pf=0.61<=1.15",
+          "pnl=-26.12<=0",
+          "pf=0.63<=1.15",
           "sharpe365<=0"
         ]
       }
@@ -1240,9 +1240,9 @@
           "endIso": "2026-12-15T13:00:00.000Z",
           "bars": 4799,
           "openingCapital": 40000,
-          "finalEquity": 39984.49342196923,
-          "pnlUsd": -15.50657803077047,
-          "totalReturn": -0.00038766445076926173,
+          "finalEquity": 39984.4957120827,
+          "pnlUsd": -15.504287917297916,
+          "totalReturn": -0.0003876071979324479,
           "realizedPnlUsd": -15.504287917298734,
           "feesUsd": 5.300888856818762,
           "closedTrades": 15,
@@ -1251,15 +1251,15 @@
           "profitFactor": 0.6452392236178409,
           "avgEntryNotionalUsd": 505.4296091671476,
           "avgEntryPctOfSleeve": 0.05054296091671476,
-          "maxDrawdown": 0.0007632005951498466,
-          "sharpeLegacy252": -0.1338333717989489,
+          "maxDrawdown": 0.0007630879002380014,
+          "sharpeLegacy252": -0.13383338177558857,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 3600000
             },
-            "sharpe": -0.7890712179565312,
+            "sharpe": -0.7890712767785232,
             "periodsPerYear": 8760,
             "observations": 4799
           },
@@ -1291,9 +1291,9 @@
           "endIso": "2026-09-26T13:00:00.000Z",
           "bars": 2879,
           "openingCapital": 40000,
-          "finalEquity": 39998.336627838646,
-          "pnlUsd": -1.6633721613543457,
-          "totalReturn": -0.00004158430403385864,
+          "finalEquity": 39998.33687349638,
+          "pnlUsd": -1.6631265036194236,
+          "totalReturn": -0.00004157816259048559,
           "realizedPnlUsd": -1.6631265036182168,
           "feesUsd": 2.0743820141740708,
           "closedTrades": 7,
@@ -1302,15 +1302,15 @@
           "profitFactor": 0.8941771000418687,
           "avgEntryNotionalUsd": 423.2929103811709,
           "avgEntryPctOfSleeve": 0.04232929103811709,
-          "maxDrawdown": 0.00039296129713457047,
-          "sharpeLegacy252": -0.024968959425408638,
+          "maxDrawdown": 0.00039290326202462894,
+          "sharpeLegacy252": -0.02496897039186338,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 3600000
             },
-            "sharpe": -0.14721505525962394,
+            "sharpe": -0.1472151199167839,
             "periodsPerYear": 8760,
             "observations": 2879
           },
@@ -1342,26 +1342,26 @@
           "endIso": "2026-12-15T13:00:00.000Z",
           "bars": 1920,
           "openingCapital": 40000,
-          "finalEquity": 39986.156218446566,
-          "pnlUsd": -13.843781553434383,
-          "totalReturn": -0.0003460945388358596,
-          "realizedPnlUsd": -13.841161413680519,
-          "feesUsd": 3.2265068426446906,
+          "finalEquity": 39986.158838586314,
+          "pnlUsd": -13.841161413685768,
+          "totalReturn": -0.00034602903534214417,
+          "realizedPnlUsd": -13.841161413685596,
+          "feesUsd": 3.2265068426442056,
           "closedTrades": 8,
           "winningTrades": 5,
           "winRate": 0.625,
-          "profitFactor": 0.5054497369297022,
-          "avgEntryNotionalUsd": 577.2992206048772,
-          "avgEntryPctOfSleeve": 0.057729922060487715,
-          "maxDrawdown": 0.0006826255305694427,
-          "sharpeLegacy252": -0.2810843344328138,
+          "profitFactor": 0.5054497369295207,
+          "avgEntryNotionalUsd": 577.2992206047912,
+          "avgEntryPctOfSleeve": 0.057729922060479125,
+          "maxDrawdown": 0.0006824963510162553,
+          "sharpeLegacy252": -0.2810843482188532,
           "sharpeCalendar365": {
             "ok": true,
             "convention": {
               "kind": "CALENDAR_365",
               "intervalMs": 3600000
             },
-            "sharpe": -1.6572515146117577,
+            "sharpe": -1.6572515958921847,
             "periodsPerYear": 8760,
             "observations": 1920
           },
@@ -1390,32 +1390,32 @@
       ],
       "perProductOos": {
         "BTC-USD": {
-          "pnlUsd": 7.0411607190301595,
-          "totalReturn": 0.000704116071903016,
+          "pnlUsd": 7.043451618620189,
+          "totalReturn": 0.0007043451618620189,
           "closedTrades": 4,
           "winRate": 0.75,
-          "profitFactor": 4.5506658925845835,
-          "feesUsd": 1.6151778673961634
+          "profitFactor": 4.550665892582023,
+          "feesUsd": 1.6151778673956787
         },
         "ETH-USD": {
-          "pnlUsd": -26.010255492793235,
-          "totalReturn": -0.0026010255492793233,
+          "pnlUsd": -26.003671654422078,
+          "totalReturn": -0.002600367165442208,
           "closedTrades": 2,
           "winRate": 0,
           "profitFactor": 0,
           "feesUsd": 0.8795149370540494
         },
         "SOL-USD": {
-          "pnlUsd": 2.4703648174906334,
-          "totalReturn": 0.00024703648174906334,
+          "pnlUsd": 2.4700881662242935,
+          "totalReturn": 0.00024700881662242935,
           "closedTrades": 1,
           "winRate": 1,
           "profitFactor": null,
           "feesUsd": 0.26996057046733807
         },
         "XRP-USD": {
-          "pnlUsd": 2.6508719381834744,
-          "totalReturn": 0.00026508719381834744,
+          "pnlUsd": 2.648970455889632,
+          "totalReturn": 0.0002648970455889632,
           "closedTrades": 1,
           "winRate": 1,
           "profitFactor": null,
@@ -1946,26 +1946,26 @@
         "endIso": "2026-12-15T13:15:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39880.54793083417,
-        "pnlUsd": -119.45206916583265,
-        "totalReturn": -0.0029863017291458164,
-        "realizedPnlUsd": -119.03896568830584,
-        "feesUsd": 18.794711877318825,
+        "finalEquity": 39880.76258323714,
+        "pnlUsd": -119.23741676285863,
+        "totalReturn": -0.0029809354190714656,
+        "realizedPnlUsd": -119.23741676286599,
+        "feesUsd": 18.824428010194104,
         "closedTrades": 61,
         "winningTrades": 22,
         "winRate": 0.36065573770491804,
-        "profitFactor": 0.3520248942451965,
-        "avgEntryNotionalUsd": 504.7255315822286,
-        "avgEntryPctOfSleeve": 0.05047255315822286,
-        "maxDrawdown": 0.0032097723259604887,
-        "sharpeLegacy252": -0.8705802388266662,
+        "profitFactor": 0.35202271574545557,
+        "avgEntryNotionalUsd": 505.53612219066264,
+        "avgEntryPctOfSleeve": 0.05055361221906626,
+        "maxDrawdown": 0.0032036807901297155,
+        "sharpeLegacy252": -0.8706202143757799,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 900000
           },
-          "sharpe": -10.265747625519413,
+          "sharpe": -10.266219011016087,
           "periodsPerYear": 35040,
           "observations": 1920
         },
@@ -1994,7 +1994,7 @@
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-119.45<=0",
+          "pnl=-119.24<=0",
           "pf=0.35<=1.15",
           "sharpe365<=0"
         ]
@@ -2011,26 +2011,26 @@
         "endIso": "2026-12-15T13:15:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39856.85841693434,
-        "pnlUsd": -143.14158306566242,
-        "totalReturn": -0.0035785395766415604,
-        "realizedPnlUsd": -142.4566488473325,
-        "feesUsd": 26.789797467562735,
+        "finalEquity": 39857.27315892763,
+        "pnlUsd": -142.72684107237,
+        "totalReturn": -0.0035681710268092503,
+        "realizedPnlUsd": -142.72684107237305,
+        "feesUsd": 26.808982732791613,
         "closedTrades": 61,
         "winningTrades": 22,
         "winRate": 0.36065573770491804,
-        "profitFactor": 0.45916246961999846,
-        "avgEntryNotionalUsd": 727.7706517312223,
-        "avgEntryPctOfSleeve": 0.07277706517312223,
-        "maxDrawdown": 0.003979499981226455,
-        "sharpeLegacy252": -0.5977315472706635,
+        "profitFactor": 0.4588387060776558,
+        "avgEntryNotionalUsd": 728.2777941431881,
+        "avgEntryPctOfSleeve": 0.07282777941431881,
+        "maxDrawdown": 0.003967217751679702,
+        "sharpeLegacy252": -0.5985409082243207,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 900000
           },
-          "sharpe": -7.048358024253988,
+          "sharpe": -7.057901883532648,
           "periodsPerYear": 35040,
           "observations": 1920
         },
@@ -2059,7 +2059,7 @@
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-143.14<=0",
+          "pnl=-142.73<=0",
           "pf=0.46<=1.15",
           "sharpe365<=0"
         ]
@@ -2076,26 +2076,26 @@
         "endIso": "2026-12-15T13:15:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39838.41262613262,
-        "pnlUsd": -161.58737386738358,
-        "totalReturn": -0.004039684346684589,
-        "realizedPnlUsd": -160.68054307983974,
-        "feesUsd": 28.232476531352702,
+        "finalEquity": 39839.18725952671,
+        "pnlUsd": -160.8127404732877,
+        "totalReturn": -0.004020318511832192,
+        "realizedPnlUsd": -160.81274047329023,
+        "feesUsd": 28.23464675923132,
         "closedTrades": 61,
         "winningTrades": 22,
         "winRate": 0.36065573770491804,
-        "profitFactor": 0.46613221404120375,
-        "avgEntryNotionalUsd": 770.0130323796483,
-        "avgEntryPctOfSleeve": 0.07700130323796482,
-        "maxDrawdown": 0.004440792364719678,
-        "sharpeLegacy252": -0.5989846597447087,
+        "profitFactor": 0.46592756405431063,
+        "avgEntryNotionalUsd": 770.0620303089062,
+        "avgEntryPctOfSleeve": 0.07700620303089062,
+        "maxDrawdown": 0.004419184162626316,
+        "sharpeLegacy252": -0.5993921035631544,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 900000
           },
-          "sharpe": -7.063134532877307,
+          "sharpe": -7.067939047413415,
           "periodsPerYear": 35040,
           "observations": 1920
         },
@@ -2124,7 +2124,7 @@
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-161.59<=0",
+          "pnl=-160.81<=0",
           "pf=0.47<=1.15",
           "sharpe365<=0"
         ]
@@ -2141,26 +2141,26 @@
         "endIso": "2026-12-15T13:15:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39815.55005654062,
-        "pnlUsd": -184.44994345938176,
-        "totalReturn": -0.004611248586484544,
-        "realizedPnlUsd": -183.4146973938155,
-        "feesUsd": 28.60569338772782,
+        "finalEquity": 39816.58530260617,
+        "pnlUsd": -183.4146973938332,
+        "totalReturn": -0.00458536743484583,
+        "realizedPnlUsd": -183.41469739383533,
+        "feesUsd": 28.60569338772306,
         "closedTrades": 61,
         "winningTrades": 22,
         "winRate": 0.36065573770491804,
-        "profitFactor": 0.43339560222294127,
-        "avgEntryNotionalUsd": 778.4392687707619,
-        "avgEntryPctOfSleeve": 0.0778439268770762,
-        "maxDrawdown": 0.005012126656371231,
-        "sharpeLegacy252": -0.6617838155038357,
+        "profitFactor": 0.43339560222288054,
+        "avgEntryNotionalUsd": 778.4392687706511,
+        "avgEntryPctOfSleeve": 0.07784392687706511,
+        "maxDrawdown": 0.004984006797282271,
+        "sharpeLegacy252": -0.6617865034201251,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 900000
           },
-          "sharpe": -7.8036524717955915,
+          "sharpe": -7.80368416728909,
           "periodsPerYear": 35040,
           "observations": 1920
         },
@@ -2189,7 +2189,7 @@
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-184.45<=0",
+          "pnl=-183.41<=0",
           "pf=0.43<=1.15",
           "sharpe365<=0"
         ]
@@ -2206,26 +2206,26 @@
         "endIso": "2026-12-15T13:15:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39947.2234417361,
-        "pnlUsd": -52.77655826389673,
-        "totalReturn": -0.0013194139565974182,
-        "realizedPnlUsd": -52.726592136741154,
-        "feesUsd": 7.929849146424439,
+        "finalEquity": 39947.25803542942,
+        "pnlUsd": -52.74196457058133,
+        "totalReturn": -0.0013185491142645332,
+        "realizedPnlUsd": -52.7419645705741,
+        "feesUsd": 7.931800356782654,
         "closedTrades": 30,
         "winningTrades": 12,
         "winRate": 0.4,
-        "profitFactor": 0.2998538527946712,
-        "avgEntryNotionalUsd": 419.93742400559444,
-        "avgEntryPctOfSleeve": 0.04199374240055944,
-        "maxDrawdown": 0.0013749073469879062,
-        "sharpeLegacy252": -0.5441365293249348,
+        "profitFactor": 0.2998432201689285,
+        "avgEntryNotionalUsd": 420.0380231466678,
+        "avgEntryPctOfSleeve": 0.04200380231466678,
+        "maxDrawdown": 0.0013739900172978856,
+        "sharpeLegacy252": -0.5440337890126882,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 900000
           },
-          "sharpe": -6.4163738559134575,
+          "sharpe": -6.41516235802498,
           "periodsPerYear": 35040,
           "observations": 1920
         },
@@ -2254,7 +2254,7 @@
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-52.78<=0",
+          "pnl=-52.74<=0",
           "pf=0.30<=1.15",
           "sharpe365<=0"
         ]
@@ -2271,26 +2271,26 @@
         "endIso": "2026-12-15T13:15:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39941.17196832228,
-        "pnlUsd": -58.82803167772363,
-        "totalReturn": -0.0014707007919430907,
-        "realizedPnlUsd": -58.76510270511267,
-        "feesUsd": 10.29025478523597,
+        "finalEquity": 39941.23558842222,
+        "pnlUsd": -58.764411577780265,
+        "totalReturn": -0.0014691102894445066,
+        "realizedPnlUsd": -58.76441157777661,
+        "feesUsd": 10.290415841254754,
         "closedTrades": 30,
         "winningTrades": 12,
         "winRate": 0.4,
-        "profitFactor": 0.3499081468072213,
-        "avgEntryNotionalUsd": 537.1803555936452,
-        "avgEntryPctOfSleeve": 0.053718035559364524,
-        "maxDrawdown": 0.0015261926053026524,
-        "sharpeLegacy252": -0.37681331998518286,
+        "profitFactor": 0.34991579243753873,
+        "avgEntryNotionalUsd": 537.1880492759703,
+        "avgEntryPctOfSleeve": 0.053718804927597036,
+        "maxDrawdown": 0.001524542834209558,
+        "sharpeLegacy252": -0.3768043173020041,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 900000
           },
-          "sharpe": -4.443324431660537,
+          "sharpe": -4.443218273416652,
           "periodsPerYear": 35040,
           "observations": 1920
         },
@@ -2319,7 +2319,7 @@
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-58.83<=0",
+          "pnl=-58.76<=0",
           "pf=0.35<=1.15",
           "sharpe365<=0"
         ]
@@ -2336,26 +2336,26 @@
         "endIso": "2026-12-15T13:15:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39941.31184801359,
-        "pnlUsd": -58.68815198641096,
-        "totalReturn": -0.001467203799660274,
-        "realizedPnlUsd": -58.62537264459773,
-        "feesUsd": 10.322816610090467,
+        "finalEquity": 39941.37462735538,
+        "pnlUsd": -58.625372644622985,
+        "totalReturn": -0.0014656343161155746,
+        "realizedPnlUsd": -58.625372644617585,
+        "feesUsd": 10.322816610085713,
         "closedTrades": 30,
         "winningTrades": 12,
         "winRate": 0.4,
-        "profitFactor": 0.3514539175079503,
-        "avgEntryNotionalUsd": 538.7358413072508,
-        "avgEntryPctOfSleeve": 0.05387358413072508,
-        "maxDrawdown": 0.0015226958073600951,
-        "sharpeLegacy252": -0.37491807583684833,
+        "profitFactor": 0.35145391750773336,
+        "avgEntryNotionalUsd": 538.7358413070252,
+        "avgEntryPctOfSleeve": 0.05387358413070252,
+        "maxDrawdown": 0.001521067053846161,
+        "sharpeLegacy252": -0.3749183818097291,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 900000
           },
-          "sharpe": -4.420976005578978,
+          "sharpe": -4.420979613568962,
           "periodsPerYear": 35040,
           "observations": 1920
         },
@@ -2384,7 +2384,7 @@
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-58.69<=0",
+          "pnl=-58.63<=0",
           "pf=0.35<=1.15",
           "sharpe365<=0"
         ]
@@ -2401,26 +2401,26 @@
         "endIso": "2026-12-15T13:15:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39941.31184801359,
-        "pnlUsd": -58.68815198641096,
-        "totalReturn": -0.001467203799660274,
-        "realizedPnlUsd": -58.62537264459773,
-        "feesUsd": 10.322816610090467,
+        "finalEquity": 39941.37462735538,
+        "pnlUsd": -58.625372644622985,
+        "totalReturn": -0.0014656343161155746,
+        "realizedPnlUsd": -58.625372644617585,
+        "feesUsd": 10.322816610085713,
         "closedTrades": 30,
         "winningTrades": 12,
         "winRate": 0.4,
-        "profitFactor": 0.3514539175079503,
-        "avgEntryNotionalUsd": 538.7358413072508,
-        "avgEntryPctOfSleeve": 0.05387358413072508,
-        "maxDrawdown": 0.0015226958073600951,
-        "sharpeLegacy252": -0.37491807583684833,
+        "profitFactor": 0.35145391750773336,
+        "avgEntryNotionalUsd": 538.7358413070252,
+        "avgEntryPctOfSleeve": 0.05387358413070252,
+        "maxDrawdown": 0.001521067053846161,
+        "sharpeLegacy252": -0.3749183818097291,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 900000
           },
-          "sharpe": -4.420976005578978,
+          "sharpe": -4.420979613568962,
           "periodsPerYear": 35040,
           "observations": 1920
         },
@@ -2449,7 +2449,7 @@
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-58.69<=0",
+          "pnl=-58.63<=0",
           "pf=0.35<=1.15",
           "sharpe365<=0"
         ]
@@ -2466,31 +2466,31 @@
         "endIso": "2026-12-15T13:00:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39962.90346217218,
-        "pnlUsd": -37.0965378278197,
-        "totalReturn": -0.0009274134456954925,
-        "realizedPnlUsd": -37.24667029097278,
-        "feesUsd": 16.602606875575958,
+        "finalEquity": 39965.154933014834,
+        "pnlUsd": -34.84506698516634,
+        "totalReturn": -0.0008711266746291585,
+        "realizedPnlUsd": -34.845066985168955,
+        "feesUsd": 16.597576444127753,
         "closedTrades": 61,
         "winningTrades": 31,
         "winRate": 0.5081967213114754,
-        "profitFactor": 0.7413255049188265,
-        "avgEntryNotionalUsd": 432.9862202983831,
-        "avgEntryPctOfSleeve": 0.04329862202983831,
-        "maxDrawdown": 0.0014923189631539744,
-        "sharpeLegacy252": -0.31605195543255565,
+        "profitFactor": 0.7538242750670976,
+        "avgEntryNotionalUsd": 432.64553016694106,
+        "avgEntryPctOfSleeve": 0.04326455301669411,
+        "maxDrawdown": 0.0014922519400695352,
+        "sharpeLegacy252": -0.2957574185565509,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 3600000
           },
-          "sharpe": -1.8634179058531908,
+          "sharpe": -1.7437628847239726,
           "periodsPerYear": 8760,
           "observations": 1920
         },
         "passiveStats": {
-          "filled": 68,
+          "filled": 69,
           "expired": 0,
           "cancelled": 4,
           "pending": 0
@@ -2514,8 +2514,8 @@
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-37.10<=0",
-          "pf=0.74<=1.15",
+          "pnl=-34.85<=0",
+          "pf=0.75<=1.15",
           "sharpe365<=0"
         ]
       }
@@ -2531,31 +2531,31 @@
         "endIso": "2026-12-15T13:00:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39929.19345481682,
-        "pnlUsd": -70.80654518317897,
-        "totalReturn": -0.0017701636295794742,
-        "realizedPnlUsd": -70.98106246066685,
-        "feesUsd": 25.51639566527413,
+        "finalEquity": 39931.530237604486,
+        "pnlUsd": -68.46976239551441,
+        "totalReturn": -0.0017117440598878601,
+        "realizedPnlUsd": -68.46976239551893,
+        "feesUsd": 25.49439276270887,
         "closedTrades": 61,
         "winningTrades": 31,
         "winRate": 0.5081967213114754,
-        "profitFactor": 0.7019091447650412,
-        "avgEntryNotionalUsd": 668.6954242952526,
-        "avgEntryPctOfSleeve": 0.06686954242952525,
-        "maxDrawdown": 0.002289512770474142,
-        "sharpeLegacy252": -0.3255953579732661,
+        "profitFactor": 0.7092907193060788,
+        "avgEntryNotionalUsd": 664.4483572156154,
+        "avgEntryPctOfSleeve": 0.06644483572156154,
+        "maxDrawdown": 0.002292730479912137,
+        "sharpeLegacy252": -0.3145779578361872,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 3600000
           },
-          "sharpe": -1.9196850697521892,
+          "sharpe": -1.8547273299280154,
           "periodsPerYear": 8760,
           "observations": 1920
         },
         "passiveStats": {
-          "filled": 68,
+          "filled": 69,
           "expired": 0,
           "cancelled": 4,
           "pending": 0
@@ -2579,8 +2579,8 @@
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-70.81<=0",
-          "pf=0.70<=1.15",
+          "pnl=-68.47<=0",
+          "pf=0.71<=1.15",
           "sharpe365<=0"
         ]
       }
@@ -2596,31 +2596,31 @@
         "endIso": "2026-12-15T13:00:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39900.55218870154,
-        "pnlUsd": -99.44781129845796,
-        "totalReturn": -0.0024861952824614493,
-        "realizedPnlUsd": -99.55559654840191,
-        "feesUsd": 30.77319689664102,
+        "finalEquity": 39902.83616392238,
+        "pnlUsd": -97.16383607761964,
+        "totalReturn": -0.002429095901940491,
+        "realizedPnlUsd": -97.16383607761492,
+        "feesUsd": 30.758724396355934,
         "closedTrades": 61,
         "winningTrades": 31,
         "winRate": 0.5081967213114754,
-        "profitFactor": 0.6652489878803765,
-        "avgEntryNotionalUsd": 801.3097984546879,
-        "avgEntryPctOfSleeve": 0.08013097984546878,
-        "maxDrawdown": 0.003041052388041294,
-        "sharpeLegacy252": -0.34129701568212334,
+        "profitFactor": 0.6704400296900542,
+        "avgEntryNotionalUsd": 794.96616912244,
+        "avgEntryPctOfSleeve": 0.079496616912244,
+        "maxDrawdown": 0.0030463806775385387,
+        "sharpeLegacy252": -0.33348713150026976,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 3600000
           },
-          "sharpe": -2.0122608302342657,
+          "sharpe": -1.9662143566190644,
           "periodsPerYear": 8760,
           "observations": 1920
         },
         "passiveStats": {
-          "filled": 68,
+          "filled": 69,
           "expired": 0,
           "cancelled": 4,
           "pending": 0
@@ -2644,7 +2644,7 @@
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-99.45<=0",
+          "pnl=-97.16<=0",
           "pf=0.67<=1.15",
           "sharpe365<=0"
         ]
@@ -2661,31 +2661,31 @@
         "endIso": "2026-12-15T13:00:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39892.34376591039,
-        "pnlUsd": -107.65623408961255,
-        "totalReturn": -0.002691405852240314,
-        "realizedPnlUsd": -107.68054944751152,
-        "feesUsd": 31.256705996516335,
+        "finalEquity": 39894.97969515509,
+        "pnlUsd": -105.02030484491115,
+        "totalReturn": -0.0026255076211227787,
+        "realizedPnlUsd": -105.02030484490895,
+        "feesUsd": 31.2437198758363,
         "closedTrades": 61,
         "winningTrades": 31,
         "winRate": 0.5081967213114754,
-        "profitFactor": 0.6493125981077196,
-        "avgEntryNotionalUsd": 812.7350669679599,
-        "avgEntryPctOfSleeve": 0.08127350669679599,
-        "maxDrawdown": 0.0032465626211949897,
-        "sharpeLegacy252": -0.3593436631405254,
+        "profitFactor": 0.6549872248683314,
+        "avgEntryNotionalUsd": 806.2400348314641,
+        "avgEntryPctOfSleeve": 0.08062400348314641,
+        "maxDrawdown": 0.0032426708595313376,
+        "sharpeLegacy252": -0.3507367303218451,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 3600000
           },
-          "sharpe": -2.1186624690688576,
+          "sharpe": -2.0679166582828787,
           "periodsPerYear": 8760,
           "observations": 1920
         },
         "passiveStats": {
-          "filled": 68,
+          "filled": 69,
           "expired": 0,
           "cancelled": 4,
           "pending": 0
@@ -2709,7 +2709,7 @@
       "oosGate": {
         "ok": false,
         "reasons": [
-          "pnl=-107.66<=0",
+          "pnl=-105.02<=0",
           "pf=0.65<=1.15",
           "sharpe365<=0"
         ]
@@ -2726,31 +2726,31 @@
         "endIso": "2026-12-15T13:00:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39971.59792583879,
-        "pnlUsd": -28.402074161211203,
-        "totalReturn": -0.00071005185403028,
-        "realizedPnlUsd": -28.509709123976943,
-        "feesUsd": 7.579534359401753,
+        "finalEquity": 39973.875977110016,
+        "pnlUsd": -26.12402288998419,
+        "totalReturn": -0.0006531005722496048,
+        "realizedPnlUsd": -26.124022889981152,
+        "feesUsd": 7.584574530422278,
         "closedTrades": 27,
         "winningTrades": 14,
         "winRate": 0.5185185185185185,
-        "profitFactor": 0.6135146022208668,
-        "avgEntryNotionalUsd": 427.82831331876554,
-        "avgEntryPctOfSleeve": 0.042782831331876554,
-        "maxDrawdown": 0.0008446230203303091,
-        "sharpeLegacy252": -0.37041984937902234,
+        "profitFactor": 0.6342448920180455,
+        "avgEntryNotionalUsd": 427.77669595726354,
+        "avgEntryPctOfSleeve": 0.042777669595726354,
+        "maxDrawdown": 0.0007963152261349913,
+        "sharpeLegacy252": -0.34236861593606327,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 3600000
           },
-          "sharpe": -2.183966807204161,
+          "sharpe": -2.0185789025281644,
           "periodsPerYear": 8760,
           "observations": 1920
         },
         "passiveStats": {
-          "filled": 28,
+          "filled": 29,
           "expired": 0,
           "cancelled": 1,
           "pending": 0
@@ -2775,8 +2775,8 @@
         "ok": false,
         "reasons": [
           "closedTrades=27<30",
-          "pnl=-28.40<=0",
-          "pf=0.61<=1.15",
+          "pnl=-26.12<=0",
+          "pf=0.63<=1.15",
           "sharpe365<=0"
         ]
       }
@@ -2792,31 +2792,31 @@
         "endIso": "2026-12-15T13:00:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39955.80259088484,
-        "pnlUsd": -44.197409115156916,
-        "totalReturn": -0.0011049352278789228,
-        "realizedPnlUsd": -44.27968451487482,
-        "feesUsd": 9.804761509538748,
+        "finalEquity": 39958.34746033905,
+        "pnlUsd": -41.652539660950424,
+        "totalReturn": -0.0010413134915237606,
+        "realizedPnlUsd": -41.652539660943596,
+        "feesUsd": 9.793254142019373,
         "closedTrades": 27,
         "winningTrades": 14,
         "winRate": 0.5185185185185185,
-        "profitFactor": 0.5727928626128661,
-        "avgEntryNotionalUsd": 559.2040925631312,
-        "avgEntryPctOfSleeve": 0.05592040925631312,
-        "maxDrawdown": 0.001299252870229043,
-        "sharpeLegacy252": -0.42918624469467315,
+        "profitFactor": 0.58768871474037,
+        "avgEntryNotionalUsd": 553.9974042254781,
+        "avgEntryPctOfSleeve": 0.05539974042254781,
+        "maxDrawdown": 0.001218688330175246,
+        "sharpeLegacy252": -0.40625516889066804,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 3600000
           },
-          "sharpe": -2.5304489327249438,
+          "sharpe": -2.395249081818089,
           "periodsPerYear": 8760,
           "observations": 1920
         },
         "passiveStats": {
-          "filled": 28,
+          "filled": 29,
           "expired": 0,
           "cancelled": 1,
           "pending": 0
@@ -2841,8 +2841,8 @@
         "ok": false,
         "reasons": [
           "closedTrades=27<30",
-          "pnl=-44.20<=0",
-          "pf=0.57<=1.15",
+          "pnl=-41.65<=0",
+          "pf=0.59<=1.15",
           "sharpe365<=0"
         ]
       }
@@ -2858,31 +2858,31 @@
         "endIso": "2026-12-15T13:00:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39950.71532318195,
-        "pnlUsd": -49.28467681805341,
-        "totalReturn": -0.0012321169204513353,
-        "realizedPnlUsd": -49.360198540712695,
-        "feesUsd": 10.03173683337232,
+        "finalEquity": 39953.300046061886,
+        "pnlUsd": -46.69995393811405,
+        "totalReturn": -0.0011674988484528513,
+        "realizedPnlUsd": -46.69995393811014,
+        "feesUsd": 10.018750712692285,
         "closedTrades": 27,
         "winningTrades": 14,
         "winRate": 0.5185185185185185,
-        "profitFactor": 0.5460284974910068,
-        "avgEntryNotionalUsd": 571.5152574319427,
-        "avgEntryPctOfSleeve": 0.05715152574319427,
-        "maxDrawdown": 0.0014264298336247932,
-        "sharpeLegacy252": -0.4714797874971235,
+        "profitFactor": 0.5597230050920918,
+        "avgEntryNotionalUsd": 565.7753629582303,
+        "avgEntryPctOfSleeve": 0.05657753629582303,
+        "maxDrawdown": 0.0013448736871043367,
+        "sharpeLegacy252": -0.4487101387473366,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 3600000
           },
-          "sharpe": -2.7798083927915114,
+          "sharpe": -2.645560303320927,
           "periodsPerYear": 8760,
           "observations": 1920
         },
         "passiveStats": {
-          "filled": 28,
+          "filled": 29,
           "expired": 0,
           "cancelled": 1,
           "pending": 0
@@ -2907,8 +2907,8 @@
         "ok": false,
         "reasons": [
           "closedTrades=27<30",
-          "pnl=-49.28<=0",
-          "pf=0.55<=1.15",
+          "pnl=-46.70<=0",
+          "pf=0.56<=1.15",
           "sharpe365<=0"
         ]
       }
@@ -2924,31 +2924,31 @@
         "endIso": "2026-12-15T13:00:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39950.71532318195,
-        "pnlUsd": -49.28467681805341,
-        "totalReturn": -0.0012321169204513353,
-        "realizedPnlUsd": -49.360198540712695,
-        "feesUsd": 10.03173683337232,
+        "finalEquity": 39953.300046061886,
+        "pnlUsd": -46.69995393811405,
+        "totalReturn": -0.0011674988484528513,
+        "realizedPnlUsd": -46.69995393811014,
+        "feesUsd": 10.018750712692285,
         "closedTrades": 27,
         "winningTrades": 14,
         "winRate": 0.5185185185185185,
-        "profitFactor": 0.5460284974910068,
-        "avgEntryNotionalUsd": 571.5152574319427,
-        "avgEntryPctOfSleeve": 0.05715152574319427,
-        "maxDrawdown": 0.0014264298336247932,
-        "sharpeLegacy252": -0.4714797874971235,
+        "profitFactor": 0.5597230050920918,
+        "avgEntryNotionalUsd": 565.7753629582303,
+        "avgEntryPctOfSleeve": 0.05657753629582303,
+        "maxDrawdown": 0.0013448736871043367,
+        "sharpeLegacy252": -0.4487101387473366,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 3600000
           },
-          "sharpe": -2.7798083927915114,
+          "sharpe": -2.645560303320927,
           "periodsPerYear": 8760,
           "observations": 1920
         },
         "passiveStats": {
-          "filled": 28,
+          "filled": 29,
           "expired": 0,
           "cancelled": 1,
           "pending": 0
@@ -2973,8 +2973,8 @@
         "ok": false,
         "reasons": [
           "closedTrades=27<30",
-          "pnl=-49.28<=0",
-          "pf=0.55<=1.15",
+          "pnl=-46.70<=0",
+          "pf=0.56<=1.15",
           "sharpe365<=0"
         ]
       }
@@ -2990,26 +2990,26 @@
         "endIso": "2026-12-15T13:00:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39986.156218446566,
-        "pnlUsd": -13.843781553434383,
-        "totalReturn": -0.0003460945388358596,
-        "realizedPnlUsd": -13.841161413680519,
-        "feesUsd": 3.2265068426446906,
+        "finalEquity": 39986.158838586314,
+        "pnlUsd": -13.841161413685768,
+        "totalReturn": -0.00034602903534214417,
+        "realizedPnlUsd": -13.841161413685596,
+        "feesUsd": 3.2265068426442056,
         "closedTrades": 8,
         "winningTrades": 5,
         "winRate": 0.625,
-        "profitFactor": 0.5054497369297022,
-        "avgEntryNotionalUsd": 577.2992206048772,
-        "avgEntryPctOfSleeve": 0.057729922060487715,
-        "maxDrawdown": 0.0006826255305694427,
-        "sharpeLegacy252": -0.2810843344328138,
+        "profitFactor": 0.5054497369295207,
+        "avgEntryNotionalUsd": 577.2992206047912,
+        "avgEntryPctOfSleeve": 0.057729922060479125,
+        "maxDrawdown": 0.0006824963510162553,
+        "sharpeLegacy252": -0.2810843482188532,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 3600000
           },
-          "sharpe": -1.6572515146117577,
+          "sharpe": -1.6572515958921847,
           "periodsPerYear": 8760,
           "observations": 1920
         },
@@ -3056,26 +3056,26 @@
         "endIso": "2026-12-15T13:00:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39986.156218446566,
-        "pnlUsd": -13.843781553434383,
-        "totalReturn": -0.0003460945388358596,
-        "realizedPnlUsd": -13.841161413680519,
-        "feesUsd": 3.2265068426446906,
+        "finalEquity": 39986.158838586314,
+        "pnlUsd": -13.841161413685768,
+        "totalReturn": -0.00034602903534214417,
+        "realizedPnlUsd": -13.841161413685596,
+        "feesUsd": 3.2265068426442056,
         "closedTrades": 8,
         "winningTrades": 5,
         "winRate": 0.625,
-        "profitFactor": 0.5054497369297022,
-        "avgEntryNotionalUsd": 577.2992206048772,
-        "avgEntryPctOfSleeve": 0.057729922060487715,
-        "maxDrawdown": 0.0006826255305694427,
-        "sharpeLegacy252": -0.2810843344328138,
+        "profitFactor": 0.5054497369295207,
+        "avgEntryNotionalUsd": 577.2992206047912,
+        "avgEntryPctOfSleeve": 0.057729922060479125,
+        "maxDrawdown": 0.0006824963510162553,
+        "sharpeLegacy252": -0.2810843482188532,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 3600000
           },
-          "sharpe": -1.6572515146117577,
+          "sharpe": -1.6572515958921847,
           "periodsPerYear": 8760,
           "observations": 1920
         },
@@ -3122,26 +3122,26 @@
         "endIso": "2026-12-15T13:00:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39986.156218446566,
-        "pnlUsd": -13.843781553434383,
-        "totalReturn": -0.0003460945388358596,
-        "realizedPnlUsd": -13.841161413680519,
-        "feesUsd": 3.2265068426446906,
+        "finalEquity": 39986.158838586314,
+        "pnlUsd": -13.841161413685768,
+        "totalReturn": -0.00034602903534214417,
+        "realizedPnlUsd": -13.841161413685596,
+        "feesUsd": 3.2265068426442056,
         "closedTrades": 8,
         "winningTrades": 5,
         "winRate": 0.625,
-        "profitFactor": 0.5054497369297022,
-        "avgEntryNotionalUsd": 577.2992206048772,
-        "avgEntryPctOfSleeve": 0.057729922060487715,
-        "maxDrawdown": 0.0006826255305694427,
-        "sharpeLegacy252": -0.2810843344328138,
+        "profitFactor": 0.5054497369295207,
+        "avgEntryNotionalUsd": 577.2992206047912,
+        "avgEntryPctOfSleeve": 0.057729922060479125,
+        "maxDrawdown": 0.0006824963510162553,
+        "sharpeLegacy252": -0.2810843482188532,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 3600000
           },
-          "sharpe": -1.6572515146117577,
+          "sharpe": -1.6572515958921847,
           "periodsPerYear": 8760,
           "observations": 1920
         },
@@ -3188,26 +3188,26 @@
         "endIso": "2026-12-15T13:00:00.000Z",
         "bars": 1920,
         "openingCapital": 40000,
-        "finalEquity": 39986.156218446566,
-        "pnlUsd": -13.843781553434383,
-        "totalReturn": -0.0003460945388358596,
-        "realizedPnlUsd": -13.841161413680519,
-        "feesUsd": 3.2265068426446906,
+        "finalEquity": 39986.158838586314,
+        "pnlUsd": -13.841161413685768,
+        "totalReturn": -0.00034602903534214417,
+        "realizedPnlUsd": -13.841161413685596,
+        "feesUsd": 3.2265068426442056,
         "closedTrades": 8,
         "winningTrades": 5,
         "winRate": 0.625,
-        "profitFactor": 0.5054497369297022,
-        "avgEntryNotionalUsd": 577.2992206048772,
-        "avgEntryPctOfSleeve": 0.057729922060487715,
-        "maxDrawdown": 0.0006826255305694427,
-        "sharpeLegacy252": -0.2810843344328138,
+        "profitFactor": 0.5054497369295207,
+        "avgEntryNotionalUsd": 577.2992206047912,
+        "avgEntryPctOfSleeve": 0.057729922060479125,
+        "maxDrawdown": 0.0006824963510162553,
+        "sharpeLegacy252": -0.2810843482188532,
         "sharpeCalendar365": {
           "ok": true,
           "convention": {
             "kind": "CALENDAR_365",
             "intervalMs": 3600000
           },
-          "sharpe": -1.6572515146117577,
+          "sharpe": -1.6572515958921847,
           "periodsPerYear": 8760,
           "observations": 1920
         },

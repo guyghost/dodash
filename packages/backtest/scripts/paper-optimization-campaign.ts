@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { cpus } from "node:os";
+import { cpus, tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,6 +27,7 @@ import {
 import {
 	createOrderIntent,
 	createProductId,
+	createSignal,
 	TIMEFRAME_MILLISECONDS,
 	type Candle,
 	type ProductId,
@@ -125,44 +126,66 @@ interface ManifestFile {
 	>;
 }
 
+const withWarmupGate = (
+	strategy: Strategy,
+	decisionStartAt?: number,
+): Strategy =>
+	decisionStartAt === undefined
+		? strategy
+		: Object.freeze({
+				id: strategy.id,
+				evaluate: (context) => {
+					const latest = context.candles.at(-1);
+					if (latest !== undefined && latest.start < decisionStartAt) {
+						const hold = createSignal({
+							strategyId: strategy.id,
+							productId: context.productId,
+							side: "HOLD",
+							confidence: 0,
+							suggestedSize: 0,
+							reasonCode: "WARMUP_GATE",
+						});
+						return hold.ok
+							? ({ ok: true as const, value: hold.value })
+							: ({
+									ok: false as const,
+									error: {
+										code: "INVALID_STRATEGY_SIGNAL" as const,
+										strategyId: strategy.id,
+										cause: hold.error,
+									},
+								});
+					}
+					return strategy.evaluate(context);
+				},
+			});
+
 const buildStrategyRegistry = (
 	includeBreakout: boolean,
 	allowShort: boolean,
+	decisionStartAt?: number,
 ): StrategyRegistry => {
 	const strategies: Strategy[] = [
-		withTargetSignalNotional(
-			createRsiReversionStrategy({
-				id: "rsi-reversion",
-				oversold: 30,
-				overbought: 70,
-				baseSize: 0.01,
-				maxTrendStrength: 40,
-				positionAware: true,
-				...(allowShort ? { allowShort: true } : {}),
-			}),
-			4_000,
-		),
-		withTargetSignalNotional(
-			withConfidenceCalibration(
-				createEmaCrossStrategy({
-					id: "ema-cross",
+		withWarmupGate(
+			withTargetSignalNotional(
+				createRsiReversionStrategy({
+					id: "rsi-reversion",
+					oversold: 30,
+					overbought: 70,
 					baseSize: 0.01,
+					maxTrendStrength: 40,
 					positionAware: true,
 					...(allowShort ? { allowShort: true } : {}),
 				}),
-				"POWER_QUARTER",
+				4_000,
 			),
-			4_000,
+			decisionStartAt,
 		),
-	];
-	if (includeBreakout) {
-		strategies.push(
+		withWarmupGate(
 			withTargetSignalNotional(
 				withConfidenceCalibration(
-					createBreakoutStrategy({
-						id: "breakout",
-						lookback: 20,
-						minRelativeVolume: 0.9,
+					createEmaCrossStrategy({
+						id: "ema-cross",
 						baseSize: 0.01,
 						positionAware: true,
 						...(allowShort ? { allowShort: true } : {}),
@@ -170,6 +193,28 @@ const buildStrategyRegistry = (
 					"POWER_QUARTER",
 				),
 				4_000,
+			),
+			decisionStartAt,
+		),
+	];
+	if (includeBreakout) {
+		strategies.push(
+			withWarmupGate(
+				withTargetSignalNotional(
+					withConfidenceCalibration(
+						createBreakoutStrategy({
+							id: "breakout",
+							lookback: 20,
+							minRelativeVolume: 0.9,
+							baseSize: 0.01,
+							positionAware: true,
+							...(allowShort ? { allowShort: true } : {}),
+						}),
+						"POWER_QUARTER",
+					),
+					4_000,
+				),
+				decisionStartAt,
 			),
 		);
 	}
@@ -185,6 +230,7 @@ interface ArmASpec {
 	readonly allowShort: boolean;
 	readonly passiveNextClose: boolean;
 	readonly disableFiveMinTpCap: boolean;
+	readonly atrAdaptiveMode?: boolean;
 	readonly riskBudgetEquityRatio?: number;
 	readonly maxDecisionNotional?: number;
 }
@@ -484,14 +530,35 @@ const summarizeArmASlice = (
 	};
 };
 
-const runArmAVariant = async (
+const splitIndices = (candleCount: number) => {
+	const active = candleCount - ACTIVE_WARMUP;
+	const splitIdx = ACTIVE_WARMUP + Math.floor(active * 0.6);
+	return { anchorFull: ACTIVE_WARMUP - 1, splitIdx, endIdx: candleCount - 1 };
+};
+
+const runArmASegment = async (
 	spec: ArmASpec,
 	dataset: DatasetPayload,
 	preparedByProduct: Readonly<Record<string, PreparedBacktestIndicators>>,
 	leaderByStart: Readonly<Record<number, PaperPolicyIndicators>>,
-): Promise<Readonly<Record<string, BacktestResult>>> => {
+	sliceStartIdx: number,
+	decisionIdx: number,
+	sliceEndIdx: number,
+	preparedAlreadySliced = false,
+): Promise<{
+	readonly results: Readonly<Record<string, BacktestResult>>;
+	readonly slicedProducts: Readonly<Record<string, readonly Candle[]>>;
+	readonly anchorLocalIdx: number;
+	readonly endLocalIdx: number;
+}> => {
 	const results: Record<string, BacktestResult> = {};
-	const strategies = buildStrategyRegistry(spec.includeBreakout, spec.allowShort);
+	const slicedProducts: Record<string, readonly Candle[]> = {};
+	const decisionStartAt = dataset.products["BTC-USD"]![decisionIdx]!.start;
+	const strategies = buildStrategyRegistry(
+		spec.includeBreakout,
+		spec.allowShort,
+		decisionStartAt,
+	);
 	const policyOverrides = {
 		...(spec.disableFiveMinTpCap
 			? {
@@ -499,6 +566,7 @@ const runArmAVariant = async (
 					fiveMinuteAtrTakeProfitMultipleCap: 100,
 				}
 			: {}),
+		...(spec.atrAdaptiveMode ? { atrAdaptiveMode: true } : {}),
 		...(spec.riskBudgetEquityRatio === undefined
 			? {}
 			: { riskBudgetEquityRatio: spec.riskBudgetEquityRatio }),
@@ -508,6 +576,18 @@ const runArmAVariant = async (
 	for (const productStr of PRODUCTS) {
 		const productId = createProductId(productStr);
 		if (!productId.ok) throw new Error(`Invalid product ${productStr}`);
+		const slicedCandles = dataset.products[productStr]!.slice(
+			sliceStartIdx,
+			sliceEndIdx + 1,
+		);
+		slicedProducts[productStr] = slicedCandles;
+		const fullPrepared = preparedByProduct[productStr]!;
+		const slicedPrepared: PreparedBacktestIndicators = preparedAlreadySliced
+			? fullPrepared
+			: {
+					config: fullPrepared.config,
+					snapshots: fullPrepared.snapshots.slice(sliceStartIdx, sliceEndIdx + 1),
+				};
 		const config: BacktestConfig = {
 			runId: spec.id,
 			agentId: "btc-usd--multi",
@@ -535,16 +615,21 @@ const runArmAVariant = async (
 			},
 		};
 		const res = await replayBacktest(
-			dataset.products[productStr]!,
+			slicedCandles,
 			config,
-			preparedByProduct[productStr]!,
+			slicedPrepared,
 		);
 		if (!res.ok) {
 			throw new Error(`Replay failed for ${spec.id} ${productStr}: ${JSON.stringify(res.error)}`);
 		}
 		results[productStr] = res.value;
 	}
-	return results;
+	return {
+		results,
+		slicedProducts,
+		anchorLocalIdx: decisionIdx - sliceStartIdx - 1,
+		endLocalIdx: sliceEndIdx - sliceStartIdx,
+	};
 };
 
 const runArmBP7 = (
@@ -744,8 +829,10 @@ const passesOosGate = (stats: WindowStats): { readonly ok: boolean; readonly rea
 	return { ok: reasons.length === 0, reasons };
 };
 
-const CACHE_DIR =
-	"/Users/guy/.gemini/antigravity/brain/642159cf-5872-4f72-92b3-692d884549f5/scratch/prepared-indicators";
+const CACHE_DIR = resolve(
+	process.env.DODASH_INDICATOR_CACHE_DIR ??
+		resolve(tmpdir(), "dodash-paper-optimization-indicators"),
+);
 
 const cachePathFor = (tf: string, product: string): string =>
 	resolve(CACHE_DIR, `${tf}--${product}.json`);
@@ -782,11 +869,35 @@ const runPrepareWorker = (tf: string, product: string): Promise<void> =>
 		child.on("error", rejectPromise);
 	});
 
+const PREPARE_KEYS = [
+	"FIVE_MINUTE",
+	"FIFTEEN_MINUTE",
+	"ONE_HOUR",
+	"OOS_FIFTEEN_MINUTE",
+	"OOS_ONE_HOUR",
+] as const;
+
+type PrepareKey = (typeof PREPARE_KEYS)[number];
+
+const candlesForPrepareKey = (
+	key: PrepareKey,
+	datasets: Readonly<Record<string, DatasetPayload>>,
+	product: string,
+): readonly Candle[] => {
+	if (key === "OOS_FIFTEEN_MINUTE" || key === "OOS_ONE_HOUR") {
+		const baseTf = key === "OOS_FIFTEEN_MINUTE" ? "FIFTEEN_MINUTE" : "ONE_HOUR";
+		const ds = datasets[baseTf]!;
+		const bounds = splitIndices(ds.candleCount);
+		return ds.products[product]!.slice(bounds.splitIdx - ACTIVE_WARMUP);
+	}
+	return datasets[key]!.products[product]!;
+};
+
 const prepareAllParallel = async (
 	datasets: Readonly<Record<string, DatasetPayload>>,
 ): Promise<Readonly<Record<string, Record<string, PreparedBacktestIndicators>>>> => {
-	const tasks: Array<{ readonly tf: "FIVE_MINUTE" | "FIFTEEN_MINUTE" | "ONE_HOUR"; readonly product: string }> = [];
-	for (const tf of ["FIVE_MINUTE", "FIFTEEN_MINUTE", "ONE_HOUR"] as const) {
+	const tasks: Array<{ readonly tf: PrepareKey; readonly product: string }> = [];
+	for (const tf of PREPARE_KEYS) {
 		for (const product of PRODUCTS) {
 			if (!existsSync(cachePathFor(tf, product))) {
 				tasks.push({ tf, product });
@@ -807,10 +918,10 @@ const prepareAllParallel = async (
 		await Promise.all(Array.from({ length: concurrency }, () => worker()));
 	}
 	const out: Record<string, Record<string, PreparedBacktestIndicators>> = {};
-	for (const tf of ["FIVE_MINUTE", "FIFTEEN_MINUTE", "ONE_HOUR"] as const) {
+	for (const tf of PREPARE_KEYS) {
 		const map: Record<string, PreparedBacktestIndicators> = {};
 		for (const product of PRODUCTS) {
-			map[product] = await prepareOneTask(tf, product, datasets[tf]!.products[product]!);
+			map[product] = await prepareOneTask(tf, product, candlesForPrepareKey(tf, datasets, product));
 		}
 		out[tf] = map;
 	}
@@ -829,11 +940,17 @@ const main = async (): Promise<void> => {
 
 	const args = process.argv.slice(2);
 	if (args[0] === "--prepare-one") {
-		const tf = args[1]!;
+		const key = args[1]! as PrepareKey;
 		const product = args[2]!;
-		const entry = manifest.timeframes[tf]!;
+		const baseTf =
+			key === "OOS_FIFTEEN_MINUTE"
+				? "FIFTEEN_MINUTE"
+				: key === "OOS_ONE_HOUR"
+					? "ONE_HOUR"
+					: key;
+		const entry = manifest.timeframes[baseTf]!;
 		const ds = JSON.parse(await readFile(resolve(evDir, entry.file), "utf8")) as DatasetPayload;
-		await prepareOneTask(tf, product, ds.products[product]!);
+		await prepareOneTask(key, product, candlesForPrepareKey(key, { [baseTf]: ds }, product));
 		return;
 	}
 
@@ -850,10 +967,9 @@ const main = async (): Promise<void> => {
 	const preparedByTf = await prepareAllParallel(datasets);
 	const leaderByTf: Record<string, Record<number, PaperPolicyIndicators>> = {};
 
-	for (const tf of ["FIVE_MINUTE", "FIFTEEN_MINUTE", "ONE_HOUR"] as const) {
-		const ds = datasets[tf]!;
+	for (const tf of PREPARE_KEYS) {
 		const prepMap = preparedByTf[tf]!;
-		const btcCandles = ds.products["BTC-USD"]!;
+		const btcCandles = candlesForPrepareKey(tf, datasets, "BTC-USD");
 		const btcSnaps = prepMap["BTC-USD"]!.snapshots;
 		const leaderMap: Record<number, PaperPolicyIndicators> = {};
 		for (let i = 0; i < btcCandles.length; i += 1) {
@@ -880,49 +996,36 @@ const main = async (): Promise<void> => {
 		readonly oosGate: { readonly ok: boolean; readonly reasons: readonly string[] } | null;
 	}> = [];
 
-	const splitIndices = (candleCount: number) => {
-		const active = candleCount - ACTIVE_WARMUP;
-		const splitIdx = ACTIVE_WARMUP + Math.floor(active * 0.6);
-		return { anchorFull: ACTIVE_WARMUP - 1, splitIdx, endIdx: candleCount - 1 };
-	};
-
 	const tf15Bounds = splitIndices(datasets["FIFTEEN_MINUTE"]!.candleCount);
 	const tf1hBounds = splitIndices(datasets["ONE_HOUR"]!.candleCount);
 
-	for (const spec of ARM_A_SPECS) {
-		console.log(`Running Arm A variant ${spec.id}...`);
-		const ds = datasets[spec.timeframe]!;
-		const byProduct = await runArmAVariant(
-			spec,
-			ds,
-			preparedByTf[spec.timeframe]!,
-			leaderByTf[spec.timeframe]!,
+	const summarizeSegment = (
+		name: string,
+		seg: Awaited<ReturnType<typeof runArmASegment>>,
+		intervalMs: number,
+	): WindowStats =>
+		summarizeArmASlice(
+			name,
+			seg.results,
+			seg.slicedProducts,
+			seg.anchorLocalIdx,
+			seg.endLocalIdx,
+			intervalMs,
 		);
-		const windows: WindowStats[] = [];
-		let oosAnchor: number;
-		let oosEnd: number;
 
-		if (spec.timeframe === "FIVE_MINUTE") {
-			const endIdx = ds.candleCount - 1;
-			windows.push(
-				summarizeArmASlice("5M_FULL", byProduct, ds.products, ACTIVE_WARMUP - 1, endIdx, ds.intervalMs),
-			);
-			oosAnchor = ACTIVE_WARMUP - 1;
-			oosEnd = endIdx;
-		} else {
-			const bounds = spec.timeframe === "FIFTEEN_MINUTE" ? tf15Bounds : tf1hBounds;
-			windows.push(
-				summarizeArmASlice("FULL", byProduct, ds.products, bounds.anchorFull, bounds.endIdx, ds.intervalMs),
-				summarizeArmASlice("IS", byProduct, ds.products, bounds.anchorFull, bounds.splitIdx - 1, ds.intervalMs),
-				summarizeArmASlice("OOS", byProduct, ds.products, bounds.splitIdx - 1, bounds.endIdx, ds.intervalMs),
-			);
-			oosAnchor = bounds.splitIdx - 1;
-			oosEnd = bounds.endIdx;
-		}
-
-		const anchorAt = byProduct[PRODUCTS[0]]!.equityCurve[oosAnchor]!.at;
-		const endAt = byProduct[PRODUCTS[0]]!.equityCurve[oosEnd]!.at;
-		const perProductOos: Record<string, {
+	const computePerProductStats = (
+		seg: Awaited<ReturnType<typeof runArmASegment>>,
+	): Readonly<Record<string, {
+		readonly pnlUsd: number;
+		readonly totalReturn: number;
+		readonly closedTrades: number;
+		readonly winRate: number;
+		readonly profitFactor: number | null;
+		readonly feesUsd: number;
+	}>> => {
+		const anchorAt = seg.results[PRODUCTS[0]]!.equityCurve[seg.anchorLocalIdx]!.at;
+		const endAt = seg.results[PRODUCTS[0]]!.equityCurve[seg.endLocalIdx]!.at;
+		const out: Record<string, {
 			readonly pnlUsd: number;
 			readonly totalReturn: number;
 			readonly closedTrades: number;
@@ -931,9 +1034,9 @@ const main = async (): Promise<void> => {
 			readonly feesUsd: number;
 		}> = {};
 		for (const p of PRODUCTS) {
-			const res = byProduct[p]!;
-			const aEq = res.equityCurve[oosAnchor]!.equity;
-			const eEq = res.equityCurve[oosEnd]!.equity;
+			const res = seg.results[p]!;
+			const aEq = res.equityCurve[seg.anchorLocalIdx]!.equity;
+			const eEq = res.equityCurve[seg.endLocalIdx]!.equity;
 			const trades = res.trades.filter(
 				(t) => t.fill.executedAt > anchorAt && t.fill.executedAt <= endAt,
 			);
@@ -944,7 +1047,7 @@ const main = async (): Promise<void> => {
 				closed.filter((t) => t.realizedPnl < 0).reduce((s, t) => s + t.realizedPnl, 0),
 			);
 			const ret = eEq / aEq - 1;
-			perProductOos[p] = {
+			out[p] = {
 				pnlUsd: SLEEVE_CAPITAL * ret,
 				totalReturn: ret,
 				closedTrades: closed.length,
@@ -953,13 +1056,73 @@ const main = async (): Promise<void> => {
 				feesUsd: trades.reduce((s, t) => s + t.fill.fee, 0),
 			};
 		}
+		return out;
+	};
+
+	for (const spec of ARM_A_SPECS) {
+		console.log(`Running Arm A variant ${spec.id}...`);
+		const ds = datasets[spec.timeframe]!;
+		const prepMap = preparedByTf[spec.timeframe]!;
+		const leaderMap = leaderByTf[spec.timeframe]!;
+		const windows: WindowStats[] = [];
+		let evalSeg: Awaited<ReturnType<typeof runArmASegment>>;
+
+		if (spec.timeframe === "FIVE_MINUTE") {
+			evalSeg = await runArmASegment(
+				spec,
+				ds,
+				prepMap,
+				leaderMap,
+				0,
+				ACTIVE_WARMUP,
+				ds.candleCount - 1,
+			);
+			windows.push(summarizeSegment("5M_FULL", evalSeg, ds.intervalMs));
+		} else {
+			const bounds = spec.timeframe === "FIFTEEN_MINUTE" ? tf15Bounds : tf1hBounds;
+			const fullSeg = await runArmASegment(
+				spec,
+				ds,
+				prepMap,
+				leaderMap,
+				0,
+				ACTIVE_WARMUP,
+				bounds.endIdx,
+			);
+			const isSeg = await runArmASegment(
+				spec,
+				ds,
+				prepMap,
+				leaderMap,
+				0,
+				ACTIVE_WARMUP,
+				bounds.splitIdx - 1,
+			);
+			const oosKey = `OOS_${spec.timeframe}` as const;
+			const oosSeg = await runArmASegment(
+				spec,
+				ds,
+				preparedByTf[oosKey]!,
+				leaderByTf[oosKey]!,
+				bounds.splitIdx - ACTIVE_WARMUP,
+				bounds.splitIdx,
+				bounds.endIdx,
+				true,
+			);
+			windows.push(
+				summarizeSegment("FULL", fullSeg, ds.intervalMs),
+				summarizeSegment("IS", isSeg, ds.intervalMs),
+				summarizeSegment("OOS", oosSeg, ds.intervalMs),
+			);
+			evalSeg = oosSeg;
+		}
 
 		const oosWin = windows.find((w) => w.window === "OOS") ?? null;
 		armAResults.push({
 			id: spec.id,
 			timeframe: spec.timeframe,
 			windows,
-			perProductOos,
+			perProductOos: computePerProductStats(evalSeg),
 			oosGate: oosWin === null ? null : passesOosGate(oosWin),
 		});
 	}
@@ -987,7 +1150,7 @@ const main = async (): Promise<void> => {
 		runArmBP7("B2_P7_4PAIRS_CONS", PRODUCTS, ds1d.products, { feeBps: 60, slippageBps: 2 }, p7SubWindows),
 	];
 
-	// Step 3: Sizing sensitivity on OOS for 15m and 1h variants
+	// Step 3: Sizing sensitivity on independent OOS segment (fresh $10,000 portfolio + 200-bar warmup)
 	console.log("Running Step 3 sizing sensitivity (riskBudgetEquityRatio) on OOS...");
 	const sizingRatios = [0.0006, 0.0015, 0.003, 0.005] as const;
 	const sizingBaseSpecs = ARM_A_SPECS.filter(
@@ -1013,20 +1176,18 @@ const main = async (): Promise<void> => {
 				riskBudgetEquityRatio: ratio,
 				maxDecisionNotional,
 			};
-			const byProduct = await runArmAVariant(
+			const oosKey = `OOS_${base.timeframe}` as const;
+			const oosSeg = await runArmASegment(
 				spec,
 				ds,
-				preparedByTf[base.timeframe]!,
-				leaderByTf[base.timeframe]!,
-			);
-			const oos = summarizeArmASlice(
-				"OOS",
-				byProduct,
-				ds.products,
-				bounds.splitIdx - 1,
+				preparedByTf[oosKey]!,
+				leaderByTf[oosKey]!,
+				bounds.splitIdx - ACTIVE_WARMUP,
+				bounds.splitIdx,
 				bounds.endIdx,
-				ds.intervalMs,
+				true,
 			);
+			const oos = summarizeSegment("OOS", oosSeg, ds.intervalMs);
 			sizingResults.push({
 				baseId: base.id,
 				timeframe: base.timeframe,
@@ -1038,8 +1199,72 @@ const main = async (): Promise<void> => {
 		}
 	}
 
+	// Follow-up A1: ATR-adaptive mode OOS evaluation (fresh portfolio per window)
+	console.log("Running Follow-up A1 (atrAdaptiveMode: true)...");
+	const atrSpecs: readonly ArmASpec[] = [
+		{ id: "ATR_5M_DEFAULT", timeframe: "FIVE_MINUTE", includeBreakout: true, allowShort: true, passiveNextClose: true, disableFiveMinTpCap: false, atrAdaptiveMode: true, riskBudgetEquityRatio: 0.0006, maxDecisionNotional: 2_500 },
+		{ id: "ATR_5M_R30", timeframe: "FIVE_MINUTE", includeBreakout: true, allowShort: true, passiveNextClose: true, disableFiveMinTpCap: false, atrAdaptiveMode: true, riskBudgetEquityRatio: 0.003, maxDecisionNotional: 5_000 },
+		{ id: "ATR_15M_DEFAULT", timeframe: "FIFTEEN_MINUTE", includeBreakout: true, allowShort: true, passiveNextClose: true, disableFiveMinTpCap: false, atrAdaptiveMode: true, riskBudgetEquityRatio: 0.0006, maxDecisionNotional: 2_500 },
+		{ id: "ATR_15M_NO_BRK", timeframe: "FIFTEEN_MINUTE", includeBreakout: false, allowShort: true, passiveNextClose: true, disableFiveMinTpCap: false, atrAdaptiveMode: true, riskBudgetEquityRatio: 0.0006, maxDecisionNotional: 2_500 },
+		{ id: "ATR_15M_R30", timeframe: "FIFTEEN_MINUTE", includeBreakout: true, allowShort: true, passiveNextClose: true, disableFiveMinTpCap: false, atrAdaptiveMode: true, riskBudgetEquityRatio: 0.003, maxDecisionNotional: 5_000 },
+		{ id: "ATR_1H_DEFAULT", timeframe: "ONE_HOUR", includeBreakout: true, allowShort: true, passiveNextClose: true, disableFiveMinTpCap: false, atrAdaptiveMode: true, riskBudgetEquityRatio: 0.0006, maxDecisionNotional: 2_500 },
+		{ id: "ATR_1H_NO_BRK", timeframe: "ONE_HOUR", includeBreakout: false, allowShort: true, passiveNextClose: true, disableFiveMinTpCap: false, atrAdaptiveMode: true, riskBudgetEquityRatio: 0.0006, maxDecisionNotional: 2_500 },
+		{ id: "ATR_1H_SPOT_NO_BRK", timeframe: "ONE_HOUR", includeBreakout: false, allowShort: false, passiveNextClose: true, disableFiveMinTpCap: false, atrAdaptiveMode: true, riskBudgetEquityRatio: 0.0006, maxDecisionNotional: 2_500 },
+		{ id: "ATR_1H_R15", timeframe: "ONE_HOUR", includeBreakout: true, allowShort: true, passiveNextClose: true, disableFiveMinTpCap: false, atrAdaptiveMode: true, riskBudgetEquityRatio: 0.0015, maxDecisionNotional: 5_000 },
+		{ id: "ATR_1H_R30", timeframe: "ONE_HOUR", includeBreakout: true, allowShort: true, passiveNextClose: true, disableFiveMinTpCap: false, atrAdaptiveMode: true, riskBudgetEquityRatio: 0.003, maxDecisionNotional: 5_000 },
+		{ id: "ATR_1H_R50", timeframe: "ONE_HOUR", includeBreakout: true, allowShort: true, passiveNextClose: true, disableFiveMinTpCap: false, atrAdaptiveMode: true, riskBudgetEquityRatio: 0.005, maxDecisionNotional: 5_000 },
+		{ id: "ATR_1H_NO_BRK_R30", timeframe: "ONE_HOUR", includeBreakout: false, allowShort: true, passiveNextClose: true, disableFiveMinTpCap: false, atrAdaptiveMode: true, riskBudgetEquityRatio: 0.003, maxDecisionNotional: 5_000 },
+	];
+
+	const toCompactAtr = (w: WindowStats, gateOk: boolean) => ({
+		pnl: w.pnlUsd,
+		ret: w.totalReturn,
+		closed: w.closedTrades,
+		wr: w.winRate,
+		pf: w.profitFactor,
+		dd: w.maxDrawdown,
+		sh365: w.sharpeCalendar365.ok ? w.sharpeCalendar365.sharpe : null,
+		avgEntry: w.avgEntryNotionalUsd,
+		gate: gateOk,
+	});
+
+	const atrResults = [];
+	for (const spec of atrSpecs) {
+		const ds = datasets[spec.timeframe]!;
+		const prepMap = preparedByTf[spec.timeframe]!;
+		const leaderMap = leaderByTf[spec.timeframe]!;
+		if (spec.timeframe === "FIVE_MINUTE") {
+			const fullSeg = await runArmASegment(spec, ds, prepMap, leaderMap, 0, ACTIVE_WARMUP, ds.candleCount - 1);
+			const fullWin = summarizeSegment("5M_FULL", fullSeg, ds.intervalMs);
+			atrResults.push({
+				id: spec.id,
+				tf: spec.timeframe,
+				ratio: spec.riskBudgetEquityRatio!,
+				full: toCompactAtr(fullWin, false),
+			});
+		} else {
+			const bounds = spec.timeframe === "FIFTEEN_MINUTE" ? tf15Bounds : tf1hBounds;
+			const oosKey = `OOS_${spec.timeframe}` as const;
+			const fullSeg = await runArmASegment(spec, ds, prepMap, leaderMap, 0, ACTIVE_WARMUP, bounds.endIdx);
+			const isSeg = await runArmASegment(spec, ds, prepMap, leaderMap, 0, ACTIVE_WARMUP, bounds.splitIdx - 1);
+			const oosSeg = await runArmASegment(spec, ds, preparedByTf[oosKey]!, leaderByTf[oosKey]!, bounds.splitIdx - ACTIVE_WARMUP, bounds.splitIdx, bounds.endIdx, true);
+			const fullWin = summarizeSegment("FULL", fullSeg, ds.intervalMs);
+			const isWin = summarizeSegment("IS", isSeg, ds.intervalMs);
+			const oosWin = summarizeSegment("OOS", oosSeg, ds.intervalMs);
+			atrResults.push({
+				id: spec.id,
+				tf: spec.timeframe,
+				ratio: spec.riskBudgetEquityRatio!,
+				full: toCompactAtr(fullWin, false),
+				is: toCompactAtr(isWin, false),
+				oos: toCompactAtr(oosWin, passesOosGate(oosWin).ok),
+			});
+		}
+	}
+
+	const generatedAt = new Date().toISOString();
 	const summary = {
-		generatedAt: new Date().toISOString(),
+		generatedAt,
 		protocol: "models/paper-optimization-campaign.md",
 		datasets: manifest.timeframes,
 		splits: {
@@ -1057,7 +1282,12 @@ const main = async (): Promise<void> => {
 		`${JSON.stringify(summary, null, 2)}\n`,
 		"utf8",
 	);
-	console.log("Wrote summary.json successfully.");
+	await writeFile(
+		resolve(evDir, "atr-adaptive-summary.json"),
+		`${JSON.stringify({ generatedAt, results: atrResults }, null, 2)}\n`,
+		"utf8",
+	);
+	console.log("Wrote summary.json and atr-adaptive-summary.json successfully.");
 };
 
 main().catch((err) => {

@@ -1,6 +1,6 @@
 # DoDash · Campagne comparative d’optimisation du paper trading (15 décembre 2026)
 
-**Verdict : ne pas relever le levier de risque (`riskBudgetEquityRatio`) sur l’intraday en l’état. Aucune variante `15m` ou `1h` de la politique actuelle ne franchit la porte OOS (`PF = 0,30` à `0,74`). De plus, même à `50 bps` de budget de risque, le dimensionnement reste bloqué vers `540–815 $` par le second verrou `targetSignalNotional × confidence`. Sur 5,6 ans d’historique Hyperliquid, seule la politique `target-exposure` (P7 daily) engage le capital (`35–43 %` d’exposition moyenne) avec une espérance nette positive (`+101 %` à `+127 %`).**
+**Verdict : ne pas relever le levier de risque (`riskBudgetEquityRatio`) sur l’intraday en l’état. Aucune variante `15m` ou `1h` de la politique actuelle ne franchit la porte OOS (`PF = 0,30` à `0,75`). De plus, même à `50 bps` de budget de risque, le dimensionnement reste bloqué vers `539–806 $` par le second verrou `targetSignalNotional × confidence`. Sur 5,6 ans d’historique Hyperliquid, seule la politique `target-exposure` (P7 daily) engage le capital (`35–43 %` d’exposition moyenne) avec une espérance nette positive (`+101 %` à `+127 %`).**
 
 Étude en lecture seule suivant le protocole figé [models/paper-optimization-campaign.md](../../models/paper-optimization-campaign.md) et sa revue [models/paper-optimization-campaign.review.md](../../models/paper-optimization-campaign.review.md). Aucune configuration live, machine XState de trading ni Worker Cloudflare n’a été modifié.
 
@@ -13,7 +13,7 @@ L’audit du code (`strategy-registry.ts`, `breakout.ts`, `ema-cross.ts`, `alloc
 1. **Verrou 1 — Budget de risque (`riskBudgetEquityRatio = 0.0006`) :** limite le risque par trade à `6 bps` de l’équité (`~6 $` par stop-loss), soit `~600–850 $` de notionnel pour un stop autour de `0,7–1,0 %`.
 2. **Verrou 2 — Sizing du signal (`targetSignalNotional = 4 000 $ × confidence` calibrée `POWER_QUARTER`) :** `breakout` calcule `confidence = |close - boundary| / boundary` et `ema-cross` calcule `|emaFast - emaSlow| / emaSlow`. Sur une cassure ou un croisement EMA, ces valeurs brutes valent typiquement `0,0001` à `0,003` (`1` à `30 bps`), soit `0,10` à `0,23` après exposant `1/4` (`POWER_QUARTER`). Multiplié par `4 000 $` dans `allocateSignals`, l’ordre demandé atteint rarement plus de `400–850 $`.
 
-**Preuve empirique (sensibilité OOS) :** en relevant `riskBudgetEquityRatio` de `6 bps` à `50 bps` (`50 $` de risque/trade) et `maxDecisionNotional` à `5 000 $`, le notionnel d’entrée moyen en `15m`/`1h` plafonne entre **`539 $` (`5,4 %`) et `813 $` (`8,1 %`)**, et devient strictement identique entre `30 bps` et `50 bps` sur `A1_15M_NO_BRK` et `A2_1H_NO_BRK`.
+**Preuve empirique (sensibilité OOS) :** en relevant `riskBudgetEquityRatio` de `6 bps` à `50 bps` (`50 $` de risque/trade) et `maxDecisionNotional` à `5 000 $`, le notionnel d’entrée moyen en `15m`/`1h` plafonne entre **`539 $` (`5,4 %`) et `806 $` (`8,1 %`)**, et devient strictement identique entre `30 bps` et `50 bps` sur `A1_15M_NO_BRK` (`539 $`) et `A2_1H_NO_BRK` (`566 $`).
 
 ---
 
@@ -44,28 +44,28 @@ Toutes les variantes ci-dessous (sauf `A0_5M_LEGACY`) utilisent `NEXT_PRIMARY_CL
 
 | Variante | PnL net | Rendement | Clôtures | Win rate | PF | Max DD | Sharpe 365 | Limites (fill / exp / cancel) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `A0_5M_LEGACY` (contrôle) | +88,26 $ | +0,22 % | 166 | 56,6 % | 1,32 | 0,17 % | 6,03 | n/a |
-| `A0_5M_LIVE` (référence) | **+66,55 $** | **+0,17 %** | 166 | 56,0 % | **1,24** | 0,18 % | 4,48 | 205 / 13 / 22 |
-| `A0_5M_NO_TP_CAP` | +64,35 $ | +0,16 % | 166 | 56,0 % | 1,23 | 0,18 % | 4,33 | 204 / 12 / 19 |
-| `A0_5M_NO_BRK` | +39,44 $ | +0,10 % | 65 | 60,0 % | **1,55** | **0,08 %** | 4,96 | 74 / 10 / 7 |
+| `A0_5M_LEGACY` (contrôle) | +93,64 $ | +0,23 % | 163 | 57,7 % | 1,34 | 0,17 % | 6,41 | n/a |
+| `A0_5M_LIVE` (référence) | **+71,93 $** | **+0,18 %** | 163 | 57,1 % | **1,26** | 0,18 % | 4,85 | 205 / 13 / 22 |
+| `A0_5M_NO_TP_CAP` | +69,72 $ | +0,17 % | 163 | 57,1 % | 1,25 | 0,18 % | 4,70 | 204 / 12 / 19 |
+| `A0_5M_NO_BRK` | +44,80 $ | +0,11 % | 62 | 62,9 % | **1,64** | **0,08 %** | 5,68 | 74 / 10 / 7 |
 
-- **Effet `NEXT_PRIMARY_CLOSE` :** la résolution réaliste à la clôture suivante réduit le PnL simulé de **−24,6 %** (`+88,26 $ → +66,55 $`) en raison de `13` limites expirées et `22` limites annulées par `PRIOR_STOP`.
-- **Parité avec le live sur le sous-segment 10–13 déc. :** sur les créneaux de la version déployée le 10 déc. à 16 h 50 (`15:50 UTC`), `A0_5M_LIVE` donne **`−30,95 $`** sur `26` clôtures jusqu’au 13 déc. (`12:05 UTC`) — quasi identique aux **`−30,01 $`** (`28` clôtures) observés en production dans [analyse-paper-session-2026-12-13.md](analyse-paper-session-2026-12-13.md), puis remonte à `−10,99 $` au 15 déc. (`13:25 UTC`) après `+81,92 $` gagnés entre le 29 nov. et le 10 déc.
-- **Plafond TP `105 bps` :** le désactiver (`A0_5M_NO_TP_CAP`) ne change pratiquement rien (`+64,35 $`), le trailing multi-minute (`+60 bps`) et les sorties anticipées coupant les positions avant `150 bps`.
-- **Retrait de `breakout` (`A0_5M_NO_BRK`) :** divise les transactions par `2,5`, améliore le PF à `1,55` et divise le drawdown par deux (`0,08 %`), mais réduit le profit brut sur cette courte fenêtre.
+- **Effet `NEXT_PRIMARY_CLOSE` :** la résolution réaliste à la clôture suivante réduit le PnL simulé de **−23,2 %** (`+93,64 $ → +71,93 $`) en raison de `13` limites expirées et `22` limites annulées par `PRIOR_STOP`.
+- **Parité avec le live sur le sous-segment 10–13 déc. :** sur les créneaux de la version déployée le 10 déc. à 16 h 50 (`15:50 UTC`), `A0_5M_LIVE` donne **`−30,95 $`** sur `26` clôtures jusqu’au 13 déc. (`12:05 UTC`) — quasi identique aux **`−30,01 $`** (`28` clôtures) observés en production dans [analyse-paper-session-2026-12-13.md](analyse-paper-session-2026-12-13.md).
+- **Plafond TP `105 bps` :** le désactiver (`A0_5M_NO_TP_CAP`) ne change pratiquement rien (`+69,72 $`), le trailing multi-minute (`+60 bps`) et les sorties anticipées coupant les positions avant `150 bps`.
+- **Retrait de `breakout` (`A0_5M_NO_BRK`) :** divise les transactions par `2,6`, améliore le PF à `1,64` et divise le drawdown par deux (`0,08 %`), mais réduit le profit brut sur cette courte fenêtre.
 
-### 3.2 Horizons `15m` et `1h` : IS vs OOS (porte OOS figée)
+### 3.2 Horizons `15m` et `1h` : IS vs OOS (rejeu indépendant `10 000 $/poche` + porte OOS figée)
 
 | Variante | Fenêtre | PnL net | Clôtures | Win rate | PF | Max DD | Sharpe 365 | Porte OOS |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `A1_15M_DEFAULT` | IS (`30 j`) | −140,01 $ | 95 | 38,9 % | 0,49 | 0,36 % | −9,00 | — |
-| `A1_15M_DEFAULT` | **OOS (`20 j`)** | **−119,45 $** | 61 | 36,1 % | **0,35** | 0,32 % | **−10,27** | **Échec** |
-| `A1_15M_NO_BRK` | IS (`30 j`) | −49,35 $ | 44 | 38,6 % | 0,50 | 0,15 % | −6,12 | — |
-| `A1_15M_NO_BRK` | **OOS (`20 j`)** | **−52,78 $** | 30 | 40,0 % | **0,30** | 0,14 % | **−6,42** | **Échec** |
-| `A2_1H_DEFAULT` | IS (`120 j`) | +3,65 $ | 105 | 52,4 % | 1,01 | 0,18 % | +0,08 | — |
-| `A2_1H_DEFAULT` | **OOS (`80 j`)** | **−37,10 $** | 61 | 50,8 % | **0,74** | 0,15 % | **−1,86** | **Échec** |
-| `A2_1H_NO_BRK` | IS (`120 j`) | −50,23 $ | 27 | 33,3 % | 0,31 | 0,15 % | −3,29 | — |
-| `A2_1H_NO_BRK` | **OOS (`80 j`)** | **−28,40 $** | 27 | 51,9 % | **0,61** | 0,08 % | **−2,18** | **Échec** |
+| `A1_15M_DEFAULT` | IS (`30 j`) | −140,02 $ | 95 | 38,9 % | 0,49 | 0,36 % | −9,00 | — |
+| `A1_15M_DEFAULT` | **OOS (`20 j`)** | **−119,24 $** | 61 | 36,1 % | **0,35** | 0,32 % | **−10,27** | **Échec** |
+| `A1_15M_NO_BRK` | IS (`30 j`) | −49,36 $ | 44 | 38,6 % | 0,50 | 0,15 % | −6,12 | — |
+| `A1_15M_NO_BRK` | **OOS (`20 j`)** | **−52,74 $** | 30 | 40,0 % | **0,30** | 0,14 % | **−6,42** | **Échec** |
+| `A2_1H_DEFAULT` | IS (`120 j`) | +3,62 $ | 105 | 52,4 % | 1,01 | 0,18 % | +0,08 | — |
+| `A2_1H_DEFAULT` | **OOS (`80 j`)** | **−34,85 $** | 61 | 50,8 % | **0,75** | 0,15 % | **−1,74** | **Échec** |
+| `A2_1H_NO_BRK` | IS (`120 j`) | −50,24 $ | 27 | 33,3 % | 0,31 | 0,15 % | −3,29 | — |
+| `A2_1H_NO_BRK` | **OOS (`80 j`)** | **−26,12 $** | 27 | 51,9 % | **0,63** | 0,08 % | **−2,02** | **Échec** |
 | `A2_1H_SPOT_NO_BRK` | **OOS (`80 j`)** | **−13,84 $** | 8 | 62,5 % | **0,51** | 0,07 % | **−1,66** | **Échec** |
 
 Benchmarks Buy-and-Hold 4 paires sur ces fenêtres : `15m OOS` **`−17,65 %` (`−7 061,22 $`)** ; `1h IS` **`+29,06 %` (`+11 623,73 $`)** ; `1h OOS` **`−49,50 %` (`−19 798,65 $`)**.
@@ -78,15 +78,15 @@ Benchmarks Buy-and-Hold 4 paires sur ces fenêtres : `15m OOS` **`−17,65 %` (`
 
 | Variante OOS | Ratio SL (`bps`) | Plafond `maxDecisionNotional` | Notionnel entrée moy. | PnL OOS | PF | Max DD | Sharpe 365 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `A1_15M_DEFAULT` | 6 | 2 500 $ | 505 $ (5,0 %) | −119,45 $ | 0,35 | 0,32 % | −10,27 |
-| `A1_15M_DEFAULT` | 15 | 5 000 $ | 728 $ (7,3 %) | −143,14 $ | 0,46 | 0,40 % | −7,05 |
-| `A1_15M_DEFAULT` | 30 | 5 000 $ | 770 $ (7,7 %) | −161,59 $ | 0,47 | 0,44 % | −7,06 |
-| `A1_15M_DEFAULT` | 50 | 5 000 $ | 778 $ (7,8 %) | −184,45 $ | 0,43 | 0,50 % | −7,80 |
-| `A2_1H_DEFAULT` | 6 | 2 500 $ | 433 $ (4,3 %) | −37,10 $ | 0,74 | 0,15 % | −1,86 |
-| `A2_1H_DEFAULT` | 15 | 5 000 $ | 669 $ (6,7 %) | −70,81 $ | 0,70 | 0,23 % | −1,92 |
-| `A2_1H_DEFAULT` | 30 | 5 000 $ | 801 $ (8,0 %) | −99,45 $ | 0,67 | 0,30 % | −2,01 |
-| `A2_1H_DEFAULT` | 50 | 5 000 $ | 813 $ (8,1 %) | −107,66 $ | 0,65 | 0,32 % | −2,12 |
-| `A2_1H_NO_BRK` | 6 → 50 | 2 500 → 5 000 $ | 428 → 572 $ | −28,40 → −49,28 $ | 0,61 → 0,55 | 0,08 → 0,14 % | −2,18 → −2,78 |
+| `A1_15M_DEFAULT` | 6 | 2 500 $ | 506 $ (5,1 %) | −119,24 $ | 0,35 | 0,32 % | −10,27 |
+| `A1_15M_DEFAULT` | 15 | 5 000 $ | 728 $ (7,3 %) | −142,73 $ | 0,46 | 0,40 % | −7,06 |
+| `A1_15M_DEFAULT` | 30 | 5 000 $ | 770 $ (7,7 %) | −160,81 $ | 0,47 | 0,44 % | −7,07 |
+| `A1_15M_DEFAULT` | 50 | 5 000 $ | 778 $ (7,8 %) | −183,41 $ | 0,43 | 0,50 % | −7,80 |
+| `A2_1H_DEFAULT` | 6 | 2 500 $ | 433 $ (4,3 %) | −34,85 $ | 0,75 | 0,15 % | −1,74 |
+| `A2_1H_DEFAULT` | 15 | 5 000 $ | 664 $ (6,6 %) | −68,47 $ | 0,71 | 0,23 % | −1,85 |
+| `A2_1H_DEFAULT` | 30 | 5 000 $ | 795 $ (7,9 %) | −97,16 $ | 0,67 | 0,30 % | −1,97 |
+| `A2_1H_DEFAULT` | 50 | 5 000 $ | 806 $ (8,1 %) | −105,02 $ | 0,65 | 0,32 % | −2,07 |
+| `A2_1H_NO_BRK` | 6 → 50 | 2 500 → 5 000 $ | 428 → 566 $ | −26,12 → −46,70 $ | 0,63 → 0,56 | 0,08 → 0,13 % | −2,02 → −2,65 |
 
 **Conclusion Step 3 :** augmenter le budget de risque sans edge OOS positif détruit proportionnellement du capital ; **aucune augmentation de `riskBudgetEquityRatio` n’est validée**.
 
@@ -126,20 +126,20 @@ Conformément aux modèles [models/paper-signal-policy.md](../../models/paper-si
 
 | Variante (`atrAdaptiveMode: true`) | Ratio SL | Fenêtre | PnL net | Clôtures | Win rate | PF | Max DD | Sharpe 365 | Entrée moy. | Porte OOS |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `ATR_5M_DEFAULT` | `6 bps` | `5m` récente | +24,31 $ | 192 | 55,7 % | 1,05 | 0,33 % | +1,00 | 957 $ | Non applicable |
-| `ATR_5M_R30` | `30 bps` | `5m` récente | +192,35 $ | 192 | 55,7 % | 1,11 | 1,01 % | +2,26 | **3 162 $** | Non applicable |
-| `ATR_15M_DEFAULT` | `6 bps` | IS / **OOS** | −179,69 $ / **−163,92 $** | 117 / **83** | 39,3 / **37,3 %** | 0,59 / **0,46** | 0,43 % | −9,82 | 799 / **619 $** | **Échec** |
-| `ATR_15M_NO_BRK` | `6 bps` | IS / **OOS** | −80,45 $ / **−99,33 $** | 56 / **41** | 37,5 / **36,6 %** | 0,60 / **0,36** | 0,27 % | −8,67 | 814 / **618 $** | **Échec** |
-| `ATR_15M_R30` | `30 bps` | IS / **OOS** | −729,97 $ / **−653,87 $** | 117 / **83** | 39,3 / **37,3 %** | 0,59 / **0,51** | 1,75 % | −8,35 | 3 063 / **2 570 $** | **Échec** |
-| `ATR_1H_DEFAULT` | `6 bps` | IS / **OOS** | +55,50 $ / **−99,02 $** | 148 / **95** | 50,7 / **45,3 %** | 1,13 / **0,69** | 0,25 % | −3,07 | 566 / **464 $** | **Échec** |
-| `ATR_1H_NO_BRK` | `6 bps` | IS / **OOS** | −110,63 $ / **−73,79 $** | 52 / **44** | 34,6 / **40,9 %** | 0,41 / **0,54** | 0,22 % | −3,50 | 582 / **457 $** | **Échec** |
-| `ATR_1H_SPOT_NO_BRK` | `6 bps` | IS / **OOS** | −121,74 $ / **−93,57 $** | 16 / **11** | 50,0 / **54,5 %** | 0,54 / **0,53** | 0,49 % | −1,73 | **2 500 $** | **Échec** |
-| `ATR_1H_R15` | `15 bps` | IS / **OOS** | +138,46 $ / **−250,50 $** | 148 / **95** | 50,7 / **45,3 %** | 1,13 / **0,68** | 0,63 % | −3,12 | 1 416 / **1 159 $** | **Échec** |
-| `ATR_1H_R30` | `30 bps` | IS / **OOS** | +191,14 $ / **−484,64 $** | 148 / **95** | 50,7 / **45,3 %** | 1,10 / **0,67** | 1,22 % | −3,17 | 2 447 / **2 072 $** | **Échec** |
-| `ATR_1H_R50` | `50 bps` | IS / **OOS** | +153,77 $ / **−760,11 $** | 148 / **95** | 50,7 / **45,3 %** | 1,06 / **0,65** | 1,91 % | −3,40 | 3 035 / **2 818 $** | **Échec** |
-| `ATR_1H_NO_BRK_R30` | `30 bps` | IS / **OOS** | −539,52 $ / **−346,24 $** | 52 / **44** | 34,6 / **40,9 %** | 0,38 / **0,56** | 1,05 % | −3,36 | 2 489 / **2 150 $** | **Échec** |
+| `ATR_5M_DEFAULT` | `6 bps` | `5m` récente | +38,07 $ | 189 | 56,6 % | 1,07 | 0,33 % | +1,57 | 958 $ | Non applicable |
+| `ATR_5M_R30` | `30 bps` | `5m` récente | +234,01 $ | 189 | 56,6 % | 1,13 | 1,01 % | +2,75 | **3 163 $** | Non applicable |
+| `ATR_15M_DEFAULT` | `6 bps` | IS / **OOS** | −179,71 $ / **−163,94 $** | 117 / **83** | 39,3 / **37,3 %** | 0,59 / **0,46** | 0,43 % | −9,83 | 799 / **622 $** | **Échec** |
+| `ATR_15M_NO_BRK` | `6 bps` | IS / **OOS** | −80,45 $ / **−99,42 $** | 56 / **41** | 37,5 / **36,6 %** | 0,60 / **0,36** | 0,27 % | −8,68 | 813 / **619 $** | **Échec** |
+| `ATR_15M_R30` | `30 bps` | IS / **OOS** | −729,79 $ / **−645,73 $** | 117 / **83** | 39,3 / **37,3 %** | 0,59 / **0,51** | 1,73 % | −8,30 | 3 062 / **2 594 $** | **Échec** |
+| `ATR_1H_DEFAULT` | `6 bps` | IS / **OOS** | +62,78 $ / **−100,67 $** | 146 / **95** | 50,7 / **45,3 %** | 1,15 / **0,68** | 0,25 % | −3,11 | 567 / **468 $** | **Échec** |
+| `ATR_1H_NO_BRK` | `6 bps` | IS / **OOS** | −103,34 $ / **−75,55 $** | 50 / **44** | 34,0 / **40,9 %** | 0,42 / **0,54** | 0,22 % | −3,58 | 584 / **470 $** | **Échec** |
+| `ATR_1H_SPOT_NO_BRK` | `6 bps` | IS / **OOS** | −121,72 $ / **−93,27 $** | 16 / **11** | 50,0 / **54,5 %** | 0,54 / **0,53** | 0,49 % | −1,73 | **2 500 $** | **Échec** |
+| `ATR_1H_R15` | `15 bps` | IS / **OOS** | +156,40 $ / **−254,96 $** | 146 / **95** | 50,7 / **45,3 %** | 1,15 / **0,68** | 0,64 % | −3,17 | 1 417 / **1 166 $** | **Échec** |
+| `ATR_1H_R30` | `30 bps` | IS / **OOS** | +227,01 $ / **−487,40 $** | 146 / **95** | 50,7 / **45,3 %** | 1,12 / **0,67** | 1,22 % | −3,18 | 2 447 / **2 078 $** | **Échec** |
+| `ATR_1H_R50` | `50 bps` | IS / **OOS** | +195,24 $ / **−762,31 $** | 146 / **95** | 50,7 / **45,3 %** | 1,07 / **0,65** | 1,91 % | −3,39 | 3 037 / **2 821 $** | **Échec** |
+| `ATR_1H_NO_BRK_R30` | `30 bps` | IS / **OOS** | −503,83 $ / **−350,37 $** | 50 / **44** | 34,0 / **40,9 %** | 0,39 / **0,55** | 1,05 % | −3,39 | 2 491 / **2 201 $** | **Échec** |
 
 **Enseignements A1 :**
-1. **Verrou de dimensionnement levé sur le plan mécanique :** le notionnel moyen d’entrée grimpe jusqu’à **`3 162 $` (`ATR_5M_R30`)** et **`2 818 $` en OOS `1h` (`ATR_1H_R50`)**, contre `505–813 $` auparavant.
-2. **Signal intraday insuffisant en tendance baissière OOS :** en `1h` IS (marché haussier `+29,06 %`), `ATR_1H_DEFAULT` / `R15` / `R30` / `R50` sont positifs (`PF = 1,06–1,13`), mais en OOS baissier (`−49,50 %`) toutes les variantes `15m` et `1h` restent sous `PF = 0,69` (`gate = false`). Même en `5m` récente, `ATR_5M_DEFAULT` fait moins bien que le baseline (`+24,31 $`, `PF = 1,05` vs `+66,55 $`, `PF = 1,24`).
+1. **Verrou de dimensionnement levé sur le plan mécanique :** le notionnel moyen d’entrée grimpe jusqu’à **`3 163 $` (`ATR_5M_R30`)** et **`2 821 $` en OOS `1h` (`ATR_1H_R50`)**, contre `506–806 $` auparavant.
+2. **Signal intraday insuffisant en tendance baissière OOS :** en `1h` IS (marché haussier `+29,06 %`), `ATR_1H_DEFAULT` / `R15` / `R30` / `R50` sont positifs (`PF = 1,07–1,15`), mais en OOS baissier (`−49,50 %`) toutes les variantes `15m` et `1h` restent sous `PF = 0,68` (`gate = false`). Même en `5m` récente, `ATR_5M_DEFAULT` fait moins bien que le baseline (`+38,07 $`, `PF = 1,07` vs `+71,93 $`, `PF = 1,26`).
 3. **Décision de gating :** laisser `atrAdaptiveMode: false` (opt-in strict) sur `btc-usd--multi` et ne pas augmenter `riskBudgetEquityRatio`. Le déploiement de capital à fort rendement risque/rendement relève de la voie parallèle **P7 daily (`p7-daily--multi`)**.
