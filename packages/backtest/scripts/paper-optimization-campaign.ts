@@ -509,7 +509,7 @@ const summarizeArmASlice = (
 		closedTrades: closed.length,
 		winningTrades: wins.length,
 		winRate: closed.length === 0 ? 0 : wins.length / closed.length,
-		profitFactor: grossLoss === 0 ? (grossProfit > 0 ? null : null) : grossProfit / grossLoss,
+		profitFactor: grossLoss === 0 ? null : grossProfit / grossLoss,
 		avgEntryNotionalUsd,
 		avgEntryPctOfSleeve:
 			avgEntryNotionalUsd === null ? null : avgEntryNotionalUsd / SLEEVE_CAPITAL,
