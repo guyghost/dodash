@@ -1,0 +1,944 @@
+{
+  "agent": "btc-usd--multi",
+  "reviewedCommit": "3dddbee862bb32359280780b35ee996e9c43e435",
+  "buildSha": "unknown",
+  "deployments": [
+    {
+      "name": "dodash-paper-agent",
+      "at": "2026-12-10T15:50:14.459251Z",
+      "version_id": "9ab41837-9920-41ab-8390-26c9c263b80c",
+      "percentage": 100,
+      "bindings": [
+        {
+          "key": "AI_TREND_TIMEFRAME",
+          "type": "plain_text",
+          "value": "ONE_DAY"
+        },
+        {
+          "key": "AI_TREND_V2",
+          "type": "plain_text",
+          "value": "true"
+        },
+        {
+          "key": "HYPERLIQUID_PERP_TRADING_ENABLED",
+          "type": "plain_text",
+          "value": "false"
+        },
+        {
+          "key": "LIVE_TRADING_ENABLED",
+          "type": "plain_text",
+          "value": "false"
+        },
+        {
+          "key": "MARKET_DATA",
+          "type": "service",
+          "value": "dodash-paper-mcp-market-data"
+        },
+        {
+          "key": "TRADING_AGENT",
+          "type": "durable_object_namespace"
+        },
+        {
+          "key": "TRADING_TELEMETRY",
+          "type": "analytics_engine",
+          "value": "dodash_paper_trading"
+        }
+      ]
+    },
+    {
+      "name": "dodash-paper-mcp-market-data",
+      "at": "2026-12-10T15:49:58.056547Z",
+      "version_id": "58d7c1af-fdc3-4e6d-a868-b1ab74aa0ac0",
+      "percentage": 100,
+      "bindings": [
+        {
+          "key": "COINBASE_API_BASE_URL",
+          "type": "plain_text",
+          "value": "https://api.coinbase.com"
+        },
+        {
+          "key": "MARKET_CACHE",
+          "type": "kv_namespace"
+        },
+        {
+          "key": "MARKET_CACHE_TTL_SECONDS",
+          "type": "plain_text",
+          "value": "300"
+        }
+      ]
+    },
+    {
+      "name": "dodash-paper-dashboard-api",
+      "at": "2026-12-10T15:50:38.14934Z",
+      "version_id": "522875a6-7141-4fb4-9de8-1846e98d6026",
+      "percentage": 100,
+      "bindings": [
+        {
+          "key": "AGENT_SERVICE",
+          "type": "service",
+          "value": "dodash-paper-agent"
+        },
+        {
+          "key": "PUBLIC_READ_ONLY",
+          "type": "plain_text",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "name": "dodash-paper-dashboard",
+      "at": "2026-12-10T15:51:03.63065Z",
+      "version_id": "5a01660e-0dfe-4553-88a8-44b589b7a95e",
+      "percentage": 100,
+      "bindings": [
+        {
+          "key": "ASSETS",
+          "type": "assets"
+        },
+        {
+          "key": "AUTH_RATE_LIMITER",
+          "type": "ratelimit"
+        },
+        {
+          "key": "DASHBOARD_API",
+          "type": "service",
+          "value": "dodash-paper-dashboard-api"
+        }
+      ]
+    }
+  ],
+  "fromInclusiveMs": 1796917814459,
+  "toExclusiveMs": 1797163560000,
+  "configuration": {
+    "executionMode": "paper",
+    "timeframe": "FIVE_MINUTE",
+    "strategyIds": [
+      "breakout",
+      "ema-cross",
+      "rsi-reversion"
+    ],
+    "strategyOptions": {
+      "positionAware": true,
+      "maxTrendStrength": 40,
+      "minRelativeVolume": 0.9
+    },
+    "executionStyle": "LIMIT_PASSIVE",
+    "intervalSeconds": 300,
+    "maxMarketStalenessMs": 360000,
+    "executionPriceMaxDivergenceBps": 200,
+    "candleLimit": 200,
+    "initialCapital": 10000,
+    "maxDecisionNotional": 2500,
+    "minNetQuantity": 0.000001,
+    "sizingPolicy": {
+      "type": "TARGET_SIGNAL_NOTIONAL",
+      "targetSignalNotional": 4000,
+      "confidenceCalibration": "POWER_QUARTER"
+    },
+    "indicators": {
+      "rsiPeriod": 14,
+      "emaFastPeriod": 9,
+      "emaSlowPeriod": 21,
+      "atrPeriod": 14,
+      "historicalVolatilityPeriod": 20,
+      "momentumPeriod": 10,
+      "returnPeriods": [
+        1,
+        5,
+        20
+      ],
+      "vwapPeriod": 20,
+      "relativeVolumePeriod": 20,
+      "volumeSpikeThreshold": 2,
+      "volumeTrendPeriod": 20,
+      "trendStrengthPeriod": 14,
+      "rsiMode": "WILDER",
+      "adxWarmupMultiplier": 2
+    },
+    "broker": {
+      "feeBps": 6,
+      "slippageBps": 2,
+      "makerFeeBps": 1
+    },
+    "portfolioRisk": {
+      "maxGrossExposure": 40000,
+      "maxDailyLoss": 2000
+    },
+    "products": [
+      {
+        "productId": "BTC-USD",
+        "risk": {
+          "maxOrderNotional": 2500,
+          "maxPositionNotional": 10000,
+          "maxGrossExposure": 20000,
+          "maxDailyLoss": 1000,
+          "cooldownMs": 300000,
+          "stopLossBps": 50,
+          "takeProfitBps": 150,
+          "atrStopLossMultiple": 1.8,
+          "atrTakeProfitMultiple": 3.5
+        }
+      },
+      {
+        "productId": "ETH-USD",
+        "risk": {
+          "maxOrderNotional": 2500,
+          "maxPositionNotional": 10000,
+          "maxGrossExposure": 20000,
+          "maxDailyLoss": 1000,
+          "cooldownMs": 300000,
+          "stopLossBps": 50,
+          "takeProfitBps": 150,
+          "atrStopLossMultiple": 1.8,
+          "atrTakeProfitMultiple": 3.5
+        }
+      },
+      {
+        "productId": "SOL-USD",
+        "risk": {
+          "maxOrderNotional": 2500,
+          "maxPositionNotional": 10000,
+          "maxGrossExposure": 20000,
+          "maxDailyLoss": 1000,
+          "cooldownMs": 300000,
+          "stopLossBps": 50,
+          "takeProfitBps": 150,
+          "atrStopLossMultiple": 1.8,
+          "atrTakeProfitMultiple": 3.5
+        }
+      },
+      {
+        "productId": "XRP-USD",
+        "risk": {
+          "maxOrderNotional": 2500,
+          "maxPositionNotional": 10000,
+          "maxGrossExposure": 20000,
+          "maxDailyLoss": 1000,
+          "cooldownMs": 300000,
+          "stopLossBps": 50,
+          "takeProfitBps": 150,
+          "atrStopLossMultiple": 1.8,
+          "atrTakeProfitMultiple": 3.5
+        }
+      }
+    ]
+  },
+  "openingBalances": [
+    {
+      "productId": "BTC-USD",
+      "cash": 9781.489809114433,
+      "positionQuantity": 0,
+      "averagePrice": 0
+    },
+    {
+      "productId": "ETH-USD",
+      "cash": 9893.924733080745,
+      "positionQuantity": 0,
+      "averagePrice": 0
+    },
+    {
+      "productId": "SOL-USD",
+      "cash": 9959.084950108067,
+      "positionQuantity": 0,
+      "averagePrice": 0
+    },
+    {
+      "productId": "XRP-USD",
+      "cash": 10035.681418210497,
+      "positionQuantity": 0,
+      "averagePrice": 0
+    }
+  ],
+  "endingBook": [
+    {
+      "productId": "BTC-USD",
+      "cash": 9761.189379459252,
+      "positionQuantity": 0,
+      "averagePrice": 0
+    },
+    {
+      "productId": "ETH-USD",
+      "cash": 9881.264726514295,
+      "positionQuantity": 0,
+      "averagePrice": 0
+    },
+    {
+      "productId": "SOL-USD",
+      "cash": 9960.481090547171,
+      "positionQuantity": 0,
+      "averagePrice": 0
+    },
+    {
+      "productId": "XRP-USD",
+      "cash": 10037.235601013905,
+      "positionQuantity": 0,
+      "averagePrice": 0
+    }
+  ],
+  "sinceReset": {
+    "at": 1794997785339,
+    "products": [
+      {
+        "p": "BTC-USD",
+        "n": 340,
+        "f": 686,
+        "closed": 340,
+        "flips": 0,
+        "wins": 158,
+        "net": -238.81062054074755,
+        "gain": 302.0636525641603,
+        "loss": -540.8742731049078,
+        "fees": 73.34579479889385
+      },
+      {
+        "p": "ETH-USD",
+        "n": 316,
+        "f": 639,
+        "closed": 316,
+        "flips": 0,
+        "wins": 159,
+        "net": -118.73527348570497,
+        "gain": 380.5290677207977,
+        "loss": -499.26434120650265,
+        "fees": 63.68471591711765
+      },
+      {
+        "p": "SOL-USD",
+        "n": 352,
+        "f": 711,
+        "closed": 352,
+        "flips": 0,
+        "wins": 185,
+        "net": -39.518909452828666,
+        "gain": 470.51425658424523,
+        "loss": -510.0331660370739,
+        "fees": 71.56390251959809
+      },
+      {
+        "p": "XRP-USD",
+        "n": 340,
+        "f": 689,
+        "closed": 340,
+        "flips": 0,
+        "wins": 174,
+        "net": 37.23560101390467,
+        "gain": 500.76564606776446,
+        "loss": -463.5300450538598,
+        "fees": 70.49543871529121
+      }
+    ],
+    "byExitDateUTC": [
+      {
+        "day": "2026-11-18",
+        "wins": 67,
+        "n": 217,
+        "net": -124.18930336797894,
+        "fee": 44.76175863802894
+      },
+      {
+        "day": "2026-11-19",
+        "wins": 168,
+        "n": 303,
+        "net": -118.24203363196102,
+        "fee": 46.68314522588514
+      },
+      {
+        "day": "2026-11-20",
+        "wins": 150,
+        "n": 254,
+        "net": -9.52626266598054,
+        "fee": 29.26636695191535
+      },
+      {
+        "day": "2026-11-21",
+        "wins": 61,
+        "n": 115,
+        "net": 29.99904730842536,
+        "fee": 15.157789559848638
+      },
+      {
+        "day": "2026-11-22",
+        "wins": 17,
+        "n": 38,
+        "net": -19.767096694858992,
+        "fee": 12.19675249685584
+      },
+      {
+        "day": "2026-11-23",
+        "wins": 22,
+        "n": 46,
+        "net": -18.092824704015584,
+        "fee": 17.5139501450075
+      },
+      {
+        "day": "2026-11-24",
+        "wins": 20,
+        "n": 44,
+        "net": -40.8250362012659,
+        "fee": 13.73051296558973
+      },
+      {
+        "day": "2026-11-25",
+        "wins": 14,
+        "n": 26,
+        "net": 14.109588709834497,
+        "fee": 6.2204301201426615
+      },
+      {
+        "day": "2026-11-26",
+        "wins": 9,
+        "n": 23,
+        "net": -14.329859379729896,
+        "fee": 6.230667530125333
+      },
+      {
+        "day": "2026-11-27",
+        "wins": 11,
+        "n": 22,
+        "net": 4.578083919837809,
+        "fee": 6.3026304481122315
+      },
+      {
+        "day": "2026-11-28",
+        "wins": 15,
+        "n": 23,
+        "net": 3.497655441842653,
+        "fee": 5.191605468214205
+      },
+      {
+        "day": "2026-11-29",
+        "wins": 6,
+        "n": 15,
+        "net": -17.11023606494018,
+        "fee": 4.6505239719340645
+      },
+      {
+        "day": "2026-11-30",
+        "wins": 14,
+        "n": 25,
+        "net": -8.810583631160625,
+        "fee": 8.269021347981363
+      },
+      {
+        "day": "2026-12-01",
+        "wins": 11,
+        "n": 23,
+        "net": -10.034240280765516,
+        "fee": 7.874611487999899
+      },
+      {
+        "day": "2026-12-02",
+        "wins": 6,
+        "n": 17,
+        "net": -29.58352912429291,
+        "fee": 6.805593088743366
+      },
+      {
+        "day": "2026-12-03",
+        "wins": 3,
+        "n": 7,
+        "net": 1.32024647021899,
+        "fee": 1.8962524169891979
+      },
+      {
+        "day": "2026-12-04",
+        "wins": 10,
+        "n": 18,
+        "net": -4.9201509794784215,
+        "fee": 5.796804412440005
+      },
+      {
+        "day": "2026-12-05",
+        "wins": 14,
+        "n": 23,
+        "net": 8.496491342277295,
+        "fee": 6.174450629026521
+      },
+      {
+        "day": "2026-12-06",
+        "wins": 17,
+        "n": 22,
+        "net": 18.75543670771549,
+        "fee": 7.5449061729281715
+      },
+      {
+        "day": "2026-12-07",
+        "wins": 13,
+        "n": 20,
+        "net": -5.627736100286711,
+        "fee": 6.216014938259501
+      },
+      {
+        "day": "2026-12-08",
+        "wins": 5,
+        "n": 17,
+        "net": -21.401755718094137,
+        "fee": 4.631986885905807
+      },
+      {
+        "day": "2026-12-09",
+        "wins": 9,
+        "n": 14,
+        "net": 24.682562172447433,
+        "fee": 3.8690616069608312
+      },
+      {
+        "day": "2026-12-10",
+        "wins": 6,
+        "n": 9,
+        "net": 11.71101514885413,
+        "fee": 2.2924822627534507
+      },
+      {
+        "day": "2026-12-11",
+        "wins": 0,
+        "n": 9,
+        "net": -33.94680019699081,
+        "fee": 3.7444114400111133
+      },
+      {
+        "day": "2026-12-12",
+        "wins": 5,
+        "n": 14,
+        "net": -9.075447947439898,
+        "fee": 5.012505454902334
+      },
+      {
+        "day": "2026-12-13",
+        "wins": 3,
+        "n": 4,
+        "net": 8.503567002409909,
+        "fee": 1.0556162843396029
+      }
+    ],
+    "fillBalanceChecks": [
+      {
+        "p": "BTC-USD",
+        "net": -238.81062054073828,
+        "qty": 6.938893903907228e-18,
+        "n": 686,
+        "cash_jumps": 0,
+        "qty_jumps": 0,
+        "biggest": 9.094947017729282e-13,
+        "first_pnl": 1795614600898,
+        "missing": 254
+      },
+      {
+        "p": "ETH-USD",
+        "net": -118.73527348571724,
+        "qty": -2.7755575615628914e-16,
+        "n": 639,
+        "cash_jumps": 0,
+        "qty_jumps": 0,
+        "biggest": 9.094947017729282e-13,
+        "first_pnl": 1795613403514,
+        "missing": 241
+      },
+      {
+        "p": "SOL-USD",
+        "net": -39.518909452832645,
+        "qty": 1.7763568394002505e-15,
+        "n": 711,
+        "cash_jumps": 0,
+        "qty_jumps": 0,
+        "biggest": 9.094947017729282e-13,
+        "first_pnl": 1795613105619,
+        "missing": 268
+      },
+      {
+        "p": "XRP-USD",
+        "net": 37.235601013921155,
+        "qty": -2.842170943040401e-14,
+        "n": 689,
+        "cash_jumps": 0,
+        "qty_jumps": 0,
+        "biggest": 9.094947017729282e-13,
+        "first_pnl": 1795606807930,
+        "missing": 269
+      }
+    ]
+  },
+  "observability": {
+    "source": "Workers Logs",
+    "sampling": 1,
+    "decisionBarsBySource": [
+      [
+        "hyperliquid ⬤ XRP-USD",
+        819
+      ],
+      [
+        "hyperliquid ⬤ ETH-USD",
+        819
+      ],
+      [
+        "hyperliquid ⬤ BTC-USD",
+        819
+      ],
+      [
+        "hyperliquid ⬤ SOL-USD",
+        819
+      ]
+    ],
+    "cycleLogCount": 3280,
+    "sessionRowsByOutcome": [
+      {
+        "product_id": "BTC-USD",
+        "n": 100,
+        "first": 1797133500219,
+        "last": 1797163500013,
+        "outcome": "NO_ACTION"
+      },
+      {
+        "product_id": "BTC-USD",
+        "n": 24,
+        "first": 1796979600342,
+        "last": 1797138300263,
+        "outcome": "ORDER_CONFIRMED"
+      },
+      {
+        "product_id": "ETH-USD",
+        "n": 99,
+        "first": 1797133502882,
+        "last": 1797163502660,
+        "outcome": "NO_ACTION"
+      },
+      {
+        "product_id": "ETH-USD",
+        "n": 16,
+        "first": 1796967603029,
+        "last": 1797158102650,
+        "outcome": "ORDER_CONFIRMED"
+      },
+      {
+        "product_id": "SOL-USD",
+        "n": 100,
+        "first": 1797133205723,
+        "last": 1797163505167,
+        "outcome": "NO_ACTION"
+      },
+      {
+        "product_id": "SOL-USD",
+        "n": 8,
+        "first": 1797032105451,
+        "last": 1797151505652,
+        "outcome": "ORDER_CONFIRMED"
+      },
+      {
+        "product_id": "XRP-USD",
+        "n": 102,
+        "first": 1797133208410,
+        "last": 1797163507421,
+        "outcome": "NO_ACTION"
+      },
+      {
+        "product_id": "XRP-USD",
+        "n": 8,
+        "first": 1796942408593,
+        "last": 1797109507752,
+        "outcome": "ORDER_CONFIRMED"
+      }
+    ],
+    "aiUnavailable": 6552,
+    "aiV1ProviderErrors": 3276,
+    "aiV2Failures": 3276,
+    "latestAiRecordMs": 1795046409337,
+    "aiRows": 16,
+    "logMarketFailures": [
+      "timestampMs",
+      "productId",
+      "phase",
+      "admission",
+      "closeMs",
+      "outcome"
+    ],
+    "marketFailures": [
+      [
+        1797062799457,
+        "XRP-USD",
+        "waiting",
+        "ADMITTED",
+        1797062700000,
+        "NO_ACTION"
+      ],
+      [
+        1797062795909,
+        "SOL-USD",
+        "waiting",
+        "ADMITTED",
+        1797062700000,
+        "NO_ACTION"
+      ],
+      [
+        1797062795395,
+        "ETH-USD",
+        "waiting",
+        "ADMITTED",
+        1797062700000,
+        "NO_ACTION"
+      ],
+      [
+        1797062761378,
+        "BTC-USD",
+        "waiting",
+        "ADMITTED",
+        1797062700000,
+        "NO_ACTION"
+      ],
+      [
+        1797062738260,
+        "XRP-USD",
+        "retryingMarketData",
+        "UNOBSERVED",
+        null,
+        "RUNNING"
+      ],
+      [
+        1797062725745,
+        "SOL-USD",
+        "retryingMarketData",
+        "UNOBSERVED",
+        null,
+        "RUNNING"
+      ],
+      [
+        1797062713257,
+        "ETH-USD",
+        "retryingMarketData",
+        "UNOBSERVED",
+        null,
+        "RUNNING"
+      ],
+      [
+        1797062700767,
+        "BTC-USD",
+        "retryingMarketData",
+        "UNOBSERVED",
+        null,
+        "RUNNING"
+      ]
+    ],
+    "logEntryGuards": [
+      "timestampMs",
+      "productId",
+      "outcome",
+      "divergenceBps",
+      "thresholdBps"
+    ],
+    "entryGuards": [
+      [
+        1797156603420,
+        "ETH-USD",
+        "PASSED",
+        0.06753562504214834,
+        200
+      ],
+      [
+        1797147306318,
+        "SOL-USD",
+        "PASSED",
+        2.7503695809121322,
+        200
+      ],
+      [
+        1797131101458,
+        "BTC-USD",
+        "PASSED",
+        0.40642781216721685,
+        200
+      ],
+      [
+        1797125704212,
+        "ETH-USD",
+        "PASSED",
+        3.342200395607456,
+        200
+      ],
+      [
+        1797114605723,
+        "ETH-USD",
+        "PASSED",
+        1.0883613359625501,
+        200
+      ],
+      [
+        1797114601677,
+        "BTC-USD",
+        "PASSED",
+        0.8770289087019482,
+        200
+      ],
+      [
+        1797099605364,
+        "ETH-USD",
+        "PASSED",
+        0.8231581835650861,
+        200
+      ],
+      [
+        1797099601987,
+        "BTC-USD",
+        "PASSED",
+        3.3307464815314263,
+        200
+      ],
+      [
+        1797099309316,
+        "XRP-USD",
+        "PASSED",
+        0.5114762483208104,
+        200
+      ],
+      [
+        1797094206242,
+        "SOL-USD",
+        "PASSED",
+        7.098460845928222,
+        200
+      ],
+      [
+        1797081901208,
+        "BTC-USD",
+        "PASSED",
+        1.775482036052943,
+        200
+      ],
+      [
+        1797074101653,
+        "BTC-USD",
+        "PASSED",
+        2.1606682997298554,
+        200
+      ],
+      [
+        1797072606439,
+        "SOL-USD",
+        "PASSED",
+        0.8616975441612154,
+        200
+      ],
+      [
+        1797071108835,
+        "XRP-USD",
+        "PASSED",
+        2.6909622112012257,
+        200
+      ],
+      [
+        1797048604419,
+        "ETH-USD",
+        "PASSED",
+        4.110152075626175,
+        200
+      ],
+      [
+        1797038701558,
+        "BTC-USD",
+        "PASSED",
+        5.280562810683231,
+        200
+      ],
+      [
+        1797033302028,
+        "BTC-USD",
+        "PASSED",
+        4.5772774668572,
+        200
+      ],
+      [
+        1797032106363,
+        "SOL-USD",
+        "PASSED",
+        2.9659612331425254,
+        200
+      ],
+      [
+        1797020101630,
+        "BTC-USD",
+        "PASSED",
+        0.31403927641890406,
+        200
+      ],
+      [
+        1797009001831,
+        "BTC-USD",
+        "PASSED",
+        4.463070115725665,
+        200
+      ],
+      [
+        1797004501977,
+        "BTC-USD",
+        "PASSED",
+        3.12700106723617,
+        200
+      ],
+      [
+        1796997903850,
+        "ETH-USD",
+        "PASSED",
+        5.904828065299819,
+        200
+      ],
+      [
+        1796988001980,
+        "BTC-USD",
+        "PASSED",
+        12.707205773108909,
+        200
+      ],
+      [
+        1796979605020,
+        "ETH-USD",
+        "PASSED",
+        3.7549544537929465,
+        200
+      ],
+      [
+        1796979601753,
+        "BTC-USD",
+        "PASSED",
+        0.6066995116283447,
+        200
+      ],
+      [
+        1796968809871,
+        "XRP-USD",
+        "PASSED",
+        1.921968095329406,
+        200
+      ],
+      [
+        1796967604222,
+        "ETH-USD",
+        "PASSED",
+        0.20765556862997658,
+        200
+      ],
+      [
+        1796942410136,
+        "XRP-USD",
+        "PASSED",
+        1.5290325046827766,
+        200
+      ]
+    ]
+  },
+  "publicRead": {
+    "portfolio": {
+      "http": 200,
+      "bodyShown": "undefined",
+      "timeMs": 1797164013967
+    },
+    "state": {
+      "http": 200,
+      "portfolioSummaryOk": true
+    },
+    "dashboard": {
+      "executionCount": 25,
+      "realizedPnl": -2.78,
+      "fees": 4.62,
+      "accountEquity": 39640.17,
+      "dailyPnl": 8.5
+    }
+  }
+}
