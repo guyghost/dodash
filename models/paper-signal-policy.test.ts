@@ -4,6 +4,7 @@ import {
 	evaluatePaperOpenPositionExit,
 	evaluatePaperPassiveLimitFill,
 	filterPaperEntrySignals,
+	resolveEffectivePaperProtectionOptions,
 	resolveEffectivePaperProtectionRisk,
 	resolvePaperPassiveBook,
 	selectPaperLeaderIndicators,
@@ -607,6 +608,158 @@ describe("models/paper-signal-policy", () => {
 					executionCandle: candle,
 				}),
 			).toEqual({ filled: false, reason: "LIMIT_NOT_CROSSED" });
+		});
+	});
+
+	describe("mode ATR-adaptatif (INV-PSP10..INV-PSP13)", () => {
+		const hourMs = 3_600_000;
+
+		it("propage atrAdaptiveTrailing uniquement lorsque atrAdaptiveMode est actif", () => {
+			expect(resolveEffectivePaperProtectionOptions(undefined, undefined)).toBeUndefined();
+			expect(
+				resolveEffectivePaperProtectionOptions({ atrAdaptiveMode: false }, undefined),
+			).toBeUndefined();
+			expect(
+				resolveEffectivePaperProtectionOptions({ atrAdaptiveMode: true }, undefined),
+			).toEqual({ atrAdaptiveTrailing: true });
+			expect(
+				resolveEffectivePaperProtectionOptions(
+					{ atrAdaptiveMode: true },
+					{ atrAdaptiveTrailing: false },
+				),
+			).toEqual({ atrAdaptiveTrailing: false });
+		});
+
+		it("débloque boxStretch à 180 bps sous ATR=100 bps et normalise la confiance breakout/ema-cross dans [0.6, 1.0]", () => {
+			const t0 = 1_700_000_000_000;
+			const candles: PaperPolicyCandle[] = [];
+			for (let i = 0; i < 65; i += 1) {
+				const base = 100 + i * 0.04;
+				candles.push({
+					start: t0 + i * hourMs,
+					open: base - 0.1,
+					high: base + 0.2,
+					low: base - 0.2,
+					close: base,
+				});
+			}
+			// Dernière bougie : cassure franche à +1.8 % (~180 bps au-dessus de EMA60), ADX = 24 (< 32), ATR = 1.0 (~100 bps)
+			const prevHigh = Math.max(...candles.slice(-20).map((c) => c.high));
+			const close = prevHigh + 0.4;
+			candles.push({
+				start: t0 + 65 * hourMs,
+				open: prevHigh - 0.1,
+				high: close + 0.05,
+				low: prevHigh - 0.15,
+				close,
+			});
+
+			const indicators = makeIndicators({
+				emaFast: close - 0.3,
+				emaSlow: close - 1.0,
+				rsi: 60,
+				trendStrength: 24,
+				atr: 1.0,
+				plusDi: 28,
+				minusDi: 14,
+			});
+			const signals = [
+				makeSignal({ strategyId: "breakout", side: "BUY", confidence: 0.12 }),
+				makeSignal({ strategyId: "ema-cross", side: "BUY", confidence: 0.09 }),
+				makeSignal({ strategyId: "rsi-reversion", side: "BUY", confidence: 0.45 }),
+			];
+
+			// En mode par défaut (boxStretchMaxBps = 60), breakout et ema-cross sont bloqués
+			const legacy = filterPaperEntrySignals({
+				productId: "ETH-USD",
+				timeframeMs: hourMs,
+				triggeredAt: t0 + 66 * hourMs,
+				lastTradeAt: null,
+				riskCooldownMs: 300_000,
+				candles,
+				indicators,
+				previousIndicators: indicators,
+				signals,
+			});
+			expect(legacy.map((s) => s.signal.strategyId)).toEqual(["rsi-reversion"]);
+			expect(legacy[0]?.confidenceOverride).toBeUndefined();
+
+			// En mode atrAdaptiveMode (3.2 * ~100 bps = ~320 bps), les 3 signaux passent
+			const adaptive = filterPaperEntrySignals({
+				productId: "ETH-USD",
+				timeframeMs: hourMs,
+				triggeredAt: t0 + 66 * hourMs,
+				lastTradeAt: null,
+				riskCooldownMs: 300_000,
+				candles,
+				indicators,
+				previousIndicators: indicators,
+				signals,
+				policy: { atrAdaptiveMode: true },
+			});
+			expect(adaptive.map((s) => s.signal.strategyId)).toEqual([
+				"breakout",
+				"ema-cross",
+				"rsi-reversion",
+			]);
+			expect(adaptive[0]!.confidenceOverride).toBeGreaterThanOrEqual(0.6);
+			expect(adaptive[0]!.confidenceOverride).toBeLessThanOrEqual(1.0);
+			expect(adaptive[1]!.confidenceOverride).toBeGreaterThanOrEqual(0.6);
+			expect(adaptive[1]!.confidenceOverride).toBeLessThanOrEqual(1.0);
+			expect(adaptive[2]!.confidenceOverride).toBeUndefined();
+		});
+
+		it("filtre une sortie stratégie inverse à +80 bps sous ATR=100 bps (seuil 1.3x ATR = 130 bps)", () => {
+			const protection: PaperPositionProtection = {
+				side: "LONG",
+				averagePrice: 100,
+				enteredAt: 1_000_000,
+				extremePrice: 100.9,
+				stopLossPrice: 98.2,
+				takeProfitPrice: 103.5,
+			};
+			const sellReversal = [makeSignal({ side: "SELL", strategyId: "ema-cross" })];
+			const lastCandle = {
+				start: 1_000_000 + hourMs,
+				open: 100.5,
+				high: 100.9,
+				low: 100.3,
+				close: 100.8, // +80 bps
+			};
+			const indicators = makeIndicators({ rsi: 58, atr: 1.0 });
+
+			const legacyExit = evaluatePaperOpenPositionExit({
+				productId: "ETH-USD",
+				timeframeMs: hourMs,
+				positionQuantity: 1,
+				averagePrice: 100,
+				enteredAt: 1_000_000,
+				lastCandle,
+				protection,
+				indicators,
+				signals: sellReversal,
+			});
+			expect(legacyExit).toEqual({
+				kind: "FILTER_SIGNALS",
+				signals: sellReversal, // +80 bps > 45 bps => laisse sortir en legacy
+			});
+
+			const adaptiveExit = evaluatePaperOpenPositionExit({
+				productId: "ETH-USD",
+				timeframeMs: hourMs,
+				positionQuantity: 1,
+				averagePrice: 100,
+				enteredAt: 1_000_000,
+				lastCandle,
+				protection,
+				indicators,
+				signals: sellReversal,
+				policy: { atrAdaptiveMode: true },
+			});
+			expect(adaptiveExit).toEqual({
+				kind: "FILTER_SIGNALS",
+				signals: [], // +80 bps <= 130 bps => filtre la sortie prématurée
+			});
 		});
 	});
 });

@@ -23,3 +23,13 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**
 - **Expiration sur 1 bougie** : ne pas conserver d'ordres limites non remplis sur les bougies ultérieures garantit la cohérence avec le cycle sans état d'ordre reposant du runtime paper.
 - **Complémentarité avec `INV-PSP1`** : les sorties stop-loss restent forcées en `MARKET`, donc jamais bloquées par la condition de traversée limite.
 
+## Revue de l'amendement du 2026-12-15 — Mode ATR-adaptatif multi-horizon et normalisation de la confiance
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**
+
+- **Absence de régression (INV-PSP10)** : `atrAdaptiveMode` et `atrAdaptiveTrailing` sont désactivés par défaut (`false`). La campagne `5m` en cours et l'intégralité des suites existantes restent bit-identiques.
+- **Cohérence dimensionnelle sans suroptimisation** : les multiples retenus (`trailActivate = 1.8× ATR` soit `1R`, `tier2 = 2.7× ATR` soit `1.5R`, `boxStretch = 3.2× ATR`, `earlyExit = 1.3× ATR`) transposent directement la géométrie `5m` (`1 ATR ≈ 33 bps`) en unités invariantes d'échelle. Ils corrigent l'étranglement observé en `15m`/`1h` sans introduire de paramètres par actif.
+- **Levée propre du double verrou de sizing (INV-PSP11)** : borner la confiance adimensionnelle de `breakout` et `ema-cross` dans `[0.60, 1.00]` permet à `computePaperRiskBasedAllocationBounds` (`riskBudgetEquityRatio`) de gouverner effectivement le notionnel alloué, sans modifier les contrats publics de `@dodash/strategies` ni `@dodash/allocator`.
+- **Préservation de la monotonie du stop (INV-PSP4, INV-PSP12)** : `anchoredStop` restant initialisé à `carried?.stopLossPrice ?? baseStop`, une hausse ultérieure d'ATR ne peut jamais desserrer une protection déjà relevée/abaissée.
+- **Garde d'adoption** : l'activation éventuelle de `atrAdaptiveMode` dans une configuration d'agent reste soumise à la porte OOS figée de `models/paper-optimization-campaign.md` (`closedTrades >= 30`, `pnl > 0`, `PF > 1.15`, `sharpeCalendar365 > 0`, `maxDrawdown <= 0.25`).
+

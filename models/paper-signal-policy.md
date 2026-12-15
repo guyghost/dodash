@@ -178,3 +178,86 @@ export const evaluatePaperPassiveLimitFill = (
   - `LIMIT SELL` : `high >= limitPrice` ⇒ rempli ; `high < limitPrice` ⇒ `LIMIT_NOT_CROSSED`.
 - `packages/backtest/src/replay.ts` : un ordre `LIMIT_PASSIVE` dont `limitPrice` n'est pas touché par la bougie d'exécution suivante ne génère aucun fill.
 
+## Amendement 2026-12-15 — Mode ATR-adaptatif multi-horizon et normalisation de la confiance
+
+Statut : normatif (2026-12-15), opt-in (`atrAdaptiveMode: false` par défaut).
+
+### Constat (campagne comparative du 15 décembre 2026)
+
+L'étude sur 5 000 bougies Hyperliquid (`5m`, `15m`, `1h`) de `docs/analysis/paper-optimization-2026-12-15.md` a mis en évidence deux blocages structurels lors du changement d'horizon ou d'augmentation du budget de risque :
+
+1. **Écrasement de la confiance brute par le prix (`Verrou 2`)** : `breakout` (`|close - boundary| / boundary`) et `ema-cross` (`|emaFast - emaSlow| / emaSlow`) produisent des ratios de `1` à `30 bps` (`1e-4` à `3e-3`), soit `0,10` à `0,23` après `POWER_QUARTER`. Multiplié par `targetSignalNotional = 4 000 $` dans `allocateSignals`, l'ordre demandé plafonne à `400–850 $` même lorsque `riskBudgetEquityRatio` est porté à `50 bps` (`50 $` par stop).
+2. **Seuils en points de base fixes calibrés pour le `5m`** : sur `15m` et `1h` (où `1 ATR` vaut `80–180 bps`), `boxStretchMaxBps = 60` bloque les cassures de canal `20` barres tant que `ADX < 32` (ne laissant passer que les fins de mouvement), tandis que `trailActivateBpsMultiMinute = 60` (`~0,5 × ATR` en `1h`) et `earlyExitBpsMultiMinute = 45` coupent les gagnants dans le bruit intrabougie alors que les perdants subissent `1,8 × ATR` (`PF = 0,35` en `15m` OOS, `PF = 0,74` malgré `50,8 %` de win rate en `1h` OOS).
+
+### Résolution pure (opt-in rétrocompatible)
+
+Extensions optionnelles de `PaperSignalPolicyConfig`, `PaperScaledSignal` et `PaperPositionProtectionOptions` :
+
+```ts
+export interface PaperSignalPolicyConfig {
+  // ... champs existants inchangés ...
+  readonly atrAdaptiveMode: boolean;             // défaut false
+  readonly atrBoxStretchMultiple: number;        // défaut 3.2
+  readonly atrEarlyExitMultiple: number;         // défaut 1.3
+}
+
+export interface PaperScaledSignal<
+  TSignal extends PaperPolicySignal = PaperPolicySignal,
+> {
+  readonly signal: TSignal;
+  readonly sizeMultiplier: number;
+  readonly confidenceOverride?: number;
+}
+
+export interface PaperPositionProtectionOptions {
+  // ... champs existants inchangés ...
+  readonly atrAdaptiveTrailing: boolean;              // défaut false
+  readonly trailActivateAtrMultiple: number;          // défaut 1.8
+  readonly trailTier2AtrMultiple: number;             // défaut 2.7
+  readonly trailMinLockAtrMultipleTier1: number;      // défaut 0.50
+  readonly trailMinLockAtrMultipleTier2: number;      // défaut 1.35
+  readonly staleMaxPeakAtrMultiple: number;           // défaut 1.1
+}
+
+export const resolveEffectivePaperProtectionOptions = (
+  policy?: Partial<PaperSignalPolicyConfig>,
+  protectionOptions?: Partial<PaperPositionProtectionOptions>,
+): Partial<PaperPositionProtectionOptions> | undefined => ...;
+```
+
+Règles lorsque `atrAdaptiveMode === true` (ou `atrAdaptiveTrailing === true` pour le trailing) :
+
+1. **Confiance adimensionnelle (`filterPaperEntrySignals`)** : pour un signal actif (`BUY`/`SELL`) accepté en ouverture flat :
+   - `breakout` (lorsque `atr > 0` et `boundary > 0`) : `excessAtr = |last.close - boundary| / atr` ; `confidenceOverride = clamp(0.60 + 0.40 * min(1, excessAtr), 0.60, 1.00)`.
+   - `ema-cross` : `adxScore = clamp((ind.trendStrength - 18) / 22, 0, 1)` ; `emaSpreadAtr = atr > 0 ? min(1, |ind.emaFast - ind.emaSlow| / atr) : 0` ; `confidenceOverride = clamp(0.60 + 0.25 * adxScore + 0.15 * emaSpreadAtr, 0.60, 1.00)`.
+   - Autres stratégies (`rsi-reversion`) : `confidenceOverride` omis (confiance native conservée).
+2. **Corridor `boxStretch` et `earlyExit` indexés sur l'ATR** :
+   - En multi-minute (`!isOneMinute`) avec `atr > 0` et `trendEma > 0`, le plafond d'étirement sous `ADX < boxStretchMaxAdx` vaut `max(boxStretchMaxBps, atrBoxStretchMultiple * (atr / trendEma) * 10_000)`.
+   - Dans `evaluatePaperOpenPositionExit`, en multi-minute avec `indicators?.atr > 0` et `averagePrice > 0`, le seuil `earlyExitBps` de filtrage des signaux inverses vaut `max(earlyExitBpsMultiMinute, atrEarlyExitMultiple * (indicators.atr / averagePrice) * 10_000)`.
+3. **Trailing stop indexé sur l'ATR (`resolvePaperPositionProtection`)** :
+   - En multi-minute lorsque `atrAdaptiveTrailing === true`, `atr > 0` et `averagePrice > 0`, soit `atrBps = (atr / averagePrice) * 10_000` :
+     - `effectiveTrailActivateBps = max(trailActivateBpsMultiMinute, trailActivateAtrMultiple * atrBps)` ;
+     - `effectiveTier2GainBps = max(trailTier2GainBpsMultiMinute, trailTier2AtrMultiple * atrBps)` ;
+     - `effectiveMinLockTier1Bps = max(trailMinLockBpsTier1MultiMinute, trailMinLockAtrMultipleTier1 * atrBps)` ;
+     - `effectiveMinLockTier2Bps = max(trailMinLockBpsTier2MultiMinute, trailMinLockAtrMultipleTier2 * atrBps)` ;
+     - `effectiveStaleMaxPeakBps = max(staleMaxPeakGainBps, staleMaxPeakAtrMultiple * atrBps)`.
+
+### Invariants ajoutés
+
+10. **INV-PSP10 (Bit-identité par défaut)** : lorsque `atrAdaptiveMode` est absent ou `false` et `atrAdaptiveTrailing` est absent ou `false`, toutes les fonctions de `paper-signal-policy.ts`, `paper-position-protection.ts`, `interpreter.ts` et `replay.ts` produisent des résultats strictement identiques (aucun `confidenceOverride` émis).
+11. **INV-PSP11 (Confiance bornée et déterministe)** : tout `confidenceOverride` émis appartient à `[0.60, 1.00]` et ne dépend que des bougies closes et des indicateurs de la bougie de décision.
+12. **INV-PSP12 (Invariance de monotonie sous ATR variable)** : même avec `atrAdaptiveTrailing === true` et une hausse brutale d'ATR sur une bougie ultérieure faisant repasser `peakGainBps` sous `effectiveTrailActivateBps`, `resolvePaperPositionProtection` ne relâche jamais un `stopLossPrice` déjà resserré (`INV-PSP4` préservé).
+13. **INV-PSP13 (Parité Backtest ↔ Runtime)** : `replay.ts` et `interpreter.ts` appliquent identiquement `confidenceOverride` et `resolveEffectivePaperProtectionOptions`.
+
+### Vérification requise (amendement 2026-12-15)
+
+- Bit-identité lorsque `atrAdaptiveMode` / `atrAdaptiveTrailing` sont omis ou `false`.
+- `filterPaperEntrySignals` avec `atrAdaptiveMode: true` :
+  - débloque une entrée `breakout` / `ema-cross` sur bougie `1h` à `180 bps` de `EMA60` lorsque `ATR = 100 bps` (`180 <= 3.2 * 100 = 320 bps`), alors que le mode par défaut la bloquait (`180 > 60 bps`) ;
+  - émet `confidenceOverride` dans `[0.60, 1.00]` pour `breakout` et `ema-cross`, et n'émet aucun override pour `rsi-reversion`.
+- `evaluatePaperOpenPositionExit` avec `atrAdaptiveMode: true` : filtre une sortie stratégie inverse à `+80 bps` lorsque `ATR = 100 bps` (`80 <= 1.3 * 100 = 130 bps`).
+- `resolvePaperPositionProtection` avec `atrAdaptiveTrailing: true` :
+  - n'active pas le trailing à `+80 bps` lorsque `ATR = 100 bps` (`80 < 1.8 * 100 = 180 bps`), mais l'active à `+200 bps` ;
+  - préserve strictement la monotonie du stop-loss si l'ATR double sur la bougie suivante.
+- `packages/backtest` : avec `atrAdaptiveMode: true`, augmenter `riskBudgetEquityRatio` de `6 bps` à `30 bps` fait effectivement croître le notionnel exécuté au-delà du plafond historique de `~600–800 $`.
+

@@ -753,6 +753,7 @@ export {
 	evaluatePaperOpenPositionExit,
 	evaluatePaperPassiveLimitFill,
 	filterPaperEntrySignals,
+	resolveEffectivePaperProtectionOptions,
 	resolveEffectivePaperProtectionRisk,
 	resolvePaperPassiveBook,
 	selectPaperLeaderIndicators,
