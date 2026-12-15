@@ -813,3 +813,55 @@ describe("perp order form", () => {
     expect(command).not.toHaveBeenCalled();
   });
 });
+
+describe("multi-agent target selection", () => {
+  it("sélectionne p7-daily--multi via les préréglages puis bascule en session lecture seule", async () => {
+    const loadState = vi.fn(async (_agentName: string) => ({
+      ...stoppedAgent(),
+      enabled: true,
+      phase: "waiting" as const,
+    }));
+    const gateway = createGateway({ loadState });
+    render(<App gateways={gateways(gateway)} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "p7-daily--multi" }),
+    );
+    expect(
+      screen.getByRole<HTMLInputElement>("textbox", { name: "Cible" }).value,
+    ).toBe("p7-daily--multi");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Observer sans token (lecture seule)" }),
+    );
+    await screen.findByRole("heading", { name: "Piloter la boucle" });
+    expect(loadState).toHaveBeenCalledWith("p7-daily--multi");
+    expect(screen.getByText(/~\/dodash · p7-daily--multi ·/)).toBeTruthy();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "btc-usd--multi" }),
+    );
+    await waitFor(() =>
+      expect(loadState).toHaveBeenCalledWith("btc-usd--multi"),
+    );
+    expect(screen.getByText(/~\/dodash · btc-usd--multi ·/)).toBeTruthy();
+    expect(screen.getByText("LECTURE SEULE")).toBeTruthy();
+  });
+
+  it("initialise la cible depuis ?agent=p7-daily--multi en mode démo automatique", async () => {
+    const loadState = vi.fn(async () => stoppedAgent());
+    const gateway = createGateway({ loadState });
+    const originalHref = globalThis.location.href;
+    globalThis.history.replaceState(null, "", "?demo=1&agent=p7-daily--multi");
+    try {
+      render(
+        <App gateways={{ createHttp: () => gateway, createDemo: () => gateway }} />,
+      );
+      await screen.findByRole("heading", { name: "Piloter la boucle" });
+      expect(loadState).toHaveBeenCalledWith("p7-daily--multi");
+      expect(screen.getByText(/~\/dodash · p7-daily--multi ·/)).toBeTruthy();
+    } finally {
+      globalThis.history.replaceState(null, "", originalHref);
+    }
+  });
+});
