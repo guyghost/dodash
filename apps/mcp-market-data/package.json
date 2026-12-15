@@ -12,7 +12,7 @@
 		"types": "cf workers types"
 	},
 	"devDependencies": {
-		"@cloudflare/workers-types": "^5.20261209.1",
+		"@cloudflare/workers-types": "^5.20261210.1",
 		"@types/node": "^26.6.12",
 		"vitest": "^4.1.11",
 		"wrangler": "^4.173.1"
