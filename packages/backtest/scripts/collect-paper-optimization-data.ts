@@ -98,12 +98,32 @@ const alignCommonRange = (
 	readonly endAt: number;
 	readonly candlesByProduct: Record<string, readonly Candle[]>;
 } => {
-	const starts = Object.values(byProduct).map((series) => series[0]!.start);
-	const ends = Object.values(byProduct).map((series) => series.at(-1)!.start);
+	const entries = Object.entries(byProduct);
+	if (entries.length === 0) {
+		throw new Error("Cannot align common range: no product series provided");
+	}
+	const starts: number[] = [];
+	const ends: number[] = [];
+	for (const [productId, series] of entries) {
+		const first = series[0];
+		const last = series.at(-1);
+		if (!first || !last) {
+			throw new Error(
+				`Cannot align common range: empty candle series for ${productId}`,
+			);
+		}
+		starts.push(first.start);
+		ends.push(last.start);
+	}
 	const commonFirstStart = Math.max(...starts);
 	const commonLastStart = Math.min(...ends);
+	if (commonFirstStart > commonLastStart) {
+		throw new Error(
+			`Cannot align common range: disjoint series (${commonFirstStart} > ${commonLastStart})`,
+		);
+	}
 	const aligned: Record<string, readonly Candle[]> = {};
-	for (const [productId, series] of Object.entries(byProduct)) {
+	for (const [productId, series] of entries) {
 		const sliced = series.filter(
 			(c) => c.start >= commonFirstStart && c.start <= commonLastStart,
 		);
