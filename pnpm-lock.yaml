@@ -34,9 +34,6 @@ importers:
       cf:
         specifier: 1.0.0-beta.32
         version: 1.0.0-beta.32(@types/node@26.6.6)
-      pnpm:
-        specifier: 11.23.0
-        version: 11.23.0
       simple-git-hooks:
         specifier: ^2.14.0
         version: 2.14.0
@@ -2250,11 +2247,6 @@ packages:
     resolution: {integrity: sha512-wQ0b/W4Fr01qtpHlqSqspcj3EhBvimsdh0KlHhH8HRZnMsEa0ea2fTULOXOS9ccQr3om+GcGRk4e+isrZWV8qQ==}
     engines: {node: '>=16.20.0'}
 
-  pnpm@11.23.0:
-    resolution: {integrity: sha512-8ACC5bKDoZm3Tgedoo0VXACP4jL0TIoG6n3foBTs9xn8Ni95DsxnsoEG3awq+yTEmpoHkVnaVgss59Hpjv0Rrw==}
-    engines: {node: '>=22.13'}
-    hasBin: true
-
   postal-mime@2.7.6:
     resolution: {integrity: sha512-UUlyE2KlxmvwMGq060onF/VWU3zD6dVW31FwokQ5v26jWd35fbs2MoTFzh+jXnPwAyV2MULMKXcBInGOl5TO6Q==}
 
@@ -4280,8 +4272,6 @@ snapshots:
   picomatch@4.0.7: {}
 
   pkce-challenge@5.0.1: {}
-
-  pnpm@11.23.0: {}
 
   postal-mime@2.7.6: {}
 
