@@ -10,12 +10,12 @@ const root = new URL("../", import.meta.url);
 // from packageManager in August (71f2706 realigned them by hand), and the
 // pnpm 12 bumps (#41, #72) fail pnpm install on ERR_PNPM_IGNORED_BUILDS.
 test("packageManager is the only pnpm pin", async () => {
-  const manifests = execFileSync("git", ["ls-files", "*package.json"], {
+  const manifests = execFileSync("git", ["ls-files", "-z"], {
     cwd: root,
     encoding: "utf8",
   })
-    .split("\n")
-    .filter(Boolean);
+    .split("\0")
+    .filter((file) => file === "package.json" || file.endsWith("/package.json"));
 
   const offenders = [];
   for (const manifest of manifests) {
