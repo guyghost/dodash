@@ -99,12 +99,12 @@ Benchmarks Buy-and-Hold 4 paires sur ces fenêtres : `15m OOS` **`−17,65 %` (`
 | `B1_P7_BTC_ETH_HL` · `5,58 ans` (`2021-05 → 2026-12`) | 20 000 $ | **+20 213,89 $** | **+101,07 %** | **+13,33 %** | 43,3 % | **28,34 %** | **0,55** (`n=2037`) | −26,52 % · DD 76,83 % · sh365 `0,21` |
 | `B2_P7_4PAIRS_HL` · `5,58 ans` (`2021-05 → 2026-12`) | 40 000 $ | **+50 851,16 $** | **+127,13 %** | **+15,83 %** | 35,4 % | **32,53 %** | **0,64** (`n=2037`) | −20,97 % · DD 87,24 % · sh365 `0,31` |
 | `B2_P7_4PAIRS_CONS` (`62 bps`) · `5,58 ans` | 40 000 $ | +31 618,95 $ | +79,05 % | +11,00 % | 35,4 % | 37,46 % | 0,50 (`n=2037`) | −21,39 % · DD 87,24 % · sh365 `0,31` |
-| `B2_P7_4PAIRS_HL` · `200 j` (`MATCH_1H_FULL`) | 40 000 $ | −2 038,05 $ | −5,10 % | −9,10 % | 34,7 % | 23,06 % | −0,22 (`n=200`) | −36,12 % · DD 51,83 % |
-| `B2_P7_4PAIRS_HL` · `80 j` (`MATCH_1H_OOS`) | 40 000 $ | −9 064,01 $ | −22,66 % | −69,04 % | 49,8 % | 23,06 % | −4,07 (`n=80`) | −50,28 % · DD 51,58 % |
+| `B2_P7_4PAIRS_HL` · `200 j` (`MATCH_1H_FULL`) | 40 000 $ | −2 709,04 $ | −6,77 % | −12,01 % | 34,5 % | 21,88 % | −0,38 (`n=200`) | −36,12 % · DD 51,83 % |
+| `B2_P7_4PAIRS_HL` · `80 j` (`MATCH_1H_OOS`) | 40 000 $ | −8 350,71 $ | −20,88 % | −65,64 % | 48,8 % | 21,53 % | −3,76 (`n=80`) | −50,28 % · DD 51,58 % |
 | `B2_P7_4PAIRS_HL` · `17 j` (`MATCH_5M_FULL`) | 40 000 $ | **0,00 $** | **0,00 %** | 0,00 % | **0,0 %** | **0,00 %** | `ZERO_VARIANCE` | −21,03 % · DD 22,94 % |
 
 - Sur le cycle complet Hyperliquid (`2021-05 → 2026-12`), alors que le Buy-and-Hold équipondéré termine négatif (`-21 %` à `-26,5 %`) avec `77–87 %` de drawdown, **P7 fait plus que doubler le capital (`+101 %` sur BTC/ETH, `+127 %` sur 4 paires) avec un drawdown contenu à `28–33 %`** et `1 763 $` de frais totaux sur 5,6 ans (`647` ordres).
-- Dans la phase récente (`28 nov. → 15 déc.`), P7 reste entièrement en cash (`0 %` d’exposition) et évite la chute de `−21 %`. En revanche, lors du retournement d’automne (`26 sept. → 15 déc.`), l’exposition transitoire de `50 %` au-dessus de la SMA200 génère `−22,7 %` avant coupure vers le cash — ce qui correspond au profil attendu d’une stratégie tendancielle long-only.
+- Dans la phase récente (`28 nov. → 15 déc.`), P7 reste entièrement en cash (`0 %` d’exposition) et évite la chute de `−21 %`. En revanche, lors du retournement d’automne (`26 sept. → 15 déc.`), l’exposition transitoire de `49 %` au-dessus de la SMA200 génère `−20,9 %` avant coupure vers le cash — ce qui correspond au profil attendu d’une stratégie tendancielle long-only.
 
 ---
 

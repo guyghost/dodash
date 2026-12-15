@@ -639,18 +639,10 @@ const runArmBP7 = (
 	broker: { readonly feeBps: number; readonly slippageBps: number },
 	windows: readonly { readonly name: string; readonly startAt: number; readonly endAt: number }[],
 ) => {
-	const count = candlesByProduct[products[0]!]!.length;
-	const sleeves: Record<string, PaperPortfolio> = Object.fromEntries(
-		products.map((p) => [
-			p,
-			{ cash: SLEEVE_CAPITAL, positionQuantity: 0, averagePrice: 0 },
-		]),
-	);
+	const baseCandles = candlesByProduct[products[0]!]!;
+	const count = baseCandles.length;
 	const totalCapital = products.length * SLEEVE_CAPITAL;
-	const curve: EquityPoint[] = [];
-	const exposures: number[] = [];
-	let orderCount = 0;
-	let totalFees = 0;
+	const DAY_MS = TIMEFRAME_MILLISECONDS.ONE_DAY;
 
 	const productIds: Record<string, ProductId> = {};
 	for (const p of products) {
@@ -659,115 +651,111 @@ const runArmBP7 = (
 		productIds[p] = pid.value;
 	}
 
-	const DAY_MS = TIMEFRAME_MILLISECONDS.ONE_DAY;
-	for (let i = 0; i < count; i += 1) {
-		const day = candlesByProduct[products[0]!]![i]!.start;
-		let totalEq = 0;
-		let totalPosNotional = 0;
+	const runIndependentWindow = (
+		name: string,
+		effectiveAnchor: number,
+		endIdx: number,
+	) => {
+		const sleeves: Record<string, PaperPortfolio> = Object.fromEntries(
+			products.map((p) => [
+				p,
+				{ cash: SLEEVE_CAPITAL, positionQuantity: 0, averagePrice: 0 },
+			]),
+		);
+		const anchorDay = baseCandles[effectiveAnchor]!.start;
+		const curve: EquityPoint[] = [{ at: anchorDay + DAY_MS, equity: totalCapital }];
+		const exposures: number[] = [];
+		let orderCount = 0;
+		let totalFees = 0;
 
-		for (const p of products) {
-			const candle = candlesByProduct[p]![i]!;
-			let sleeve = sleeves[p]!;
-			if (i >= TARGET_EXPOSURE_MIN_CANDLES - 1) {
-				const window = candlesByProduct[p]!.slice(
-					Math.max(0, i - TARGET_EXPOSURE_MIN_CANDLES + 1),
-					i + 1,
-				);
-				const decision = planTargetExposure({
-					candles: window,
-					positionQuantity: sleeve.positionQuantity,
-					cash: sleeve.cash,
-					feeBps: broker.feeBps,
-					slippageBps: broker.slippageBps,
-					costAwareRebalance: true,
-				});
-				if (decision.side !== "HOLD") {
-					const intent = createOrderIntent({
-						clientOrderId: `${id}-${p}-${day}`,
-						decisionId: `${id}-${p}-${day}`,
-						strategyIds: ["target-exposure"],
-						productId: productIds[p]!,
-						side: decision.side,
-						type: "MARKET",
-						quantity: decision.quantity,
-						limitPrice: null,
+		// Preceding candles before `effectiveAnchor + 1` are used strictly for warmup (zero orders).
+		for (let i = effectiveAnchor + 1; i <= endIdx; i += 1) {
+			const day = baseCandles[i]!.start;
+			let totalEq = 0;
+			let totalPosNotional = 0;
+
+			for (const p of products) {
+				const candle = candlesByProduct[p]![i]!;
+				let sleeve = sleeves[p]!;
+				if (i >= TARGET_EXPOSURE_MIN_CANDLES - 1) {
+					const candleWindow = candlesByProduct[p]!.slice(
+						Math.max(0, i - TARGET_EXPOSURE_MIN_CANDLES + 1),
+						i + 1,
+					);
+					const decision = planTargetExposure({
+						candles: candleWindow,
+						positionQuantity: sleeve.positionQuantity,
+						cash: sleeve.cash,
+						feeBps: broker.feeBps,
+						slippageBps: broker.slippageBps,
+						costAwareRebalance: true,
 					});
-					if (intent.ok) {
-						const gate = targetExposureRiskGate(
-							decision.side,
-							0,
-							decisionCandlePnl(window, sleeve.positionQuantity),
-						);
-						const risk = checkRisk(
-							intent.value,
-							{
-								marketPrice: candle.close,
-								currentPositionQuantity: sleeve.positionQuantity,
-								otherExposureNotional: 0,
-								dailyPnl: gate.dailyPnlForRisk,
-								lastTradeAt: null,
-								now: day,
-								killSwitchActive: false,
-							},
-							P7_RISK,
-						);
-						if (risk.ok && risk.value.status === "APPROVED") {
-							const exec = executePaperOrder(
-								sleeve,
-								intent.value,
-								candle.close,
-								day + DAY_MS,
-								broker,
+					if (decision.side !== "HOLD") {
+						const intent = createOrderIntent({
+							clientOrderId: `${id}-${name}-${p}-${day}`,
+							decisionId: `${id}-${name}-${p}-${day}`,
+							strategyIds: ["target-exposure"],
+							productId: productIds[p]!,
+							side: decision.side,
+							type: "MARKET",
+							quantity: decision.quantity,
+							limitPrice: null,
+						});
+						if (intent.ok) {
+							const gate = targetExposureRiskGate(
+								decision.side,
+								0,
+								decisionCandlePnl(candleWindow, sleeve.positionQuantity),
 							);
-							if (exec.ok) {
-								sleeve = exec.value.portfolio;
-								sleeves[p] = sleeve;
-								orderCount += 1;
-								totalFees += exec.value.trade.fill.fee;
+							const risk = checkRisk(
+								intent.value,
+								{
+									marketPrice: candle.close,
+									currentPositionQuantity: sleeve.positionQuantity,
+									otherExposureNotional: 0,
+									dailyPnl: gate.dailyPnlForRisk,
+									lastTradeAt: null,
+									now: day,
+									killSwitchActive: false,
+								},
+								P7_RISK,
+							);
+							if (risk.ok && risk.value.status === "APPROVED") {
+								const exec = executePaperOrder(
+									sleeve,
+									intent.value,
+									candle.close,
+									day + DAY_MS,
+									broker,
+								);
+								if (exec.ok) {
+									sleeve = exec.value.portfolio;
+									sleeves[p] = sleeve;
+									orderCount += 1;
+									totalFees += exec.value.trade.fill.fee;
+								}
 							}
 						}
 					}
 				}
+				const posNotional = sleeve.positionQuantity * candle.close;
+				totalPosNotional += posNotional;
+				totalEq += sleeve.cash + posNotional;
 			}
-			const posNotional = sleeve.positionQuantity * candle.close;
-			totalPosNotional += posNotional;
-			totalEq += sleeve.cash + posNotional;
-		}
-		curve.push({ at: day + DAY_MS, equity: totalEq });
-		if (i >= TARGET_EXPOSURE_MIN_CANDLES - 1) {
+			curve.push({ at: day + DAY_MS, equity: totalEq });
 			exposures.push(totalEq > 0 ? totalPosNotional / totalEq : 0);
 		}
-	}
 
-	const sliceSummary = (
-		name: string,
-		startAt: number,
-		endAt: number,
-	) => {
-		const anchorIdx = curve.findIndex((pt) => pt.at >= startAt) - 1;
-		const effectiveAnchor = Math.max(TARGET_EXPOSURE_MIN_CANDLES - 2, anchorIdx);
-		const endIndices = curve
-			.map((pt, idx) => (pt.at <= endAt ? idx : -1))
-			.filter((idx) => idx >= 0);
-		const endIdx = endIndices.at(-1)!;
-		const anchorEq = curve[effectiveAnchor]!.equity;
-		const scale = totalCapital / anchorEq;
-		const sliced = curve
-			.slice(effectiveAnchor, endIdx + 1)
-			.map((pt) => ({ at: pt.at, equity: pt.equity * scale }));
-		const finalEquity = sliced.at(-1)!.equity;
+		const finalEquity = curve.at(-1)!.equity;
 		const totalReturn = finalEquity / totalCapital - 1;
-		const days = sliced.length - 1;
+		const days = curve.length - 1;
 		const years = days / 365;
 		const cagr = years > 0 ? (finalEquity / totalCapital) ** (1 / years) - 1 : 0;
-		const avgExp =
-			exposures
-				.slice(
-					Math.max(0, effectiveAnchor - (TARGET_EXPOSURE_MIN_CANDLES - 1)),
-					Math.max(1, endIdx - (TARGET_EXPOSURE_MIN_CANDLES - 1) + 1),
-				)
-				.reduce((s, x, _, arr) => s + x / arr.length, 0);
-		const sharpeCalendar365 = projectSharpe(sliced, {
+		const avgExposure =
+			exposures.length > 0
+				? exposures.reduce((s, x) => s + x, 0) / exposures.length
+				: 0;
+		const sharpeCalendar365 = projectSharpe(curve, {
 			kind: "CALENDAR_365",
 			intervalMs: DAY_MS,
 		});
@@ -782,34 +770,63 @@ const runArmBP7 = (
 			totalCapital,
 		);
 		return {
-			window: name,
-			startIso: new Date(sliced[0]!.at).toISOString(),
-			endIso: new Date(sliced.at(-1)!.at).toISOString(),
-			days,
-			openingCapital: totalCapital,
-			finalEquity,
-			pnlUsd: finalEquity - totalCapital,
-			totalReturn,
-			cagr,
-			avgExposure: avgExp,
-			maxDrawdown: computeMaxDrawdown(sliced, totalCapital),
-			sharpeCalendar365,
-			benchmark,
+			summary: {
+				window: name,
+				startIso: new Date(curve[0]!.at).toISOString(),
+				endIso: new Date(curve.at(-1)!.at).toISOString(),
+				days,
+				openingCapital: totalCapital,
+				finalEquity,
+				pnlUsd: finalEquity - totalCapital,
+				totalReturn,
+				cagr,
+				avgExposure,
+				maxDrawdown: computeMaxDrawdown(curve, totalCapital),
+				sharpeCalendar365,
+				orders: orderCount,
+				feesUsd: totalFees,
+				benchmark,
+			},
+			orderCount,
+			totalFees,
 		};
 	};
 
-	const activeStartAt = curve[TARGET_EXPOSURE_MIN_CANDLES - 1]!.at;
-	const activeEndAt = curve.at(-1)!.at;
+	const fullAnchor = TARGET_EXPOSURE_MIN_CANDLES - 2;
+	const fullEnd = count - 1;
+	const fullRun = runIndependentWindow("P7_FULL", fullAnchor, fullEnd);
+
+	const subRuns = windows.map((w) => {
+		const firstActiveIdx = baseCandles.findIndex(
+			(c) => c.start + DAY_MS >= w.startAt,
+		);
+		if (firstActiveIdx < 0) {
+			throw new Error(
+				`No daily candle closes at or after ${new Date(w.startAt).toISOString()}`,
+			);
+		}
+		const effectiveAnchor = Math.max(fullAnchor, firstActiveIdx - 1);
+		let endIdx = -1;
+		for (let i = 0; i < count; i += 1) {
+			if (baseCandles[i]!.start + DAY_MS <= w.endAt) {
+				endIdx = i;
+			}
+		}
+		if (endIdx <= effectiveAnchor) {
+			throw new Error(
+				`Invalid P7 sub-window ${w.name}: anchor=${effectiveAnchor}, end=${endIdx}`,
+			);
+		}
+		return runIndependentWindow(w.name, effectiveAnchor, endIdx).summary;
+	});
+
 	return {
 		id,
 		products,
 		broker,
-		totalOrders: orderCount,
-		totalFeesUsd: totalFees,
-		windows: [
-			sliceSummary("P7_FULL", activeStartAt, activeEndAt),
-			...windows.map((w) => sliceSummary(w.name, w.startAt, w.endAt)),
-		],
+		totalOrders: fullRun.orderCount,
+		totalFeesUsd: fullRun.totalFees,
+		windows: [fullRun.summary, ...subRuns],
 	};
 };
 
