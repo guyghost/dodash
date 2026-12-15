@@ -620,6 +620,7 @@ describe("trading safety regressions", () => {
 					this.state = next;
 				},
 				ensureTradingPersistenceSchema: () => undefined,
+				paperSql: () => [],
 				loadArtifacts: () => null,
 				toCycleSummary: () => null,
 				emitOperatorSideEffects: () => undefined,

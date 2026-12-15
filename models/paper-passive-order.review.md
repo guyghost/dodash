@@ -34,9 +34,25 @@ en cas de gap favorable. L’acteur arbitre le stop antérieur avant la limite.
 Une reprise après rapprochement préserve le capital et reste distincte
 du `/reset` audité du portefeuille.
 
+## Revue des réservations durables
+
+La somme des projections ne suffit pas après un réveil qui rapporte les
+positions réelles. Un plancher par produit évite à la fois la perte de
+la réservation et son double comptage. Tester le cumul non fini, même
+pour une réduction, et le contournement de l'admission par une sortie
+TARGET_EXPOSURE. Une machine arrêtée peut encore porter une ancienne
+approbation. Vérifier son état avant de lire la décision.
+
+Une jointure interne masquerait les preuves orphelines. Contrôler les deux
+sens, la dernière clôture, le risque approuvé et l'identité de l'ordre.
+Une seconde observation contradictoire après contact ne doit jamais
+libérer la réservation. Figer le premier verdict à échéance et éprouver
+le rollback sur une écriture partielle. Vérifier aussi la purge, le
+redémarrage sans session mémoire et les commandes pendant une attente.
+
 ## Conditions avant activation dans l'agent
 
-- Étendre INV-PSP8/9 au runtime et amender INV-P1, INV-AR10 et INV-B2. Faire valider la convention
+- Étendre INV-PSP8/9 au runtime et vérifier INV-P1, INV-AR10 et INV-B2 de bout en bout. Faire valider la convention
   par campagne et son comportement à la reprise.
 - Étendre [les événements et issues](trading-cycle.types.ts) et
   [la machine mère](trading-cycle.machine.ts). Aujourd’hui, `submittingOrder`

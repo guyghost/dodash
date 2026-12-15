@@ -106,6 +106,7 @@ const shell = (
       this.state = next;
     },
     ensureTradingPersistenceSchema() {},
+    paperSql: () => [],
     sql(strings: TemplateStringsArray) {
       const text = strings.join(" ");
       this.queries.push(text);

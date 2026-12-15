@@ -73,6 +73,11 @@ et la machine du §5.
   `portfolioRisk.maxGrossExposure`. Un ordre qui n'augmente pas l'exposition
   (`Δ ≤ 0`, ex. une vente qui réduit une position) est toujours évalué même
   si le plafond est déjà dépassé : dérisquer n'est jamais bloqué.
+  Pour les [limites passives](paper-passive-order.md), chaque proposition
+  inclut les planchers relus dans le journal. Le produit réservé reste
+  indisponible jusqu'à résolution, y compris pour une réduction concurrente.
+  Un journal invalide bloque les admissions. Une machine hors de l'état
+  running ne peut jamais autoriser une nouvelle proposition.
 - **INV-P2 (perte quotidienne consolidée)** : si `Σ_p dailyPnl_p ≤
   −portfolioRisk.maxDailyLoss`, aucun produit n'obtient d'admission
   (`CONSOLIDATED_DAILY_LOSS_LIMIT`) : le coupe-circuit portefeuille arrête

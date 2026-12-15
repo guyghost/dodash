@@ -1,7 +1,7 @@
 # Ordres limites en simulation et en rejeu
 
-**13 décembre 2026. Le premier lot couvre le rejeu mono-produit sur option.
-L'intégration de l'agent persistant reste une proposition.**
+**13 décembre 2026. Le rejeu mono-produit est disponible sur option.
+L'agent prépare les réservations, sans émettre de limite différée.**
 Ce modèle complète [la politique paper](paper-signal-policy.md) pour les ordres
 `LIMIT_PASSIVE` du portefeuille paper. Les ordres réels, le moteur d’exécution
 au marché et les campagnes historiques restent inchangés.
@@ -107,6 +107,41 @@ validées, à partir de la seule bougie primaire complète, avant les indicateur
 Les ordres MARKET restent exécutés à l'ouverture suivante.
 Une réduction protectrice peut être refusée par le risque ou rester sans
 exécution si le jeu de données s'arrête avant l'ouverture suivante.
+
+## Réservations durables du portefeuille paper
+
+Le journal SQLite est la source des réservations. Le chemin immédiat
+ne crée aucune réservation. Seul un futur producteur paper multi-produit
+pourra demander une réservation après admission du risque. Aucune option
+de campagne ni commande externe ne le permet dans ce lot.
+
+| État et événement | Garde | Transition et effets |
+| --- | --- | --- |
+| INTENT_PERSISTED, demande de réservation | Cycle RUNNING ouvert, même produit, même intention LIMIT, aucune preuve d'exécution | Dans une transaction, passer à PASSIVE_PENDING et figer une seule réservation par produit, ordre et cycle |
+| PASSIVE_PENDING, relivraison | Faits identiques | Renvoyer la réservation sans écriture. Refuser toute divergence |
+| PASSIVE_PENDING, CANDLE_OBSERVED | Quantité constatée identique et verdict EXPIRE de l'acteur passif | Dans une transaction, clore l'ordre EXPIRED et le cycle ORDER_EXPIRED, puis retirer la réservation. Aucun mouvement de solde |
+| PASSIVE_PENDING, WAIT | Avant T + D | Conserver la réservation sans écriture |
+| PASSIVE_PENDING, FAIL, FILL ou PRIOR_STOP | Premier verdict à échéance | Figer le verdict dans le journal. Conserver la réservation jusqu'au futur rapprochement. Interdire toute nouvelle résolution automatique |
+| Réveil ou RISK_PROPOSED | Journal cohérent et quantités inchangées | Relire les réservations, suspendre toute nouvelle décision du même produit, appliquer INV-P1 aux autres |
+| Journal illisible, incomplet ou incohérent | Toute admission | Refuser la décision. Préserver les preuves, le contrôle d'arrêt et le coupe-circuit |
+
+Une réservation fige la convention NEXT_PRIMARY_CLOSE, le cycle, l'ordre
+passif, la quantité signée avant décision, le cours de décision et les frais
+maker. Chaque lecture recoupe le cycle déclenché dans [T, T + D[, sa
+dernière bougie, l'approbation du risque au maximum du cours de décision
+et de la limite, et l'intention sans preuve d'exécution. Un ordre en attente
+sans réservation ou une réservation sans ordre actif invalide la lecture.
+Le journal n'est pas recopié dans l'instantané XState.
+
+Pour la quantité initiale q et la quantité projetée q' après exécution,
+le plancher d'exposition vaut max(|q|, |q'|) × max(cours de décision,
+limite, dernier cours connu). Retenir le maximum du plancher et de
+l'exposition rapportée, une seule fois par produit dans la somme triée.
+Une réduction en attente ne rend donc aucun capital disponible. Un
+changement de quantité non rapproché, un produit inconnu ou un calcul
+non fini interdisent l'admission. Une réduction sans inversion sur un
+autre produit reste possible sous les gardes habituelles si le journal
+est valide. Une décision antérieure à l'événement ne vaut jamais accord.
 
 ## Extension proposée pour le runtime
 

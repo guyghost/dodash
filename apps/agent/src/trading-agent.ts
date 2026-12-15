@@ -141,10 +141,15 @@ import {
 	submitPaperOrder as submitStoredPaperOrder,
 } from "./paper-order-store.js";
 import {
+	ensurePassiveSchema,
+	readPassiveReservations,
+} from "./paper-passive-store.js";
+import {
 	carryPaperProductRuntime,
 	createPortfolioMachineSession,
 	initialProductRuntime,
 	overlayDurablePaperPosition,
+	passiveExposureFloors,
 	type PersistedPortfolioMachine,
 	type PortfolioSessionState,
 	portfolioEventForProductPhase,
@@ -396,6 +401,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
       CREATE INDEX IF NOT EXISTS idx_dodash_orders_cycle_id
       ON dodash_orders (cycle_id)
     `;
+		ensurePassiveSchema(this.paperSql);
 		this.sql`
       CREATE TABLE IF NOT EXISTS dodash_sell_workflows (
         client_order_id TEXT PRIMARY KEY,
@@ -777,7 +783,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		}
 
 		const currentPhase = this.state.machine?.value ?? "stopped";
-		if (currentPhase !== "stopped") {
+		if (currentPhase !== "stopped" || !this.canReplacePaperBook()) {
 			return { ok: false, error: { code: "INVALID_STATE" } };
 		}
 		const portfolio = this.state.portfolioSession;
@@ -838,6 +844,9 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				configuration.value.intervalSeconds
 		) {
 			await this.cancelSchedule(this.state.schedule.id);
+			if (!this.canReplacePaperBook()) {
+				return { ok: false, error: { code: "INVALID_STATE" } };
+			}
 		}
 
 		const continuity = resolveLiveStartContinuity(
@@ -973,6 +982,9 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		this.ensureTradingPersistenceSchema();
 		if (this.state.portfolioSession !== null) {
 			return this.resetPortfolioAgent(permissions);
+		}
+		if (!this.canReplacePaperBook()) {
+			return { ok: false, error: { code: "INVALID_STATE" } };
 		}
 		if (this.state.machine === null || this.state.configuration === null) {
 			return { ok: false, error: { code: "NOT_CONFIGURED" } };
@@ -1526,6 +1538,9 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		if (multi.portfolioRisk === undefined) {
 			return { ok: false, error: { code: "INVALID_CONFIGURATION" } };
 		}
+		if (!this.canReplacePaperBook()) {
+			return { ok: false, error: { code: "INVALID_STATE" } };
+		}
 		const previous = this.state.portfolioSession;
 		const restoreBlocked = this.state.portfolioRestoreError !== null;
 		if (
@@ -1611,6 +1626,9 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		}
 		if (this.state.schedule !== null) {
 			await this.cancelSchedule(this.state.schedule.id);
+			if (!this.canReplacePaperBook()) {
+				return { ok: false, error: { code: "INVALID_STATE" } };
+			}
 		}
 
 		const portfolioSession = createPortfolioMachineSession({
@@ -1752,7 +1770,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		if (!permissions.canControl) {
 			return { ok: false, error: { code: "CONTROL_PERMISSION_REQUIRED" } };
 		}
-		if (portfolioIsEnabled(session)) {
+		if (portfolioIsEnabled(session) || !this.canReplacePaperBook()) {
 			return { ok: false, error: { code: "INVALID_STATE" } };
 		}
 		const decision = applyPaperBookCommand(projectDurablePaperBook(session), {
@@ -2069,6 +2087,9 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		}
 		const configuration = projected.value;
 		const wake = planCycleWake(product.machine.value, triggerAlarm);
+		// Laisser finir un rapprochement ou un arrêt. Une nouvelle alarme,
+		// y compris après cette reprise, doit d'abord consulter le journal.
+		if (wake.triggerAlarm && !this.canAllocateProduct(productId)) return;
 		const identity = resolveCycleInvocation(
 			product.machine,
 			triggerAlarm,
@@ -2355,6 +2376,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 					proposedProductId,
 					proposedGrossExposure,
 					positionChange,
+					passiveExposureFloors(readPassiveReservations(this.paperSql), current.products),
 				);
 				this.persistPortfolio(proposal.record);
 				return proposal.decision;
@@ -2922,6 +2944,18 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		});
 	}
 
+	// Les faits d'un ordre passif ne peuvent être finalisés que par son
+	// règlement. Protéger les deux côtés même si l'un des liens est perdu.
+	private hasPassiveCycle(cycleId: string): boolean {
+		return this.sql`
+      SELECT 1 FROM dodash_passive_reservations WHERE cycle_id = ${cycleId}
+      UNION ALL
+      SELECT 1 FROM dodash_orders WHERE cycle_id = ${cycleId}
+        AND status IN ('PASSIVE_PENDING', 'EXPIRED')
+      LIMIT 1
+    `.length > 0;
+	}
+
 	private async checkpoint(
 		artifacts: CycleArtifacts,
 		productId?: ProductId,
@@ -2930,6 +2964,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 	> {
 		try {
 			const now = Date.now();
+			if (this.hasPassiveCycle(artifacts.cycleId)) return err(storageError(false));
 			const phase =
 				productId === undefined
 					? (this.state.machine?.value ?? "unknown")
@@ -2989,6 +3024,9 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		ReturnType<typeof ok<void>> | ReturnType<typeof err<WorkflowError>>
 	> {
 		try {
+			if (productId !== undefined && !this.canAllocateProduct(productId)) {
+				return err(storageError(false));
+			}
 			const now = Date.now();
 			const existing = this.sql<{ intent_json: string }>`
         SELECT intent_json FROM dodash_orders
@@ -3019,6 +3057,17 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 	private readonly paperSql: SqlExecutor = (strings, ...values) =>
 		this.sql(strings, ...values);
 
+	private canReplacePaperBook(): boolean {
+		return readPassiveReservations(this.paperSql)?.length === 0;
+	}
+
+	private canAllocateProduct(productId: ProductId): boolean {
+		const session = this.state.portfolioSession;
+		if (session === null || !Object.hasOwn(session.products, productId)) return false;
+		const floors = passiveExposureFloors(readPassiveReservations(this.paperSql), session.products);
+		return floors !== null && !Object.hasOwn(floors, productId);
+	}
+
 	private submitPaperOrder(
 		intent: OrderIntent,
 		marketPrice: number,
@@ -3027,6 +3076,14 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		configuration: AgentConfiguration,
 		productId?: ProductId,
 	): Promise<OrderSubmission> {
+		// Une reprise peut arriver ici après l'autorisation, sans repasser
+		// par la proposition de risque (notamment une réduction TARGET_EXPOSURE).
+		if (productId !== undefined && !this.canAllocateProduct(productId)) {
+			return Promise.resolve({
+				status: "UNKNOWN",
+				error: executionWorkflowError("ORDER_OUTCOME_UNKNOWN", true),
+			});
+		}
 		return submitStoredPaperOrder(
 			this.paperSql,
 			intent,
@@ -3473,6 +3530,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				return err(storageError(false));
 			}
 			try {
+				if (this.hasPassiveCycle(artifacts.cycleId)) return err(storageError(false));
 				return this.ctx.storage.transactionSync(() =>
 					persistPaperOrderOutcome(this.paperSql, artifacts, machine, productId),
 				);
@@ -3482,6 +3540,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		}
 		if (artifacts === null) return ok(undefined);
 		try {
+			if (this.hasPassiveCycle(artifacts.cycleId)) return err(storageError(false));
 			const now = Date.now();
 			this.sql`
         INSERT INTO dodash_cycles (
@@ -3514,6 +3573,8 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				this.sql`
           DELETE FROM dodash_cycles
           WHERE outcome = ${targetOutcome}
+            AND cycle_id NOT IN (SELECT cycle_id FROM dodash_passive_reservations)
+            AND cycle_id NOT IN (SELECT cycle_id FROM dodash_orders WHERE status = 'PASSIVE_PENDING')
             AND triggered_at < COALESCE(
               (
                 SELECT triggered_at FROM dodash_cycles
@@ -3527,6 +3588,8 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				this.sql`
           DELETE FROM dodash_orders
           WHERE cycle_id NOT IN (SELECT cycle_id FROM dodash_cycles)
+            AND status <> 'PASSIVE_PENDING'
+            AND client_order_id NOT IN (SELECT client_order_id FROM dodash_passive_reservations)
         `;
 			}
 			return ok(undefined);
