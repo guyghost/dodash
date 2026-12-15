@@ -603,6 +603,7 @@ const runArmASegment = async (
 			paperSignalPolicy: {
 				enabled: true,
 				allowShort: spec.allowShort,
+				riskBudgetSizing: true,
 				executionStyle: "LIMIT_PASSIVE",
 				...(spec.passiveNextClose
 					? { passiveExecution: "NEXT_PRIMARY_CLOSE" as const }
@@ -851,17 +852,55 @@ const CACHE_DIR = resolve(
 		resolve(tmpdir(), "dodash-paper-optimization-indicators"),
 );
 
-const cachePathFor = (tf: string, product: string): string =>
-	resolve(CACHE_DIR, `${tf}--${product}.json`);
+const INDICATOR_CONFIG_HASH = createHash("sha256")
+	.update(JSON.stringify(LIVE_INDICATORS))
+	.digest("hex")
+	.slice(0, 12);
+
+const cacheKeyFor = (candles: readonly Candle[]): string =>
+	createHash("sha256")
+		.update(INDICATOR_CONFIG_HASH)
+		.update("\n")
+		.update(JSON.stringify(candles))
+		.digest("hex")
+		.slice(0, 16);
+
+const cachePathFor = (
+	tf: string,
+	product: string,
+	candles: readonly Candle[],
+): string => resolve(CACHE_DIR, `${tf}--${product}--${cacheKeyFor(candles)}.json`);
+
+const readValidCachedIndicators = async (
+	path: string,
+	expectedLength: number,
+): Promise<PreparedBacktestIndicators | null> => {
+	if (!existsSync(path)) return null;
+	try {
+		const parsed = JSON.parse(
+			await readFile(path, "utf8"),
+		) as PreparedBacktestIndicators;
+		if (
+			Array.isArray(parsed?.snapshots) &&
+			parsed.snapshots.length === expectedLength
+		) {
+			return parsed;
+		}
+	} catch {
+		// Corrupted or stale entry: fall through to recompute.
+	}
+	return null;
+};
 
 const prepareOneTask = async (
 	tf: string,
 	product: string,
 	candles: readonly Candle[],
 ): Promise<PreparedBacktestIndicators> => {
-	const path = cachePathFor(tf, product);
-	if (existsSync(path)) {
-		return JSON.parse(await readFile(path, "utf8")) as PreparedBacktestIndicators;
+	const path = cachePathFor(tf, product, candles);
+	const cached = await readValidCachedIndicators(path, candles.length);
+	if (cached !== null) {
+		return cached;
 	}
 	const startedAt = Date.now();
 	const res = await prepareBacktestIndicators(candles, LIVE_INDICATORS);
@@ -916,7 +955,12 @@ const prepareAllParallel = async (
 	const tasks: Array<{ readonly tf: PrepareKey; readonly product: string }> = [];
 	for (const tf of PREPARE_KEYS) {
 		for (const product of PRODUCTS) {
-			if (!existsSync(cachePathFor(tf, product))) {
+			const candles = candlesForPrepareKey(tf, datasets, product);
+			const cached = await readValidCachedIndicators(
+				cachePathFor(tf, product, candles),
+				candles.length,
+			);
+			if (cached === null) {
 				tasks.push({ tf, product });
 			}
 		}

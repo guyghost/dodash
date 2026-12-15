@@ -8,7 +8,8 @@
 			"!!docs/analysis/evidence-backtest-daily-long-2026-10-09/job--ETH-USD.json",
 			"!!docs/analysis/evidence-paper-optimization-2026-12-15/candles-5m.json",
 			"!!docs/analysis/evidence-paper-optimization-2026-12-15/candles-15m.json",
-			"!!docs/analysis/evidence-paper-optimization-2026-12-15/candles-1h.json"
+			"!!docs/analysis/evidence-paper-optimization-2026-12-15/candles-1h.json",
+			"!!docs/analysis/evidence-paper-optimization-2026-12-15/candles-1d.json"
 		]
 	},
 	"vcs": {
