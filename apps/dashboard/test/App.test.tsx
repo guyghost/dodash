@@ -827,6 +827,18 @@ describe("multi-agent target selection", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "p7-daily--multi" }),
     );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Voir la démo" }),
+    );
+    await screen.findByRole("heading", { name: "Piloter la boucle" });
+    expect(loadState).toHaveBeenCalledWith("p7-daily--multi");
+    expect(screen.getByText(/~\/dodash · p7-daily--multi ·/)).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "Fermer la session" }));
+    await screen.findByRole("heading", { name: "Choisir l’agent" });
+    await userEvent.click(
+      screen.getByRole("button", { name: "p7-daily--multi" }),
+    );
     expect(
       screen.getByRole<HTMLInputElement>("textbox", { name: "Cible" }).value,
     ).toBe("p7-daily--multi");

@@ -630,10 +630,12 @@ export function App({
   };
 
   const connectDemo = () => {
+    const target = agentName.trim() || initialAgentName;
+    setAgentName(target);
     gatewayRef.current = gateways.createDemo();
     actor.send({
       type: "CONNECT_REQUESTED",
-      agentName: "btc-usd--multi",
+      agentName: target,
       credentialPresent: true,
     });
   };
