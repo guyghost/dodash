@@ -54,6 +54,19 @@ export {
 	validateTrendPolicy,
 } from "./ai-trend-signal.js";
 export {
+	CALENDAR_365_MS,
+	compareSharpeProjections,
+	projectSharpe,
+	sharpeConventionsEqual,
+} from "./backtest-annualization.js";
+export type {
+	SharpeComparisonResult,
+	SharpeConvention,
+	SharpeEquityPoint,
+	SharpeErrorCode,
+	SharpeProjection,
+} from "./backtest-annualization.js";
+export {
 	extractBacktestDiagnosticSamples,
 	summarizeBacktestDiagnostics,
 } from "./backtest-diagnostics.js";
@@ -740,6 +753,7 @@ export {
 	evaluatePaperOpenPositionExit,
 	evaluatePaperPassiveLimitFill,
 	filterPaperEntrySignals,
+	resolveEffectivePaperProtectionOptions,
 	resolveEffectivePaperProtectionRisk,
 	resolvePaperPassiveBook,
 	selectPaperLeaderIndicators,

@@ -39,6 +39,7 @@ import {
   DEFAULT_REGIME_PERMISSIONS,
   protectiveOrderMachine,
   resolveDailyRiskWindow,
+  resolveEffectivePaperProtectionOptions,
   resolveEffectivePaperProtectionRisk,
   resolvePaperPassiveBook,
   resolvePaperPositionProtection,
@@ -144,6 +145,8 @@ export interface BacktestConfig {
   readonly paperSignalPolicy?: {
     readonly enabled: true;
     readonly allowShort?: boolean;
+    /** Active le plafonnement par budget de risque à plat même en long-only (`allowShort: false`). */
+    readonly riskBudgetSizing?: boolean;
     readonly executionStyle?: "MARKET" | "LIMIT_PASSIVE";
     /** Sans option, conserver l'exécution historique à la première sous-bougie. */
     readonly passiveExecution?: "NEXT_PRIMARY_CLOSE";
@@ -717,6 +720,10 @@ export const replayBacktest = async (
                 ? lastTradeAt
                 : executionCandle.start + config.intervalMs;
               const anchorPrice = execution.trade.fill.price;
+              const effectiveProtectionOpts = resolveEffectivePaperProtectionOptions(
+                paperPolicy.policy,
+                paperPolicy.protectionOptions,
+              );
               paperProtection = resolvePaperPositionProtection(null, {
                 positionQuantity: portfolio.positionQuantity,
                 averagePrice: portfolio.averagePrice,
@@ -734,9 +741,9 @@ export const replayBacktest = async (
                   ? {}
                   : { atr: previousIndicators.atr }),
                 risk: effectiveProtectionRisk,
-                ...(paperPolicy.protectionOptions === undefined
+                ...(effectiveProtectionOpts === undefined
                   ? {}
-                  : { options: paperPolicy.protectionOptions }),
+                  : { options: effectiveProtectionOpts }),
               });
             } else {
               paperPositionEnteredAt = null;
@@ -1001,6 +1008,10 @@ export const replayBacktest = async (
         config.risk,
         paperPolicy.policy,
       );
+      const effectiveProtectionOpts = resolveEffectivePaperProtectionOptions(
+        paperPolicy.policy,
+        paperPolicy.protectionOptions,
+      );
       const priorPaperProtection = paperProtection;
       paperProtection = resolvePaperPositionProtection(priorPaperProtection, {
         positionQuantity: portfolio.positionQuantity,
@@ -1012,9 +1023,9 @@ export const replayBacktest = async (
           ? {}
           : { atr: indicatorResult.value.atr }),
         risk: effectiveProtectionRisk,
-        ...(paperPolicy.protectionOptions === undefined
+        ...(effectiveProtectionOpts === undefined
           ? {}
-          : { options: paperPolicy.protectionOptions }),
+          : { options: effectiveProtectionOpts }),
       });
       const samePositionPriorStop =
         priorPaperProtection !== null &&
@@ -1092,14 +1103,17 @@ export const replayBacktest = async (
         });
         const scaled: Signal[] = [];
         for (const entry of filtered) {
-          if (entry.sizeMultiplier === 1) {
+          if (
+            entry.sizeMultiplier === 1 &&
+            entry.confidenceOverride === undefined
+          ) {
             scaled.push(entry.signal);
           } else {
             const resized = createSignal({
               strategyId: entry.signal.strategyId,
               productId: entry.signal.productId,
               side: entry.signal.side,
-              confidence: entry.signal.confidence,
+              confidence: entry.confidenceOverride ?? entry.signal.confidence,
               suggestedSize: entry.signal.suggestedSize * entry.sizeMultiplier,
               reasonCode: entry.signal.reasonCode,
             });
@@ -1109,8 +1123,13 @@ export const replayBacktest = async (
         allocationSignals = Object.freeze(scaled);
       }
 
+      const riskBudgetSizing =
+        paperPolicy.riskBudgetSizing ??
+        (allowPaperShort ||
+          paperPolicy.policy?.riskBudgetEquityRatio !== undefined);
       const bounds = computePaperRiskBasedAllocationBounds({
         allowPaperShort,
+        riskBudgetSizing,
         cash: portfolio.cash,
         positionQuantity: portfolio.positionQuantity,
         lastClose: candle.close,
@@ -1179,9 +1198,21 @@ export const replayBacktest = async (
     if (!allocation.ok) {
       return err({ code: "ALLOCATION_FAILURE", cause: allocation.error });
     }
-    const requestedNetQuantity = Math.abs(
+    const rawNetQuantity = Math.abs(
       allocation.value.netQuantities[config.productId] ?? 0,
     );
+    const fullCloseRequested =
+      paperPolicy !== null && portfolio.positionQuantity !== 0
+        ? allocation.value.orders.reduce(
+            (maxQty, order) =>
+              (portfolio.positionQuantity > 0 && order.side === "SELL") ||
+              (portfolio.positionQuantity < 0 && order.side === "BUY")
+                ? Math.max(maxQty, order.quantity)
+                : maxQty,
+            0,
+          )
+        : 0;
+    const requestedNetQuantity = Math.max(rawNetQuantity, fullCloseRequested);
     const requestedNetNotional = requestedNetQuantity * candle.close;
     let allocatedNotional = 0;
 

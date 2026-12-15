@@ -50,6 +50,8 @@ export interface AgentStrategyOptions {
   readonly maxTrendStrength?: number;
   readonly minRelativeVolume?: number;
   readonly exitThreshold?: number;
+  readonly atrAdaptiveMode?: boolean;
+  readonly riskBudgetEquityRatio?: number;
 }
 
 export type AgentSizingPolicy =
@@ -328,6 +330,8 @@ const strategyOptionsSchema = z
       .lt(FUNDING_TREND_ENTER_THRESHOLD)
       .finite()
       .optional(),
+    atrAdaptiveMode: z.boolean().optional(),
+    riskBudgetEquityRatio: z.number().positive().lt(1).finite().optional(),
   })
   .transform((value): AgentStrategyOptions =>
     Object.freeze({
@@ -339,6 +343,12 @@ const strategyOptionsSchema = z
         ? {}
         : { minRelativeVolume: value.minRelativeVolume }),
       ...(value.exitThreshold === undefined ? {} : { exitThreshold: value.exitThreshold }),
+      ...(value.atrAdaptiveMode === undefined
+        ? {}
+        : { atrAdaptiveMode: value.atrAdaptiveMode }),
+      ...(value.riskBudgetEquityRatio === undefined
+        ? {}
+        : { riskBudgetEquityRatio: value.riskBudgetEquityRatio }),
     }),
   );
 

@@ -26,6 +26,12 @@ export interface PaperPositionProtectionOptions {
 	readonly staleStage1DecayFactor: number;
 	readonly staleStage2Bars: number;
 	readonly staleStage2DecayFactor: number;
+	readonly atrAdaptiveTrailing: boolean;
+	readonly trailActivateAtrMultiple: number;
+	readonly trailTier2AtrMultiple: number;
+	readonly trailMinLockAtrMultipleTier1: number;
+	readonly trailMinLockAtrMultipleTier2: number;
+	readonly staleMaxPeakAtrMultiple: number;
 }
 
 export const DEFAULT_PAPER_POSITION_PROTECTION_OPTIONS: PaperPositionProtectionOptions =
@@ -48,6 +54,12 @@ export const DEFAULT_PAPER_POSITION_PROTECTION_OPTIONS: PaperPositionProtectionO
 		staleStage1DecayFactor: 0.7,
 		staleStage2Bars: 24,
 		staleStage2DecayFactor: 0.45,
+		atrAdaptiveTrailing: false,
+		trailActivateAtrMultiple: 1.8,
+		trailTier2AtrMultiple: 2.7,
+		trailMinLockAtrMultipleTier1: 0.5,
+		trailMinLockAtrMultipleTier2: 1.35,
+		staleMaxPeakAtrMultiple: 1.1,
 	});
 
 export interface PaperPositionProtectionInput {
@@ -203,16 +215,59 @@ export const resolvePaperPositionProtection = (
 	const peakGainBps =
 		(Math.abs(extremePrice - input.averagePrice) / input.averagePrice) * 10_000;
 	const isMultiMinute = duration >= opts.multiMinuteMinTimeframeMs;
+	const validAtr =
+		input.atr !== undefined && Number.isFinite(input.atr) && input.atr > 0
+			? input.atr
+			: 0;
+	const atrBps =
+		isMultiMinute && opts.atrAdaptiveTrailing && validAtr > 0
+			? (validAtr / input.averagePrice) * 10_000
+			: 0;
+	const effectiveTrailActivateMulti =
+		atrBps > 0
+			? Math.max(
+					opts.trailActivateBpsMultiMinute,
+					opts.trailActivateAtrMultiple * atrBps,
+				)
+			: opts.trailActivateBpsMultiMinute;
+	const effectiveTier2GainMulti =
+		atrBps > 0
+			? Math.max(
+					opts.trailTier2GainBpsMultiMinute,
+					opts.trailTier2AtrMultiple * atrBps,
+				)
+			: opts.trailTier2GainBpsMultiMinute;
+	const effectiveMinLockTier1Multi =
+		atrBps > 0
+			? Math.max(
+					opts.trailMinLockBpsTier1MultiMinute,
+					opts.trailMinLockAtrMultipleTier1 * atrBps,
+				)
+			: opts.trailMinLockBpsTier1MultiMinute;
+	const effectiveMinLockTier2Multi =
+		atrBps > 0
+			? Math.max(
+					opts.trailMinLockBpsTier2MultiMinute,
+					opts.trailMinLockAtrMultipleTier2 * atrBps,
+				)
+			: opts.trailMinLockBpsTier2MultiMinute;
+	const effectiveStaleMaxPeakBps =
+		atrBps > 0
+			? Math.max(
+					opts.staleMaxPeakGainBps,
+					opts.staleMaxPeakAtrMultiple * atrBps,
+				)
+			: opts.staleMaxPeakGainBps;
 	const trailActivateBps = isMultiMinute
-		? opts.trailActivateBpsMultiMinute
+		? effectiveTrailActivateMulti
 		: opts.trailActivateBpsOneMinute;
 	const trailMinLockBps = isMultiMinute
-		? peakGainBps >= opts.trailTier2GainBpsMultiMinute
-			? opts.trailMinLockBpsTier2MultiMinute
-			: opts.trailMinLockBpsTier1MultiMinute
+		? peakGainBps >= effectiveTier2GainMulti
+			? effectiveMinLockTier2Multi
+			: effectiveMinLockTier1Multi
 		: opts.trailMinLockBpsOneMinute;
 	const trailingDistance = isMultiMinute
-		? peakGainBps >= opts.trailTier2GainBpsMultiMinute
+		? peakGainBps >= effectiveTier2GainMulti
 			? Math.max(
 					atr * opts.trailAtrMultTier2MultiMinute,
 					extremePrice * opts.trailPctTier2MultiMinute,
@@ -230,7 +285,7 @@ export const resolvePaperPositionProtection = (
 			? input.averagePrice - stopDistance
 			: input.averagePrice + stopDistance;
 	let anchoredStop = carried?.stopLossPrice ?? baseStop;
-	if (isMultiMinute && peakGainBps < opts.staleMaxPeakGainBps) {
+	if (isMultiMinute && peakGainBps < effectiveStaleMaxPeakBps) {
 		const barsHeld = candles.length;
 		const decayFactor =
 			barsHeld >= opts.staleStage2Bars

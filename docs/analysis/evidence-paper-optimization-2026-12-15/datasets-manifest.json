@@ -1,0 +1,47 @@
+{
+  "fetchedAt": "2026-12-15T13:26:45.775Z",
+  "source": "hyperliquid",
+  "endpoint": "https://api.hyperliquid.xyz/info",
+  "timeframes": {
+    "FIVE_MINUTE": {
+      "file": "candles-5m.json",
+      "sha256": "f6cf5d65d563e21c216b51777fd36173b0bfc10ad8b2ddda7af23286f34e18cc",
+      "intervalMs": 300000,
+      "startAt": 1795841400000,
+      "endAt": 1797341100000,
+      "startIso": "2026-11-28T04:50:00.000Z",
+      "endIso": "2026-12-15T13:25:00.000Z",
+      "candleCount": 4999
+    },
+    "FIFTEEN_MINUTE": {
+      "file": "candles-15m.json",
+      "sha256": "8526f98f459ae520babe04c74bac8e9b2edd62cab619fd46910cbf19ba29d8d5",
+      "intervalMs": 900000,
+      "startAt": 1792841400000,
+      "endAt": 1797340500000,
+      "startIso": "2026-10-24T11:30:00.000Z",
+      "endIso": "2026-12-15T13:15:00.000Z",
+      "candleCount": 4999
+    },
+    "ONE_HOUR": {
+      "file": "candles-1h.json",
+      "sha256": "457eb2d9acc3920dada234b5f0abd83ed9fca93361f68f941ea85a9998fc7192",
+      "intervalMs": 3600000,
+      "startAt": 1779343200000,
+      "endAt": 1797339600000,
+      "startIso": "2026-05-21T06:00:00.000Z",
+      "endIso": "2026-12-15T13:00:00.000Z",
+      "candleCount": 4999
+    },
+    "ONE_DAY": {
+      "file": "candles-1d.json",
+      "sha256": "3967586f591c23d2a46b9360647d2de5bf5d24ee6a38dd6e2107f7ded281c20c",
+      "intervalMs": 86400000,
+      "startAt": 1600646400000,
+      "endAt": 1797292800000,
+      "startIso": "2020-09-21T00:00:00.000Z",
+      "endIso": "2026-12-15T00:00:00.000Z",
+      "candleCount": 2276
+    }
+  }
+}

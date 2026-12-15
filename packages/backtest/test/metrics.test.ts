@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { projectSharpe } from "@dodash/models";
 
 import type { PaperTrade } from "../src/paper-broker.js";
 import { calculateMetrics } from "../src/metrics.js";
@@ -110,6 +111,11 @@ describe("Sharpe des campagnes historiques", () => {
       equity,
     }));
     const { sharpe } = calculateMetrics(curve, [], 1_000);
+    const projected = projectSharpe(curve, { kind: "LEGACY_252" });
     expect(sharpe).toBeCloseTo((0.05 / Math.sqrt(0.0075)) * Math.sqrt(252), 12);
+    expect(projected).toMatchObject({ ok: true, periodsPerYear: 252, observations: 3 });
+    if (projected.ok) {
+      expect(projected.sharpe).toBeCloseTo(sharpe, 12);
+    }
   });
 });

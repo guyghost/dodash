@@ -387,12 +387,31 @@ export function App({
   });
   const inFlightPerpRef = useRef(false);
 
+  const defaultAgent = "btc-usd--multi";
+  const presetAgents = ["btc-usd--multi", "p7-daily--multi"] as const;
+  const initialAgentName = useMemo(() => {
+    if (typeof globalThis.location?.search !== "string") return defaultAgent;
+    const candidate = new URLSearchParams(globalThis.location.search)
+      .get("agent")
+      ?.trim();
+    if (
+      !candidate ||
+      candidate.length > 200 ||
+      [...candidate].some((ch) => {
+        const code = ch.charCodeAt(0);
+        return code < 0x20 || code === 0x7f || ch === "/" || ch === "?" || ch === "#";
+      })
+    ) {
+      return defaultAgent;
+    }
+    return candidate;
+  }, []);
   const actor = useMemo(
     () =>
       createActor(dashboardSessionMachine, {
-        input: { defaultAgentName: "btc-usd--multi" },
+        input: { defaultAgentName: initialAgentName },
       }),
-    [],
+    [initialAgentName],
   );
   const [snapshot, setSnapshot] = useState<
     SnapshotFrom<typeof dashboardSessionMachine>
@@ -402,7 +421,25 @@ export function App({
   const [pnlHistory, setPnlHistory] = useState<PnlHistoryView | null>(null);
   const [portfolioSummary, setPortfolioSummary] =
     useState<PortfolioSummaryView | null>(null);
-  const [agentName, setAgentName] = useState("btc-usd--multi");
+  const [agentName, setAgentName] = useState(initialAgentName);
+
+  const switchAgentTarget = (nextAgentName: string) => {
+    const trimmed = nextAgentName.trim();
+    if (trimmed.length === 0 || trimmed === snapshot.context.agentName) return;
+    const { credentialPresent, readOnly } = snapshot.context;
+    setAgent(null);
+    setCycles([]);
+    setPnlHistory(null);
+    setPortfolioSummary(null);
+    setAgentName(trimmed);
+    actor.send({ type: "DISCONNECT_REQUESTED" });
+    actor.send({
+      type: "CONNECT_REQUESTED",
+      agentName: trimmed,
+      credentialPresent,
+      readOnly,
+    });
+  };
   const [apiBaseUrl, setApiBaseUrl] = useState("");
   const [token, setToken] = useState("");
   const [productId, setProductId] = useState("BTC-USD");
@@ -433,7 +470,7 @@ export function App({
       gatewayRef.current = gateways.createDemo();
       actor.send({
         type: "CONNECT_REQUESTED",
-        agentName: "btc-usd--multi",
+        agentName: initialAgentName,
         credentialPresent: true,
       });
     } else if (
@@ -443,7 +480,7 @@ export function App({
       gatewayRef.current = gateways.createHttp("", "");
       actor.send({
         type: "CONNECT_REQUESTED",
-        agentName: "btc-usd--multi",
+        agentName: initialAgentName,
         credentialPresent: false,
         readOnly: true,
       });
@@ -451,7 +488,7 @@ export function App({
     return () => {
       subscription.unsubscribe();
     };
-  }, [actor, gateways]);
+  }, [actor, gateways, initialAgentName]);
 
   useEffect(() => {
     walletActor.start();
@@ -582,30 +619,39 @@ export function App({
     return () => globalThis.clearInterval(clock);
   }, [isPollingActive]);
 
+  const resolveTargetAgentName = () => {
+    const target = agentName.trim() || initialAgentName;
+    setAgentName(target);
+    return target;
+  };
+
   const connect = (event: FormEvent) => {
     event.preventDefault();
+    const target = resolveTargetAgentName();
     gatewayRef.current = gateways.createHttp(apiBaseUrl, token);
     actor.send({
       type: "CONNECT_REQUESTED",
-      agentName,
+      agentName: target,
       credentialPresent: token.trim().length > 0,
     });
   };
 
   const connectDemo = () => {
+    const target = resolveTargetAgentName();
     gatewayRef.current = gateways.createDemo();
     actor.send({
       type: "CONNECT_REQUESTED",
-      agentName: "btc-usd--multi",
+      agentName: target,
       credentialPresent: true,
     });
   };
 
   const connectReadOnly = () => {
+    const target = resolveTargetAgentName();
     gatewayRef.current = gateways.createHttp(apiBaseUrl, "");
     actor.send({
       type: "CONNECT_REQUESTED",
-      agentName,
+      agentName: target,
       credentialPresent: false,
       readOnly: true,
     });
@@ -1251,6 +1297,19 @@ export function App({
                     autoComplete="off"
                   />
                 </label>
+                <div className="button-row">
+                  {presetAgents.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className={agentName.trim() === preset ? "button primary" : "button"}
+                      aria-pressed={agentName.trim() === preset}
+                      onClick={() => setAgentName(preset)}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
                 <label>
                   Base API
                   <input
@@ -1665,6 +1724,24 @@ export function App({
                       </button>
                     </div>
                     <div className="control-meta">
+                      <div className="button-row">
+                        {presetAgents.map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            className={
+                              snapshot.context.agentName === preset
+                                ? "button primary"
+                                : "button"
+                            }
+                            aria-pressed={snapshot.context.agentName === preset}
+                            disabled={busy || snapshot.context.agentName === preset}
+                            onClick={() => switchAgentTarget(preset)}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
                       {readOnly && (
                         <span className="agent-meta">
                           Mode lecture seule actif — aucune action de trading autorisée.

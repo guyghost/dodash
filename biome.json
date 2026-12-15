@@ -5,7 +5,11 @@
 			"**",
 			"!!docs/analysis/evidence-paper-2026-10-08/market-data-tail-2026-10-07T2240-2308.json",
 			"!!docs/analysis/evidence-backtest-daily-long-2026-10-09/job--BTC-USD.json",
-			"!!docs/analysis/evidence-backtest-daily-long-2026-10-09/job--ETH-USD.json"
+			"!!docs/analysis/evidence-backtest-daily-long-2026-10-09/job--ETH-USD.json",
+			"!!docs/analysis/evidence-paper-optimization-2026-12-15/candles-5m.json",
+			"!!docs/analysis/evidence-paper-optimization-2026-12-15/candles-15m.json",
+			"!!docs/analysis/evidence-paper-optimization-2026-12-15/candles-1h.json",
+			"!!docs/analysis/evidence-paper-optimization-2026-12-15/candles-1d.json"
 		]
 	},
 	"vcs": {

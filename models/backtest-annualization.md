@@ -68,3 +68,67 @@ declare function projectSharpe(
   ne change pas le facteur de la courbe primaire.
 - INV-SA3 et INV-SA4. Couvrir un intervalle invalide, une clôture manquante ou dupliquée,
   une équité invalide, un rendement unique et une série constante.
+
+## Amendement 2026-12-15 — Adoption normative et comparabilité des conventions
+
+Statut : normatif (2026-12-15).
+
+La convention et les codes d’indisponibilité proposés le 13 décembre 2026 sont
+adoptés sans modifier `calculateMetrics` (`metrics.sharpe` reste `LEGACY_252`)
+ni `evaluateV2` (le lecteur v2 continue de recevoir exclusivement des champs
+finis).
+
+### Compléments au contrat pur (`models/backtest-annualization.ts`)
+
+```ts
+export type SharpeConvention =
+  | { readonly kind: "LEGACY_252" }
+  | { readonly kind: "CALENDAR_365"; readonly intervalMs: number };
+
+export type SharpeErrorCode =
+  | "INVALID_INTERVAL"
+  | "INVALID_EQUITY_SERIES"
+  | "INSUFFICIENT_RETURNS"
+  | "ZERO_VARIANCE";
+
+export type SharpeProjection =
+  | {
+      readonly ok: true;
+      readonly convention: SharpeConvention;
+      readonly sharpe: number;
+      readonly periodsPerYear: number;
+      readonly observations: number;
+    }
+  | {
+      readonly ok: false;
+      readonly convention: SharpeConvention;
+      readonly code: SharpeErrorCode;
+    };
+
+export const CALENDAR_365_MS = 365 * 86_400_000;
+
+export declare function sharpeConventionsEqual(
+  left: SharpeConvention,
+  right: SharpeConvention,
+): boolean;
+
+export declare function compareSharpeProjections(
+  left: SharpeProjection,
+  right: SharpeProjection,
+): { readonly ok: true; readonly delta: number } | { readonly ok: false; readonly code: "INCOMPATIBLE_CONVENTIONS" | "SHARPE_UNAVAILABLE" };
+```
+
+### Précisions de validation (INV-SA2 à INV-SA5)
+
+1. `CALENDAR_365` exige `Number.isSafeInteger(intervalMs)` et `intervalMs > 0` ;
+   sinon `INVALID_INTERVAL` (`periodsPerYear = CALENDAR_365_MS / intervalMs`).
+2. Avant `INSUFFICIENT_RETURNS`, chaque point de la courbe est validé : `at` est
+   un entier sûr `>= 0`, `equity` est fini et `> 0`, les horodatages sont
+   strictement croissants (`LEGACY_252`) ou espacés exactement de `intervalMs`
+   (`CALENDAR_365`). Tout écart renvoie `INVALID_EQUITY_SERIES`.
+3. `curve.length < 3` (moins de deux rendements) renvoie `INSUFFICIENT_RETURNS`.
+4. Un rendement non fini renvoie `INVALID_EQUITY_SERIES` ; une variance
+   échantillon `<= 0` ou un ratio non fini renvoie `ZERO_VARIANCE`.
+5. `compareSharpeProjections` refuse (`INCOMPATIBLE_CONVENTIONS`) toute
+   comparaison entre deux projections dont `sharpeConventionsEqual` est faux,
+   et refuse (`SHARPE_UNAVAILABLE`) si l’une des projections est en échec.

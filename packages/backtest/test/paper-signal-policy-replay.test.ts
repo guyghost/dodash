@@ -590,4 +590,153 @@ describe("packages/backtest paper-signal-policy parity (INV-PSP5)", () => {
 			expect(result.error.code).toBe("INVALID_BACKTEST_CONFIG");
 		}
 	});
+
+	it("scales executed notional past the low-confidence ceiling when atrAdaptiveMode is enabled (INV-PSP11/13)", async () => {
+		const { candles, config } = longEntryScenario();
+		const lowConfRegistry = makeRegistry((prefix) => {
+			if (prefix.length === 21) {
+				const buy = createSignal({
+					strategyId: "ema-cross",
+					productId,
+					side: "BUY",
+					confidence: 0.12,
+					suggestedSize: 4_000 / prefix.at(-1)!.close,
+					reasonCode: "EMA_CROSS_UP",
+				});
+				return buy.ok ? [buy.value] : [];
+			}
+			return [];
+		});
+
+		const basePolicy = config.paperSignalPolicy!.policy!;
+		const withoutAdaptive = await replayBacktest(candles, {
+			...config,
+			strategies: lowConfRegistry,
+			paperSignalPolicy: {
+				...config.paperSignalPolicy!,
+				passiveExecution: "NEXT_PRIMARY_CLOSE",
+				policy: { ...basePolicy, riskBudgetEquityRatio: 0.003 },
+			},
+		});
+		const withAdaptive = await replayBacktest(candles, {
+			...config,
+			strategies: lowConfRegistry,
+			paperSignalPolicy: {
+				...config.paperSignalPolicy!,
+				passiveExecution: "NEXT_PRIMARY_CLOSE",
+				policy: { ...basePolicy, riskBudgetEquityRatio: 0.003, atrAdaptiveMode: true },
+			},
+		});
+
+		expect(withoutAdaptive.ok).toBe(true);
+		expect(withAdaptive.ok).toBe(true);
+		if (!withoutAdaptive.ok || !withAdaptive.ok) return;
+		const notionalWithout =
+			withoutAdaptive.value.trades[0]!.fill.price *
+			withoutAdaptive.value.trades[0]!.fill.quantity;
+		const notionalWith =
+			withAdaptive.value.trades[0]!.fill.price *
+			withAdaptive.value.trades[0]!.fill.quantity;
+		expect(notionalWithout).toBeLessThan(600);
+		expect(notionalWith).toBeGreaterThan(2_500);
+	}, 15_000);
+
+	it("closes a large ATR-scaled position via fullCloseRequested without violating allocation diagnostics", async () => {
+		const { candles: baseCandles, config } = longEntryScenario();
+		const lastBase = baseCandles.at(-1)!;
+		const dt = baseCandles[1]!.start - baseCandles[0]!.start;
+		// Append gentle downward drift bars without hitting stop-loss before index 28
+		const candles = [
+			...baseCandles,
+			...Array.from({ length: 12 }, (_, idx) => {
+				const close = lastBase.close * (1 - 0.0002 * (idx + 1));
+				return {
+					start: lastBase.start + (idx + 1) * dt,
+					open: close + 0.01,
+					high: close + 0.05,
+					low: close - 0.05,
+					close,
+					volume: 1_000,
+				};
+			}),
+		];
+
+		const buyThenSmallSellRegistry = makeRegistry((prefix) => {
+			const price = prefix.at(-1)!.close;
+			if (prefix.length === 21) {
+				const buy = createSignal({
+					strategyId: "ema-cross",
+					productId,
+					side: "BUY",
+					confidence: 0.12,
+					suggestedSize: 4_000 / price,
+					reasonCode: "EMA_CROSS_UP",
+				});
+				return buy.ok ? [buy.value] : [];
+			}
+			if (prefix.length === 28) {
+				const sell = createSignal({
+					strategyId: "ema-cross",
+					productId,
+					side: "SELL",
+					confidence: 0.12,
+					suggestedSize: 4_000 / price,
+					reasonCode: "EMA_CROSS_DOWN",
+				});
+				return sell.ok ? [sell.value] : [];
+			}
+			return [];
+		});
+
+		const basePolicy = config.paperSignalPolicy!.policy!;
+		const res = await replayBacktest(candles, {
+			...config,
+			strategies: buyThenSmallSellRegistry,
+			paperSignalPolicy: {
+				...config.paperSignalPolicy!,
+				passiveExecution: "NEXT_PRIMARY_CLOSE",
+				policy: {
+					...basePolicy,
+					riskBudgetEquityRatio: 0.003,
+					atrAdaptiveMode: true,
+				},
+			},
+		});
+
+		expect(res.ok).toBe(true);
+		if (!res.ok) return;
+		expect(res.value.trades.length).toBeGreaterThanOrEqual(2);
+		const entryTrade = res.value.trades[0]!;
+		const exitTrade = res.value.trades[1]!;
+		expect(entryTrade.closedQuantity).toBe(0);
+		expect(entryTrade.fill.price * entryTrade.fill.quantity).toBeGreaterThan(2_500);
+		expect(exitTrade.closedQuantity).toBeCloseTo(entryTrade.fill.quantity, 8);
+		expect(exitTrade.fill.quantity).toBeGreaterThanOrEqual(entryTrade.fill.quantity);
+	}, 15_000);
+
+	it("INV-PSP14 : preserves riskBudgetSizing on allowShort=false when opted in", async () => {
+		const { candles, config } = longEntryScenario();
+		const fullSpot = await replayBacktest(candles, {
+			...config,
+			paperSignalPolicy: {
+				...config.paperSignalPolicy!,
+				allowShort: false,
+			},
+		});
+		const cappedSpot = await replayBacktest(candles, {
+			...config,
+			paperSignalPolicy: {
+				...config.paperSignalPolicy!,
+				allowShort: false,
+				riskBudgetSizing: true,
+			},
+		});
+		expect(fullSpot.ok).toBe(true);
+		expect(cappedSpot.ok).toBe(true);
+		if (!fullSpot.ok || !cappedSpot.ok) return;
+		const fullEntry = fullSpot.value.trades[0]!;
+		const cappedEntry = cappedSpot.value.trades[0]!;
+		expect(fullEntry.fill.price * fullEntry.fill.quantity).toBeGreaterThan(2_000);
+		expect(cappedEntry.fill.price * cappedEntry.fill.quantity).toBeLessThan(1_500);
+	}, 15_000);
 });

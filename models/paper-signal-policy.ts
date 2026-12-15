@@ -1,4 +1,7 @@
-import type { PaperPositionProtection } from "./paper-position-protection.js";
+import type {
+	PaperPositionProtection,
+	PaperPositionProtectionOptions,
+} from "./paper-position-protection.js";
 import type { TradingCycleContext } from "./trading-cycle.types.js";
 
 /**
@@ -147,6 +150,9 @@ export interface PaperSignalPolicyConfig {
 	readonly minRiskBudgetUsd: number;
 	readonly minStopDistancePct: number;
 	readonly syntheticPassiveHalfSpreadBps: number;
+	readonly atrAdaptiveMode: boolean;
+	readonly atrBoxStretchMultiple: number;
+	readonly atrEarlyExitMultiple: number;
 }
 
 export const DEFAULT_PAPER_SIGNAL_POLICY: PaperSignalPolicyConfig =
@@ -180,6 +186,9 @@ export const DEFAULT_PAPER_SIGNAL_POLICY: PaperSignalPolicyConfig =
 		minRiskBudgetUsd: 2,
 		minStopDistancePct: 0.002,
 		syntheticPassiveHalfSpreadBps: 0,
+		atrAdaptiveMode: false,
+		atrBoxStretchMultiple: 3.2,
+		atrEarlyExitMultiple: 1.3,
 	});
 
 const FIVE_MINUTE_MS = 300_000;
@@ -221,6 +230,25 @@ export const resolveEffectivePaperProtectionRisk = <
 						cfg.fiveMinuteAtrTakeProfitMultipleCap,
 					),
 				}),
+	});
+};
+
+/**
+ * INV-PSP13 : propage `atrAdaptiveTrailing: true` aux options de protection
+ * dès que `policy.atrAdaptiveMode === true`, sauf surcharge explicite.
+ */
+export const resolveEffectivePaperProtectionOptions = (
+	policy?: Partial<PaperSignalPolicyConfig>,
+	protectionOptions?: Partial<PaperPositionProtectionOptions>,
+): Partial<PaperPositionProtectionOptions> | undefined => {
+	const cfg = resolveConfig(policy);
+	if (!cfg.atrAdaptiveMode) return protectionOptions;
+	if (protectionOptions?.atrAdaptiveTrailing !== undefined) {
+		return protectionOptions;
+	}
+	return Object.freeze({
+		...protectionOptions,
+		atrAdaptiveTrailing: true,
 	});
 };
 
@@ -318,9 +346,25 @@ export const evaluatePaperOpenPositionExit = <
 ): PaperOpenPositionExitDecision<TSignal> => {
 	const cfg = resolveConfig(input.policy);
 	const isOneMinute = input.timeframeMs <= ONE_MINUTE_MS;
-	const earlyExitBps = isOneMinute
+	const exitAtrVal =
+		input.indicators?.atr !== undefined &&
+		Number.isFinite(input.indicators.atr) &&
+		input.indicators.atr > 0
+			? input.indicators.atr
+			: 0;
+	const baseEarlyExitBps = isOneMinute
 		? cfg.earlyExitBpsOneMinute
 		: cfg.earlyExitBpsMultiMinute;
+	const earlyExitBps =
+		!isOneMinute &&
+		cfg.atrAdaptiveMode &&
+		exitAtrVal > 0 &&
+		input.averagePrice > 0
+			? Math.max(
+					baseEarlyExitBps,
+					cfg.atrEarlyExitMultiple * ((exitAtrVal / input.averagePrice) * 10_000),
+				)
+			: baseEarlyExitBps;
 	const rsiExitFloorBps = isOneMinute
 		? cfg.rsiExitFloorBpsOneMinute
 		: cfg.rsiExitFloorBpsMultiMinute;
@@ -485,6 +529,7 @@ export interface PaperScaledSignal<
 > {
 	readonly signal: TSignal;
 	readonly sizeMultiplier: number;
+	readonly confidenceOverride?: number;
 }
 
 /**
@@ -580,12 +625,24 @@ export const filterPaperEntrySignals = <TSignal extends PaperPolicySignal>(
 			: last.close >= trendEma * (1 - bufferRatio) ||
 				(slopeRefSell !== null && trendEma > slopeRefSell));
 
+	const effectiveBoxStretchMaxBps =
+		!isOneMinute &&
+		cfg.atrAdaptiveMode &&
+		atrVal > 0 &&
+		trendEma !== null &&
+		trendEma > 0
+			? Math.max(
+					cfg.boxStretchMaxBps,
+					cfg.atrBoxStretchMultiple * ((atrVal / trendEma) * 10_000),
+				)
+			: cfg.boxStretchMaxBps;
 	const blockedByBoxStretch =
 		!isOneMinute &&
 		trendEma !== null &&
 		trendEma > 0 &&
 		ind.trendStrength < cfg.boxStretchMaxAdx &&
-		(Math.abs(last.close - trendEma) / trendEma) * 10_000 > cfg.boxStretchMaxBps;
+		(Math.abs(last.close - trendEma) / trendEma) * 10_000 >
+			effectiveBoxStretchMaxBps;
 
 	const leader = leaderForCandle(input.productId, last.start, input.leaderIndicators);
 	const btcBearBlock =
@@ -742,7 +799,39 @@ export const filterPaperEntrySignals = <TSignal extends PaperPolicySignal>(
 		}
 
 		if (multiplier === null) continue;
-		adjusted.push(Object.freeze({ signal: sig, sizeMultiplier: multiplier }));
+		let confidenceOverride: number | undefined;
+		if (cfg.atrAdaptiveMode) {
+			if (sig.strategyId === "breakout" && atrVal > 0) {
+				const boundary = sig.side === "BUY" ? highest20 : lowest20;
+				if (boundary !== null && boundary > 0) {
+					const excessAtr = Math.abs(last.close - boundary) / atrVal;
+					confidenceOverride = Math.min(
+						1,
+						Math.max(0.6, 0.6 + 0.4 * Math.min(1, excessAtr)),
+					);
+				}
+			} else if (sig.strategyId === "ema-cross") {
+				const adxScore = Math.min(
+					1,
+					Math.max(0, (ind.trendStrength - 18) / 22),
+				);
+				const emaSpreadAtr =
+					atrVal > 0
+						? Math.min(1, Math.abs(ind.emaFast - ind.emaSlow) / atrVal)
+						: 0;
+				confidenceOverride = Math.min(
+					1,
+					Math.max(0.6, 0.6 + 0.25 * adxScore + 0.15 * emaSpreadAtr),
+				);
+			}
+		}
+		adjusted.push(
+			Object.freeze({
+				signal: sig,
+				sizeMultiplier: multiplier,
+				...(confidenceOverride === undefined ? {} : { confidenceOverride }),
+			}),
+		);
 	}
 
 	return Object.freeze(adjusted);
@@ -750,6 +839,8 @@ export const filterPaperEntrySignals = <TSignal extends PaperPolicySignal>(
 
 export interface PaperRiskBoundsInput {
 	readonly allowPaperShort: boolean;
+	/** Active le plafonnement d'ouverture par `riskBudgetEquityRatio` même lorsque `allowPaperShort` vaut `false` (défaut : `allowPaperShort`). */
+	readonly riskBudgetSizing?: boolean;
 	readonly cash: number;
 	readonly positionQuantity: number;
 	readonly lastClose: number;
@@ -768,8 +859,8 @@ export interface PaperRiskBounds {
 }
 
 /**
- * INV-PSP6 : ségrégation du collatéral short (2× notionnel) et plafonnement
- * des nouvelles ouvertures à ~6 bps de l'équité marquée par SL.
+ * INV-PSP6 / INV-PSP14 : ségrégation du collatéral short (2× notionnel) et
+ * plafonnement des nouvelles ouvertures au budget de risque de l'équité marquée.
  */
 export const computePaperRiskBasedAllocationBounds = (
 	input: PaperRiskBoundsInput,
@@ -784,7 +875,8 @@ export const computePaperRiskBasedAllocationBounds = (
 				)
 			: Math.max(0, input.cash);
 
-	if (!input.allowPaperShort || input.positionQuantity !== 0) {
+	const applyRiskBudget = input.riskBudgetSizing ?? input.allowPaperShort;
+	if (!applyRiskBudget || input.positionQuantity !== 0) {
 		return Object.freeze({
 			freeCollateral,
 			effectiveMaxDecisionNotional: input.maxDecisionNotional,

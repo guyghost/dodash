@@ -14,10 +14,12 @@ import {
   planMarketRetry,
   planTargetExposure,
   resolveDailyRiskWindow,
+  resolveEffectivePaperProtectionOptions,
   resolveEffectivePaperProtectionRisk,
   resolvePaperPassiveBook,
   resolvePaperPositionProtection,
   targetExposureRiskGate,
+  type PaperSignalPolicyConfig,
   type TradingCycleEvent,
   type WorkflowError,
   type WorkflowErrorCode,
@@ -140,6 +142,25 @@ export const runTradingCycle = async (
   // models/daily-risk.md §3 : en paper, la fenêtre journalière est résolue par
   // le runtime sur le mark daté ; les réconciliations paper (équité au coût)
   // ne la ré-ancrent jamais. Live et perp gardent leur ancrage réel.
+  const isPaperExecution = input.configuration.executionMode === "paper";
+  const stratOpts = input.configuration.strategyOptions;
+  const runtimePaperPolicy: Partial<PaperSignalPolicyConfig> | undefined =
+    isPaperExecution &&
+    (stratOpts?.atrAdaptiveMode !== undefined ||
+      stratOpts?.riskBudgetEquityRatio !== undefined)
+      ? Object.freeze({
+          ...(stratOpts.atrAdaptiveMode === undefined
+            ? {}
+            : { atrAdaptiveMode: stratOpts.atrAdaptiveMode }),
+          ...(stratOpts.riskBudgetEquityRatio === undefined
+            ? {}
+            : { riskBudgetEquityRatio: stratOpts.riskBudgetEquityRatio }),
+        })
+      : undefined;
+  const runtimeProtectionOptions = resolveEffectivePaperProtectionOptions(
+    runtimePaperPolicy,
+  );
+
   const anchorReconciledDailyRisk = (observedAt: number, equity: number): void => {
     if (input.configuration.executionMode === "paper") return;
     const dailyRisk = resolveDailyRiskWindow(dailyRiskWindow, observedAt, equity);
@@ -485,6 +506,7 @@ export const runTradingCycle = async (
                     resolveEffectivePaperProtectionRisk(
                       candleDurationMs,
                       input.configuration.risk,
+                      runtimePaperPolicy,
                     );
                   const priorPaperProtection = session.context.paperProtection ?? null;
                   const protection = allowPaperShort
@@ -496,6 +518,9 @@ export const runTradingCycle = async (
                         timeframeMs: candleDurationMs,
                         ...(artifacts.indicators?.atr === undefined ? {} : { atr: artifacts.indicators.atr }),
                         risk: effectivePaperProtectionRisk,
+                        ...(runtimeProtectionOptions === undefined
+                          ? {}
+                          : { options: runtimeProtectionOptions }),
                       })
                     : null;
                   const samePositionPriorStop =
@@ -530,6 +555,9 @@ export const runTradingCycle = async (
                       indicators: artifacts?.indicators ?? null,
                       leaderIndicators: input.leaderIndicators ?? null,
                       signals,
+                      ...(runtimePaperPolicy === undefined
+                        ? {}
+                        : { policy: runtimePaperPolicy }),
                     });
                     if (exitDecision.kind === "EXIT") {
                       const exitSignal = createSignal({
@@ -565,17 +593,27 @@ export const runTradingCycle = async (
                       previousIndicators,
                       leaderIndicators: input.leaderIndicators ?? null,
                       signals,
+                      ...(runtimePaperPolicy === undefined
+                        ? {}
+                        : { policy: runtimePaperPolicy }),
                     });
                     const adjusted: Signal[] = [];
-                    for (const { signal: sig, sizeMultiplier } of scaledEntries) {
-                      if (sizeMultiplier === 1) {
+                    for (const {
+                      signal: sig,
+                      sizeMultiplier,
+                      confidenceOverride,
+                    } of scaledEntries) {
+                      if (
+                        sizeMultiplier === 1 &&
+                        confidenceOverride === undefined
+                      ) {
                         adjusted.push(sig);
                       } else {
                         const scaled = createSignal({
                           strategyId: sig.strategyId,
                           productId: sig.productId,
                           side: sig.side,
-                          confidence: sig.confidence,
+                          confidence: confidenceOverride ?? sig.confidence,
                           suggestedSize: sig.suggestedSize * sizeMultiplier,
                           reasonCode: sig.reasonCode,
                         });
@@ -599,6 +637,10 @@ export const runTradingCycle = async (
                   const { freeCollateral, effectiveMaxDecisionNotional } =
                     computePaperRiskBasedAllocationBounds({
                       allowPaperShort,
+                      riskBudgetSizing:
+                        allowPaperShort ||
+                        (isPaperExecution &&
+                          runtimePaperPolicy?.riskBudgetEquityRatio !== undefined),
                       cash: portfolio.cash,
                       positionQuantity: portfolio.positionQuantity,
                       lastClose: last.close,
@@ -608,6 +650,9 @@ export const runTradingCycle = async (
                         ? {}
                         : { atr: artifacts.indicators.atr }),
                       risk: input.configuration.risk,
+                      ...(runtimePaperPolicy === undefined
+                        ? {}
+                        : { policy: runtimePaperPolicy }),
                     });
                   return allocateSignals({
                     agentId: input.agentId,
@@ -848,6 +893,7 @@ export const runTradingCycle = async (
             const postFillProtectionRisk = resolveEffectivePaperProtectionRisk(
               timeframeMilliseconds[input.configuration.timeframe],
               input.configuration.risk,
+              runtimePaperPolicy,
             );
             const postFillProtection = allowPaperProtection
               ? portfolio.positionQuantity !== 0 &&
@@ -863,6 +909,9 @@ export const runTradingCycle = async (
                       ? {}
                       : { atr: current.indicators.atr }),
                     risk: postFillProtectionRisk,
+                    ...(runtimeProtectionOptions === undefined
+                      ? {}
+                      : { options: runtimeProtectionOptions }),
                   })
                 : null
               : undefined;
@@ -988,6 +1037,7 @@ export const runTradingCycle = async (
             const postFillProtectionRisk = resolveEffectivePaperProtectionRisk(
               timeframeMilliseconds[input.configuration.timeframe],
               input.configuration.risk,
+              runtimePaperPolicy,
             );
             const postFillProtection = allowPaperProtection
               ? portfolio.positionQuantity !== 0 &&
@@ -1004,6 +1054,9 @@ export const runTradingCycle = async (
                       ? {}
                       : { atr: artifacts.indicators.atr }),
                     risk: postFillProtectionRisk,
+                    ...(runtimeProtectionOptions === undefined
+                      ? {}
+                      : { options: runtimeProtectionOptions }),
                   })
                 : null
               : undefined;

@@ -297,4 +297,79 @@ describe("durable paper position protection", () => {
 			expect(p1m?.stopLossPrice).toBeCloseTo(quantity > 0 ? 99.0 : 101.0);
 		},
 	);
+
+	it("INV-PSP10 & INV-PSP12 : indexe l'activation du trailing sur l'ATR et préserve la monotonie sous spike ATR", () => {
+		const t0 = 1_700_000_000_000;
+		const hourMs = 3_600_000;
+		const risk = {
+			stopLossBps: 50,
+			takeProfitBps: 150,
+			atrStopLossMultiple: 1.8,
+			atrTakeProfitMultiple: 3.5,
+		};
+
+		// ATR = 1.0 sur prix 100 => 100 bps. À +80 bps (high 100.80), le défaut active le trailing (80 >= 60),
+		// tandis que atrAdaptiveTrailing attend 1.8 * 100 = 180 bps.
+		const bar80 = [
+			{ start: t0 + hourMs, high: 100.8, low: 99.9, close: 100.5 },
+		];
+		const default80 = resolvePaperPositionProtection(null, {
+			positionQuantity: 1,
+			averagePrice: 100,
+			enteredAt: t0,
+			candles: bar80,
+			timeframeMs: hourMs,
+			atr: 1.0,
+			risk,
+		});
+		const adaptive80 = resolvePaperPositionProtection(null, {
+			positionQuantity: 1,
+			averagePrice: 100,
+			enteredAt: t0,
+			candles: bar80,
+			timeframeMs: hourMs,
+			atr: 1.0,
+			risk,
+			options: { atrAdaptiveTrailing: true },
+		});
+		expect(default80!.stopLossPrice).toBeGreaterThan(100); // trailing armé en défaut
+		expect(adaptive80!.stopLossPrice).toBeCloseTo(98.2); // stop initial 100 - 1.8*1.0 conservé
+
+		// À +200 bps (>= 180 bps), atrAdaptiveTrailing s'active et verrouille un gain positif
+		const bar200 = [
+			...bar80,
+			{ start: t0 + 2 * hourMs, high: 102.0, low: 100.4, close: 101.8 },
+		];
+		const adaptive200 = resolvePaperPositionProtection(adaptive80, {
+			positionQuantity: 1,
+			averagePrice: 100,
+			enteredAt: t0,
+			candles: bar200,
+			timeframeMs: hourMs,
+			atr: 1.0,
+			risk,
+			options: { atrAdaptiveTrailing: true },
+		});
+		expect(adaptive200!.stopLossPrice).toBeGreaterThanOrEqual(100.5);
+
+		// Monotonie (INV-PSP12) : si l'ATR double (2.0 => seuil 360 bps > 200 bps) à la barre suivante,
+		// le stop déjà relevé ne redescend jamais.
+		const barNext = [
+			...bar200,
+			{ start: t0 + 3 * hourMs, high: 101.9, low: 101.0, close: 101.2 },
+		];
+		const afterAtrSpike = resolvePaperPositionProtection(adaptive200, {
+			positionQuantity: 1,
+			averagePrice: 100,
+			enteredAt: t0,
+			candles: barNext,
+			timeframeMs: hourMs,
+			atr: 2.0,
+			risk,
+			options: { atrAdaptiveTrailing: true },
+		});
+		expect(afterAtrSpike!.stopLossPrice).toBeGreaterThanOrEqual(
+			adaptive200!.stopLossPrice,
+		);
+	});
 });

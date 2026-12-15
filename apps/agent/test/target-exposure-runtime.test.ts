@@ -245,6 +245,43 @@ describe("configuration TARGET_EXPOSURE (INV-T5, INV-T6, §5)", () => {
     const lagged = { ...start, portfolioRisk: { ...(start.portfolioRisk as object), maxDailyLoss: 5_000 } };
     expect(parseMultiProductAgentConfiguration(lagged).ok).toBe(false);
   });
+
+  it("valide apps/agent/scripts/p7-daily-multi.config.json pour l'agent parallèle P7 4 paires", () => {
+    const path = fileURLToPath(new URL("../scripts/p7-daily-multi.config.json", import.meta.url));
+    const start = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+    const parsed = parseMultiProductAgentConfiguration(start);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.products.map((slot) => slot.productId)).toEqual([
+      "BTC-USD",
+      "ETH-USD",
+      "SOL-USD",
+      "XRP-USD",
+    ]);
+    expect(parsed.value.portfolioRisk?.maxGrossExposure).toBeGreaterThanOrEqual(1e9);
+    expect(parsed.value.portfolioRisk?.maxDailyLoss).toBeGreaterThanOrEqual(1e9);
+    expect(parsed.value.executionMode).toBe("paper");
+    expect(parsed.value.timeframe).toBe("ONE_DAY");
+    expect(parsed.value.strategyIds).toEqual(["target-exposure"]);
+    expect(parsed.value.candleLimit).toBe(240);
+    expect(parsed.value.initialCapital).toBe(10_000);
+    expect(parsed.value.sizingPolicy).toEqual({
+      type: "TARGET_EXPOSURE",
+      volTarget: 0.5,
+      trendSmaPeriod: 200,
+      volPeriod: 30,
+      driftThreshold: 0.1,
+      minOrderNotional: 10,
+      costAwareRebalance: true,
+    });
+    expect(parsed.value.broker).toEqual({ feeBps: 6, slippageBps: 2 });
+    for (const slot of parsed.value.products) {
+      expect(slot.risk.maxOrderNotional).toBeGreaterThanOrEqual(1e9);
+      expect(slot.risk.maxPositionNotional).toBeGreaterThanOrEqual(1e9);
+      expect(slot.risk.maxGrossExposure).toBeGreaterThanOrEqual(1e9);
+      expect(slot.risk.cooldownMs).toBe(0);
+    }
+  });
 });
 
 describe("interpréteur TARGET_EXPOSURE (§4, INV-T7)", () => {
