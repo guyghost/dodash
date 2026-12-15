@@ -241,3 +241,12 @@ donnée et jetée avec elle.
     identiques (tous champs, `snapshotId` compris) aux snapshots de
     référence recalculés par préfixe ; toute divergence fait échouer la
     préparation plutôt que d’alimenter le replay (INV-27).
+
+## Amendement 2026-12-15 — Convention d’annualisation dans le manifeste
+
+Conformément à [backtest-annualization.md](backtest-annualization.md), tout
+manifeste de nouvelle campagne multi-horizons fige explicitement sa convention
+`SharpeConvention` (`LEGACY_252` ou `CALENDAR_365` avec `intervalMs` égal à la
+durée de la bougie primaire). Le champ historique `metrics.sharpe` reste inchangé
+(`LEGACY_252`, INV-SA1) ; la projection calendaire s’ajoute séparément sans
+altérer les runs ou rapports antérieurs.

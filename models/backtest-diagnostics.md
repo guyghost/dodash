@@ -154,3 +154,14 @@ remplacer une valeur invalide par zéro.
 10. Une métrique primaire absente d'un artefact legacy reste `null` à la
     lecture ; aucune valeur n'est reconstituée et aucun verdict n'est porté
     sur les seules métriques contextuelles.
+
+## Amendement 2026-12-15 — Projection d’annualisation additive (hors lecteur v2)
+
+L’évaluation v2 (`evaluateV2`) reste strictement inchangée et exige un champ
+`sharpe` fini (`LEGACY_252`). Lorsque une campagne publie une projection
+calendaire selon [backtest-annualization.md](backtest-annualization.md), cette
+projection est restituée dans un bloc distinct exposant la convention, la durée
+primaire, le nombre d’observations et soit le Sharpe projeté fini, soit le code
+fermé d’indisponibilité (`INVALID_INTERVAL`, `INVALID_EQUITY_SERIES`,
+`INSUFFICIENT_RETURNS`, `ZERO_VARIANCE`). Aucune comparaison inter-conventions
+n’est admise (INV-SA5).
