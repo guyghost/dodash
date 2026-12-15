@@ -11,8 +11,8 @@
     }
   },
   "scripts": {
-    "build": "pnpm prepare:prolog && tsc -p tsconfig.build.json",
-    "check": "pnpm check:prolog && tsc -p tsconfig.json --noEmit",
+    "build": "node scripts/embed-prolog.mjs && tsc -p tsconfig.build.json",
+    "check": "node scripts/embed-prolog.mjs --check && tsc -p tsconfig.json --noEmit",
     "check:prolog": "node scripts/embed-prolog.mjs --check",
     "prepare:prolog": "node scripts/embed-prolog.mjs",
     "test": "vitest run",
