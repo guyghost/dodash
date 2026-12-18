@@ -40,3 +40,12 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**.
 - Revue d'implémentation (2026-10-07) : décalage limité à `scheduledTick`
   (pas de réponse HTTP `runNow` retenue), produits désactivés sans attente,
   état relu après l'attente.
+
+## Revue de l'amendement du 2026-12-18
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** (validé par l'opérateur le 2026-12-18).
+
+- **Pureté et simplicité :** aucune nouvelle fonction ni constante magique ; `resolveCycleSchedule(86_400)` produit déjà `{ kind: "cron", expression: "1 0 * * *", intervalSeconds: 86_400 }` et `parseMultiProductAgentConfiguration` borne déjà `intervalSeconds` à `86_400`.
+- **Invariants préservés :** `MAX_TICKER_DIVERGENCE_BPS = 100` (`INV-I2`), `maxMarketStalenessMs = 7 200 000` ms, `tradingCycleMachine` et les preuves Lean 4 (`models/formal/`) restent strictement inchangés.
+- **Reprises et observabilité :** les pannes transitoires à `00:01 UTC` sont déjà couvertes par `planMarketRetry` (`retryTick` à `+1m / +5m / +15m` dans la fenêtre de 2 h). Limite acceptée : en journée après `02:00 UTC`, `valuation.quality` reste honnêtement `stale` (mark de `00:00 UTC`), et en cas d'épuisement total des 3 retries à `00:22 UTC`, `decision.missed` ne se déclenchera qu'à la reprise suivante ou au contrôle AE externe (acceptable en paper, sans faux `FAILED` horaires).
+- **Impact opérationnel :** le ré-armement sur `p7-daily--multi` via `POST /stop` puis `POST /start` conserve le book paper (`40 000 USD`) et le watermark de décision via `applyPaperBookCommand START`, sans `/reset` et sans aucun impact sur `btc-usd--multi`.

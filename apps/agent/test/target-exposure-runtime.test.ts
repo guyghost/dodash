@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { createOrderIntent, createProductId, ok, type Candle, type OrderIntent } from "@dodash/domain";
-import { targetExposureRiskGate } from "@dodash/models";
+import { planMarketRetry, resolveCycleSchedule, targetExposureRiskGate } from "@dodash/models";
 import { checkRisk } from "@dodash/risk";
 import { executePaperOrder, type PaperPortfolio } from "@dodash/paper-execution";
 import { describe, expect, it } from "vitest";
@@ -262,6 +262,13 @@ describe("configuration TARGET_EXPOSURE (INV-T5, INV-T6, §5)", () => {
     expect(parsed.value.portfolioRisk?.maxDailyLoss).toBeGreaterThanOrEqual(1e9);
     expect(parsed.value.executionMode).toBe("paper");
     expect(parsed.value.timeframe).toBe("ONE_DAY");
+    expect(parsed.value.intervalSeconds).toBe(86_400);
+    expect(parsed.value.maxMarketStalenessMs).toBe(7_200_000);
+    expect(resolveCycleSchedule(parsed.value.intervalSeconds)).toEqual({
+      kind: "cron",
+      expression: "1 0 * * *",
+      intervalSeconds: 86_400,
+    });
     expect(parsed.value.strategyIds).toEqual(["target-exposure"]);
     expect(parsed.value.candleLimit).toBe(240);
     expect(parsed.value.initialCapital).toBe(10_000);
@@ -280,6 +287,21 @@ describe("configuration TARGET_EXPOSURE (INV-T5, INV-T6, §5)", () => {
       expect(slot.risk.maxPositionNotional).toBeGreaterThanOrEqual(1e9);
       expect(slot.risk.maxGrossExposure).toBeGreaterThanOrEqual(1e9);
       expect(slot.risk.cooldownMs).toBe(0);
+    }
+    const triggeredAt = Date.UTC(2026, 11, 18, 0, 1, 0);
+    const retryPlan = planMarketRetry({
+      attempt: 0,
+      retryLimit: 3,
+      retryable: true,
+      retryAfterMs: null,
+      now: triggeredAt + 1_500,
+      triggeredAt,
+      timeframeMs: DAY,
+      maxMarketStalenessMs: parsed.value.maxMarketStalenessMs,
+    });
+    expect(retryPlan.kind).toBe("schedule");
+    if (retryPlan.kind === "schedule") {
+      expect(retryPlan.nextRetryAt).toBeLessThan(Date.UTC(2026, 11, 18, 2, 0, 0));
     }
   });
 });

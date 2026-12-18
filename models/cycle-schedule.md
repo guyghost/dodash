@@ -94,3 +94,28 @@ Le runtime journalise `portfolio_product_stagger`.
   émise à 02:01 avec `completedAt`.
 - Décalage : sur un réveil de grille à deux produits, le premier n'attend
   pas et le second attend 2 s ; un réveil de retry n'attend pas.
+
+## Amendement 2026-12-18 — Alignement quotidien `ONE_DAY` et non-redondance des réveils
+
+Statut : normatif (2026-12-18).
+
+### Constat mesuré
+
+Sur l'instance paper `p7-daily--multi` (`timeframe = "ONE_DAY"`, `strategyIds = ["target-exposure"]`, `maxMarketStalenessMs = 7 200 000`), la configuration initiale utilisait `intervalSeconds = 3 600` (`1 * * * *`). Entre le 15 déc. 20h01 et le 17 déc. 21h01 (Paris), les 8 évaluations de clôture quotidienne (`00:01 UTC`) ont toutes réussi (`NO_ACTION`), mais **131 cycles horaires sur 200** ont échoué en `FAILED` (`MARKET_SOURCES_EXHAUSTED`, `retryable = false`) dès qu'un actif variait de plus de `MAX_TICKER_DIVERGENCE_BPS = 100` (`±1 %`) par rapport à la clôture `00:00 UTC` (`TICKER_INCOHERENT` sur Hyperliquid et dYdX, non retryable hors fenêtre de 2 h). Ces 23 réveils horaires redondants ne peuvent jamais produire de nouvelle décision après `00:01 UTC` (`isDuplicateDecisionCandle`), saturent `/cycles` et `/pnl` en `FAILED` et vident `equityCurve`.
+
+### Règle de planification `ONE_DAY`
+
+- Un profil `ONE_DAY` dont la décision porte exclusivement sur la clôture quotidienne UTC (dont `p7-daily--multi` / `TARGET_EXPOSURE`) doit configurer `intervalSeconds = 86 400`, que `resolveCycleSchedule(86_400)` résout déjà en `{ kind: "cron", expression: "1 0 * * *", intervalSeconds: 86_400 }` (un réveil par jour à `00:01 UTC`).
+- Les reprises sur erreur marché transitoire à `00:01 UTC` restent assurées dans la fenêtre `[00:00, 02:00[` UTC par l'alarme dédiée `retryTick` (`models/market-retry-schedule.md`), indépendamment de `intervalSeconds`.
+- Aucune modification de `MAX_TICKER_DIVERGENCE_BPS` (`INV-I2` intact), de `maxMarketStalenessMs` (`7 200 000` ms) ni de `tradingCycleMachine` (preuves Lean 4 intactes).
+
+### Invariants ajoutés
+
+5. **Non-redondance `ONE_DAY`** — un profil `ONE_DAY` aligné sur la clôture quotidienne utilise `intervalSeconds = 86 400` (`1 0 * * *`) ; aucun réveil horaire hors clôture n'est programmé pour compenser des reprises déjà couvertes par `retryTick`.
+6. **Préservation du carnet au ré-armement** — le passage de `3 600` à `86 400` sur une instance existante passe par `stop` puis `start` sur les mêmes produits, ce qui conserve le carnet paper et le watermark de décision (`applyPaperBookCommand START`) sans `/reset`.
+
+### Vérification requise (amendement 2026-12-18)
+
+- `resolveCycleSchedule(86_400)` renvoie `{ kind: "cron", expression: "1 0 * * *", intervalSeconds: 86_400 }`.
+- `apps/agent/scripts/p7-daily-multi.config.json` est validé par `parseMultiProductAgentConfiguration` avec `timeframe === "ONE_DAY"`, `intervalSeconds === 86_400`, `maxMarketStalenessMs === 7_200_000`, et `resolveCycleSchedule(intervalSeconds).expression === "1 0 * * *"`.
+- Sur échec transitoire à `00:01 UTC`, `planMarketRetry` planifie un `retryTick` dans la fenêtre de 2 h indépendamment de `intervalSeconds = 86_400`.

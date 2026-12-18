@@ -1,7 +1,7 @@
 {
   "timeframe": "ONE_DAY",
   "strategyIds": ["target-exposure"],
-  "intervalSeconds": 3600,
+  "intervalSeconds": 86400,
   "maxMarketStalenessMs": 7200000,
   "candleLimit": 240,
   "executionMode": "paper",

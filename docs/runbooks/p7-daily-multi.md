@@ -7,7 +7,7 @@
 Dans `dodash-paper-dashboard-api` et `dodash-paper-agent`, chaque `:agentName` route vers une instance Durable Object + SQLite distincte (`idFromName(agentName)`).
 
 - `btc-usd--multi` conserve son état, son carnet et son historique intact.
-- `p7-daily--multi` possède son propre portefeuille (`40 000 $`), son propre planning horaire (`intervalSeconds: 3600`, rééquilibrage selon ancres/dérive daily P7) et ses propres cycles.
+- `p7-daily--multi` possède son propre portefeuille (`40 000 $`), son propre planning quotidien (`intervalSeconds: 86400`, cron `1 0 * * *` à `00:01 UTC`, avec reprises transitoires assurées par `retryTick` dans la fenêtre de `2 h`) et ses propres cycles.
 - Aucun changement de configuration Wrangler ni création de Worker supplémentaire n’est nécessaire.
 
 ## 2. Profil validé ([p7-daily-multi.config.json](../../apps/agent/scripts/p7-daily-multi.config.json))
