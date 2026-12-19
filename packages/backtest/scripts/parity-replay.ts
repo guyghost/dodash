@@ -1,6 +1,7 @@
 import { createProductId, TIMEFRAME_MILLISECONDS } from "@dodash/domain";
 import type { IndicatorSnapshot } from "@dodash/indicators-prolog";
 import {
+	ABC_PROTOCOL,
 	type CycleOutcome,
 	multiProductPortfolioMachine,
 	type PaperMarketMode,
@@ -10,12 +11,14 @@ import {
 	type ReplayDailyRiskMode,
 	type ReplayPriorStopMode,
 	resolveDailyRiskWindow,
+	resolvePaperAbcEconomic,
 	resolvePassiveReservation,
 	selectPaperLeaderIndicators,
 } from "@dodash/models";
 import { createActor } from "xstate";
-import { replayBacktest } from "../src/replay.js";
-import type { ParityRun } from "./parity-input.js";
+import type { PaperAbcOmission } from "../src/paper-abc-economic.js";
+import { replayBacktest, type PaperReplayDiagnostic } from "../src/replay.js";
+import { loadParityInput, type ParityRun } from "./parity-input.js";
 
 // A completed slot is the replay's waiting checkpoint. Match the publication
 // against the slot that actually held the gate, not a precalculated snapshot.
@@ -64,6 +67,43 @@ export async function runReplay(
 	passiveAnchor: PassiveProtectionMode = "FILL_PRICE",
 	dailyRiskMode: ReplayDailyRiskMode = "CURRENT_CLOSE",
 	priorStopMode: ReplayPriorStopMode = "EVALUATE_ALWAYS",
+): Promise<ParityRow[]> {
+	return mirror(input, marketMode, passiveAnchor, dailyRiskMode, priorStopMode);
+}
+
+/** Fixed December archive only. Never accept caller-supplied candles or policy overrides. */
+export async function replayAbcEconomic(
+	arm: "A" | "B" | "C",
+	configHash: string,
+) {
+	if (resolvePaperAbcEconomic(arm, configHash) === "INVALID")
+		throw Error("INVALID_ABC");
+	const input = await loadParityInput("PORTFOLIO");
+	if (input.configHash !== ABC_PROTOCOL.arms.A.configHash)
+		throw Error("INVALID_A0");
+	const omitted: PaperAbcOmission[] = [];
+	const rows = await mirror(
+		input,
+		"PAPER_WAKE",
+		"SETTLEMENT_CLOSE",
+		"PREVIOUS_MARK",
+		"STOP_FIRST",
+		{
+			arm,
+			configHash,
+			record: (omission) => omitted.push(omission),
+		},
+	);
+	return { input, rows, omitted };
+}
+
+async function mirror(
+	input: ParityRun,
+	marketMode: PaperMarketMode,
+	passiveAnchor: PassiveProtectionMode,
+	dailyRiskMode: ReplayDailyRiskMode,
+	priorStopMode: ReplayPriorStopMode,
+	abc?: PaperReplayDiagnostic["abc"],
 ): Promise<ParityRow[]> {
 	const { products, warmup, candles, snapshots, intervalMs } = input;
 	const grid = candles[products[0] ?? ""];
@@ -131,6 +171,7 @@ export async function runReplay(
 					{ config: input.indicators, snapshots: snapshots[id]! },
 					{
 						paperDiagnostic: {
+							...(abc ? { abc } : {}),
 							priorStopMode,
 							...(input.breakEvenDiagnostic
 								? { breakEvenDiagnostic: input.breakEvenDiagnostic }

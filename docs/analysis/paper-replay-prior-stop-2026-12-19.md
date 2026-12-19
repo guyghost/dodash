@@ -31,8 +31,9 @@ pnpm --filter @dodash/models build
 pnpm check
 out=$(mktemp -d)
 PAPER_PRIOR_STOP_COMPARISON=1 PAPER_PARITY_REPORT="$out/report" pnpm --filter @dodash/agent test scripts/paper-parity-run.test.mjs
-# Depuis P1.1b le chargeur commun a changé : ignorer uniquement les versions des sources.
-node -e 'const fs=require("node:fs"),assert=require("node:assert/strict"),dir="./docs/analysis/evidence-paper-replay-prior-stop-2026-12-19"; for(const f of fs.readdirSync(dir)){const a=require(`${dir}/${f}`),b=require(`${process.argv[1]}/${f}`);delete a.versions;delete b.versions;assert.deepEqual(a,b)}' "$out/report"
+# P1.1b a changé le chargeur, P1.7b le miroir. Le pilote et le comparateur
+# ont aussi évolué (diagnosticVersion). Conserver toutes les traces et reprises.
+node -e 'const fs=require("node:fs"),assert=require("node:assert/strict"),dir="./docs/analysis/evidence-paper-replay-prior-stop-2026-12-19"; for(const f of fs.readdirSync(dir)){const a=require(`${dir}/${f}`),b=require(`${process.argv[1]}/${f}`);for(const r of [a,b]){delete r.versions;delete r.diagnosticVersion;}assert.deepEqual(a,b)}' "$out/report"
 ```
 
 Les deux moteurs partagent les indicateurs précalculés (SWI, contrôlés sur échantillons avec Tau) et les hypothèses de courtage. `MATCH` porte sur les champs et tolérances de [PA1–PA5](../../models/paper-replay-parity.md), pas sur une exécution en carnet réel, une latence réseau ou une performance hors échantillon. Aucun changement de stratégie, de seuil, d’agent déployé ou de campagne active.

@@ -39,12 +39,12 @@ Sur les 113 entrées communes (produit, instant, prix et sens), 11 sorties chang
 ```sh
 d=$(mktemp -d)
 PAPER_ATR_REPORT="$d/result.json" pnpm --filter @dodash/agent test scripts/paper-breakout-short.test.mjs
-# P1.6 mutualise le banc : seule son empreinte d’analyse change.
+# Le banc a évolué (analysis) et P1.7b modifie les sources du miroir (replay), pas les traces.
 node - "$d/result.json" <<'JS'
 const assert = require('node:assert/strict');
 const current = require(process.argv[2]);
 const frozen = require('./docs/analysis/evidence-paper-atr-trailing-2026-12-19.json');
-for (const r of [current, frozen]) delete r.versions.analysis;
+for (const r of [current, frozen]) { delete r.versions.analysis; delete r.versions.replay; }
 assert.deepEqual(current, frozen);
 JS
 ```

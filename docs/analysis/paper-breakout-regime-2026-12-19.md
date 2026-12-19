@@ -43,5 +43,12 @@ pnpm --filter @dodash/models build
 pnpm check
 out=$(mktemp -d)
 PAPER_REGIME_REPORT="$out/report.json" pnpm --filter @dodash/agent test scripts/paper-breakout-regime.test.mjs
-cmp docs/analysis/evidence-paper-breakout-regime-2026-12-19.json "$out/report.json"
+# Le banc a évolué et P1.7b modifie les sources du miroir, pas les traces.
+node - "$out/report.json" <<'JS'
+const assert = require('node:assert/strict');
+const current = require(process.argv[2]);
+const frozen = require('./docs/analysis/evidence-paper-breakout-regime-2026-12-19.json');
+for (const r of [current, frozen]) for (const k of ['agent', 'replay', 'analysis']) delete r.versions[k];
+assert.deepEqual(current, frozen);
+JS
 ```

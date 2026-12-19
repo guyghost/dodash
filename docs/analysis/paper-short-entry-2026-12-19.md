@@ -47,12 +47,22 @@ V1 : [matrice de décision](../../models/paper-short-entry.test.ts). V2/V3 : [te
 ```sh
 d=$(mktemp -d)
 PAPER_SHORT_REPORT="$d/result.json" pnpm --filter @dodash/agent test scripts/paper-breakout-short.test.mjs
-# Le banc a été étendu en P1.5e : seule l’empreinte du script d’analyse change.
+# Le banc a évolué (analysis) et P1.7b modifie les sources du miroir (replay), pas les traces.
 node - "$d/result.json" <<'JS'
 const assert = require('node:assert/strict');
 const current = require(process.argv[2]);
 const frozen = require('./docs/analysis/evidence-paper-short-entry-2026-12-19.json');
-for (const r of [current, frozen]) delete r.versions.analysis;
+for (const r of [current, frozen]) { delete r.versions.analysis; delete r.versions.replay; }
 assert.deepEqual(current, frozen);
 JS
 ```
+
+### P1.7b — comparaison hors Vitest
+
+Depuis la racine, avec les dépendances du workspace compilées, Node 22.15+ et SWI-Prolog local :
+
+```sh
+node packages/backtest/scripts/paper-abc-economic.mjs
+```
+
+Le [pilote](../../packages/backtest/scripts/paper-abc-economic.mjs) vérifie les octets des preuves [P1.5c/d](./evidence-paper-short-entry-2026-12-19.json) et [P1.5g](./evidence-paper-atr-trailing-2026-12-19.json), puis rejoue deux fois les trois portefeuilles sur la seule archive descriptive de décembre. Les indicateurs précalculés sont immuables ; les livres, stratégies et décisions sont recréés à chaque passage. Le chemin sans variante doit reproduire A ; B doit concorder avec les deux études. Le contrôle porte sur les 19 196 lignes ordonnées par bras (SHA-256), les omissions et les statistiques totales et par actif. Une divergence interrompt le script sans publier de résultat. `MATCH` atteste la reproduction du miroir, pas une validation prospective ni un lancement de campagne.

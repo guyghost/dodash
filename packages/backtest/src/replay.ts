@@ -1,3 +1,4 @@
+import { allocatePaperAbc, type PaperAbcOmission } from "./paper-abc-economic.js";
 import { allocateSignals, type AllocationError } from "@dodash/allocator";
 import {
   createOrderIntent,
@@ -51,6 +52,7 @@ import {
   type PaperValuationMark,
   type ReplayDailyRiskMode,
   type ReplayDailyRiskPhase,
+  resolvePaperAbcEconomic,
   resolveEffectivePaperProtectionOptions,
   resolveEffectivePaperProtectionRisk,
   resolvePaperPassiveBook,
@@ -195,8 +197,13 @@ export interface RegimeGatingSummary {
   readonly deniedByRegime: Readonly<Record<RegimeKind, number>>;
 }
 
-// P0.5 only. The gate can veto a locally approved order, never inject one.
+// Offline mirror only. The gate can veto a locally approved order, never inject one.
 export interface PaperReplayDiagnostic {
+  readonly abc?: {
+    readonly arm: "A" | "B" | "C";
+    readonly configHash: string;
+    record(omission: PaperAbcOmission): void;
+  };
   readonly marketMode?: PaperMarketMode;
   readonly passiveAnchor?: PassiveProtectionMode;
   readonly breakEvenDiagnostic?: PaperBreakEvenDiagnostic;
@@ -454,6 +461,13 @@ export const replayBacktest = async (
   const passiveAnchor = diagnostic?.passiveAnchor === undefined ? "FILL_PRICE" : diagnostic.passiveAnchor;
   const dailyMode = diagnostic?.dailyRiskMode === undefined ? "CURRENT_CLOSE" : diagnostic.dailyRiskMode;
   const priorStopMode = diagnostic?.priorStopMode === undefined ? "EVALUATE_ALWAYS" : diagnostic.priorStopMode;
+  const abc = diagnostic?.abc;
+  const economic = abc === undefined ? undefined : resolvePaperAbcEconomic(abc?.arm, abc?.configHash);
+  if (economic === "INVALID" || (abc !== undefined && (
+    priorStopMode !== "STOP_FIRST" || diagnostic?.breakEvenDiagnostic || diagnostic?.breakoutDiagnostic ||
+    config.paperSignalPolicy?.policy !== undefined || config.paperSignalPolicy?.protectionOptions !== undefined ||
+    typeof abc.record !== "function"
+  ))) return err({ code: "INVALID_BACKTEST_CONFIG" });
   if (diagnostic?.breakEvenDiagnostic && (priorStopMode !== "STOP_FIRST" || diagnostic.breakoutDiagnostic)) {
     return err({ code: "INVALID_BACKTEST_CONFIG" });
   }
@@ -526,7 +540,9 @@ export const replayBacktest = async (
   let protectivePositionSequence = 0;
   const protectiveExits: ProtectiveExitExecution[] = [];
   const paperPolicy = config.paperSignalPolicy?.enabled === true
-    ? config.paperSignalPolicy
+    ? economic?.atrAdaptiveTrailing
+      ? { ...config.paperSignalPolicy, protectionOptions: { atrAdaptiveTrailing: true } }
+      : config.paperSignalPolicy
     : null;
   const allowPaperShort = paperPolicy?.allowShort === true;
   const passiveExecution = paperPolicy?.passiveExecution;
@@ -1349,7 +1365,7 @@ export const replayBacktest = async (
         }
       }
 
-      const allocation = allocateSignals({
+      const allocationInput = {
         agentId: config.agentId,
         cycleId: `${config.runId}:${candle.start}`,
         decisionId: `${config.runId}:decision:${candle.start}`,
@@ -1370,7 +1386,11 @@ export const replayBacktest = async (
               combineMode: "MAX" as const,
             }
           : {}),
-      });
+      };
+      const experiment = abc && allocatePaperAbc(allocationInput, abc.arm, abc.configHash);
+      if (experiment === "INVALID") return err({ code: "INVALID_BACKTEST_CONFIG" });
+      if (experiment?.omitted) abc?.record(experiment.omission);
+      const allocation = experiment?.allocation ?? allocateSignals(allocationInput);
       if (!allocation.ok) {
         return err({ code: "ALLOCATION_FAILURE", cause: allocation.error });
       }
