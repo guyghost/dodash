@@ -2,6 +2,7 @@ import { err, ok, type Candle, type OrderIntent, type Result } from "@dodash/dom
 import {
   paperPassiveOrderMachine,
   type PaperPositionProtection,
+  type PassiveResolution,
 } from "@dodash/models";
 import { initialTransition, transition, type SnapshotFrom } from "xstate";
 
@@ -21,7 +22,7 @@ export interface PassiveReplayEntry {
 
 export type PassiveReplayFailure = {
   readonly code: "PASSIVE_ORDER_FAILURE";
-  readonly cause: "INVALID_INTENT" | "INVALID_OBSERVATION" | "INVALID_FILL_PROOF";
+  readonly cause: "INVALID_INTENT" | "INVALID_OBSERVATION" | "INVALID_FILL_PROOF" | "INVALID_PRIOR_STOP";
 };
 
 export interface PendingPassiveOrder {
@@ -73,7 +74,7 @@ export const settlePassiveOrder = (
   portfolio: PaperPortfolio,
   broker: PaperBrokerConfig,
 ): Result<
-  { readonly entry: PassiveReplayEntry; readonly execution: PaperExecution | null },
+  { readonly resolution: PassiveResolution; readonly entry: PassiveReplayEntry; readonly execution: PaperExecution | null },
   PassiveReplayFailure | { readonly code: "BROKER_FAILURE"; readonly cause: PaperBrokerError }
 > => {
   const [observed] = transition(paperPassiveOrderMachine, pending.snapshot, {
@@ -81,11 +82,14 @@ export const settlePassiveOrder = (
     observedAt: candle.start + intervalMs,
     observation: { kind: "UNIQUE", candle: { ...candle, productId, intervalMs } },
   });
+  const { resolution } = observed.context;
   if (observed.matches("expired") || observed.matches("cancelled")) {
     const outcome = observed.matches("expired") ? "EXPIRED" : "CANCELLED";
-    return ok({ entry: passiveEntry(pending, outcome), execution: null });
+    if (resolution?.kind !== (outcome === "EXPIRED" ? "EXPIRE" : "CANCEL")) {
+      return err({ code: "PASSIVE_ORDER_FAILURE", cause: "INVALID_OBSERVATION" });
+    }
+    return ok({ resolution, entry: passiveEntry(pending, outcome), execution: null });
   }
-  const { resolution } = observed.context;
   if (!observed.matches("settling") || resolution?.kind !== "FILL") {
     return err({ code: "PASSIVE_ORDER_FAILURE", cause: "INVALID_OBSERVATION" });
   }
@@ -97,6 +101,6 @@ export const settlePassiveOrder = (
     : { type: "FILL_REJECTED" });
   if (!result.ok) return err({ code: "BROKER_FAILURE", cause: result.error });
   return terminal.matches("filled")
-    ? ok({ entry: passiveEntry(pending, "FILLED"), execution: result.value })
+    ? ok({ resolution, entry: passiveEntry(pending, "FILLED"), execution: result.value })
     : err({ code: "PASSIVE_ORDER_FAILURE", cause: "INVALID_FILL_PROOF" });
 };

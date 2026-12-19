@@ -1,6 +1,7 @@
 import { allocateSignals, type AllocationError } from "@dodash/allocator";
 import {
   createOrderIntent,
+  createClientOrderId,
   createSignal,
   err,
   ok,
@@ -40,6 +41,8 @@ import {
   protectiveOrderMachine,
   resolveDailyRiskWindow,
   resolvePaperReplayDailyRisk,
+  resolvePaperReplayPriorStop,
+  type ReplayPriorStopMode,
   type DailyRiskAssessment,
   type PaperValuationMark,
   type ReplayDailyRiskMode,
@@ -192,12 +195,13 @@ export interface RegimeGatingSummary {
 export interface PaperReplayDiagnostic {
   readonly marketMode?: PaperMarketMode;
   readonly passiveAnchor?: PassiveProtectionMode;
+  readonly priorStopMode?: ReplayPriorStopMode;
   readonly dailyRiskMode?: ReplayDailyRiskMode;
   readonly warmup: number;
   beforeStep(index: number): Promise<void>;
   propose(order: OrderIntent, currentQuantity: number, dailyPnl: number,
     projectedNotional: number): PortfolioConsolidatedReasonCode | null;
-  commit(row: Omit<ParityRow, "reservation" | "grossExposure">): void;
+  commit(row: Omit<ParityRow, "reservation" | "grossExposure">, indicators: IndicatorSnapshot | null): void;
 }
 
 export interface BacktestReplayOptions {
@@ -443,6 +447,10 @@ export const replayBacktest = async (
   const marketMode = diagnostic?.marketMode === undefined ? "NEXT_OPEN" : diagnostic.marketMode;
   const passiveAnchor = diagnostic?.passiveAnchor === undefined ? "FILL_PRICE" : diagnostic.passiveAnchor;
   const dailyMode = diagnostic?.dailyRiskMode === undefined ? "CURRENT_CLOSE" : diagnostic.dailyRiskMode;
+  const priorStopMode = diagnostic?.priorStopMode === undefined ? "EVALUATE_ALWAYS" : diagnostic.priorStopMode;
+  if (priorStopMode !== "EVALUATE_ALWAYS" && (priorStopMode !== "STOP_FIRST" || dailyMode !== "PREVIOUS_MARK")) {
+    return err({ code: "INVALID_BACKTEST_CONFIG" });
+  }
   if (dailyMode !== "CURRENT_CLOSE" && (dailyMode !== "PREVIOUS_MARK" || passiveAnchor !== "SETTLEMENT_CLOSE")) {
     return err({ code: "INVALID_BACKTEST_CONFIG" });
   }
@@ -715,6 +723,7 @@ export const replayBacktest = async (
       currentMark = { price: candle.close, source: "HYPERLIQUID_CANDLE_CLOSE", timeframe: "FIVE_MINUTE",
         candleClosedAt: decisionAt, maxMarketStalenessMs: config.intervalMs + 1 };
     }
+    let reduction: OrderIntent | null = null;
     const settlements: ParitySettlement[] | undefined = diagnostic ? [] : undefined;
     const executionBucket = executionSchedule.value.buckets[index];
     if (executionBucket === undefined) {
@@ -755,6 +764,24 @@ export const replayBacktest = async (
               pending.passive, candle, config.productId, config.intervalMs, portfolio, effectiveBroker,
             );
             if (!settled.ok) return settled;
+            const parent = pending.passive.snapshot.context.order;
+            const route = resolvePaperReplayPriorStop({
+              mode: priorStopMode, resolution: settled.value.resolution, parent, positionQuantity: positionBefore,
+            });
+            if (route.kind === "INVALID_PRIOR_STOP") {
+              return err({ code: "PASSIVE_ORDER_FAILURE", cause: route.kind });
+            }
+            if (route.kind === "REDUCE") {
+              const original = pending.passive.intent;
+              const key = createClientOrderId(parent.clientOrderId, original.decisionId, route.intent.decisionId, 0);
+              if (!key.ok || pendingOrders.length !== 1 || parent.productId !== config.productId ||
+                original.productId !== parent.productId || original.clientOrderId !== parent.clientOrderId) {
+                return err({ code: "PASSIVE_ORDER_FAILURE", cause: "INVALID_PRIOR_STOP" });
+              }
+              const intent = createOrderIntent({ ...original, ...route.intent, clientOrderId: key.value });
+              if (!intent.ok) return err({ code: "PASSIVE_ORDER_FAILURE", cause: "INVALID_PRIOR_STOP" });
+              reduction = intent.value;
+            }
             passiveJournal.push(settled.value.entry);
             if (settled.value.execution === null) {
               if (settlements) {
@@ -955,372 +982,387 @@ export const replayBacktest = async (
     }
 
     const history = validated.value.slice(diagnostic ? index + 1 - warmup : 0, index + 1);
-    const preparedSnapshot = preparedIndicators?.snapshots[index];
-    const indicatorResult =
-      preparedSnapshot === undefined || preparedSnapshot === null
-        ? await computeIndicators(
-            history,
-            config.indicators,
-            undefined,
-            fundingInputFor(history.length),
-          )
-        : ok(preparedSnapshot);
-    if (!indicatorResult.ok) {
-      return err({ code: "INDICATOR_FAILURE", cause: indicatorResult.error });
-    }
-
-    if (diagnostic && index === warmup - 1) {
-      // Seed the previous snapshot without evaluating or admitting any order.
-      previousIndicators = indicatorResult.value;
-      equityCurve.push(Object.freeze({ at: decisionAt, equity: portfolio.cash }));
-      continue;
-    }
-    const signalResult = config.strategies.evaluateAll({
-      productId: config.productId,
-      candles: history,
-      indicators: indicatorResult.value,
-      previousIndicators,
-      positionSide:
-        portfolio.positionQuantity > 0
-          ? "LONG"
-          : portfolio.positionQuantity < 0
-            ? "SHORT"
-            : "FLAT",
-    });
-    if (!signalResult.ok) {
-      return err({ code: "STRATEGY_FAILURE", cause: signalResult.error });
-    }
-    for (const signal of signalResult.value) {
-      signalDiagnosticObservations.push(
-        Object.freeze({
-          strategyId: signal.strategyId,
-          side: signal.side,
-          confidence: signal.confidence,
-          suggestedSize: signal.suggestedSize,
-          referencePrice: candle.close,
-        }),
-      );
-    }
-
-    let gatedSignals = signalResult.value;
-    if (regimeActor !== null) {
-      const indicatorSnapshot = indicatorResult.value;
-      if (
-        Number.isFinite(indicatorSnapshot.emaFast) &&
-        indicatorSnapshot.emaFast > 0 &&
-        Number.isFinite(indicatorSnapshot.emaSlow) &&
-        indicatorSnapshot.emaSlow > 0
-      ) {
-        regimeActor.send({
-          type: "CANDLE_CLOSED",
-          observation: {
-            start: indicatorSnapshot.candleClosedAt,
-            emaFast: indicatorSnapshot.emaFast,
-            emaSlow: indicatorSnapshot.emaSlow,
-          },
-        });
-        regimeCounters.observationsFed += 1;
-      }
-      const regimeSnapshot = regimeActor.getSnapshot();
-      if (regimeSnapshot.matches("failed")) {
-        return err({ code: "REGIME_FILTER_FAILURE" });
-      }
-      const activeRegime = regimeSnapshot.context.regime;
-      if (protectivePolicy.mode === "REGIME_CONDITIONAL") {
-        const nextArm = resolveRegimeExitArm(protectivePolicy, activeRegime);
-        if (!activeProtectivePolicyEquals(nextArm, activeProtectivePolicy)) {
-          const existingActor = protectiveState.actor;
-          if (existingActor !== null) {
-            existingActor.send({
-              type: "CANCEL_REQUESTED",
-              reason: "REGIME_CHANGED",
-            });
-            if (!existingActor.getSnapshot().matches("cancelled")) {
-              return err({
-                code: "PROTECTIVE_ORDER_FAILURE",
-                cause: { code: "INVALID_PROTECTIVE_SEQUENCE" },
-              });
-            }
-            protectiveState.actor = null;
-          }
-          activeProtectivePolicy = nextArm;
-          if (nextArm !== null && portfolio.positionQuantity > 0) {
-            const failure = armProtectivePlan(
-              candle,
-              previousIndicators?.atr ?? null,
-            );
-            if (failure !== null) return err(failure);
-          }
-        }
-      }
-      const allowedSignals = [];
-      for (const signal of signalResult.value) {
-        const permission =
-          activeRegime === null
-            ? null
-            : resolveRegimePermission(
-                activeRegime,
-                signal.strategyId,
-                regimePermissions,
-              );
-        if (permission?.ok && permission.value) {
-          allowedSignals.push(signal);
-          regimeCounters.signalsPassed += 1;
-          if (activeRegime !== null) passedByRegime[activeRegime] += 1;
-        } else {
-          countDenied(signal.strategyId);
-          if (activeRegime !== null) deniedByRegime[activeRegime] += 1;
-        }
-      }
-      gatedSignals = allowedSignals;
-      // Sizing conditionné par régime (models/regime-sizing.md §3) :
-      // recalibrage de la confiance des signaux autorisés entre le gate
-      // et l'allocation (l'allocateur consomme confidence). INV-S1 :
-      // bras IDENTITY court-circuité — aucun signal touché, bit-exact.
-      // INV-S4 : HOLD et stratégies non calibrables inchangés.
-      if (regimeConditionalSizing !== null) {
-        const sizingProfile = resolveRegimeSizingProfile(
-          regimeConditionalSizing,
-          activeRegime,
-        );
-        if (sizingProfile !== "IDENTITY") {
-          const recalibrated = [];
-          for (const signal of gatedSignals) {
-            if (
-              signal.side === "HOLD" ||
-              !isCalibratedStrategyId(signal.strategyId)
-            ) {
-              recalibrated.push(signal);
-              continue;
-            }
-            const calibrated = calibrateConfidence(
-              sizingProfile,
-              signal.confidence,
-            );
-            if (!calibrated.ok) {
-              return err({ code: "REGIME_SIZING_FAILURE" });
-            }
-            recalibrated.push({ ...signal, confidence: calibrated.value });
-          }
-          gatedSignals = recalibrated;
-        }
-      }
-    }
-
-    let allocationSignals: readonly Signal[] = gatedSignals;
-    let capitalAvailable = Math.max(0, portfolio.cash);
-    let maxDecisionNotional = config.maxDecisionNotional;
+    // A durable stop reduction joins the ordinary path only at risk. It must not
+    // consume this bar's indicators, advance the strategy state or refresh the stop.
+    let evaluated: IndicatorSnapshot | null = null;
+    let signals: readonly Signal[] = [];
+    let orders: readonly OrderIntent[];
+    let rawNetQuantity: number;
     let executionStyle: "MARKET" | "LIMIT_PASSIVE" | undefined;
-    let orderBooks:
-      | Readonly<Record<string, { readonly bestBid: number; readonly bestAsk: number; readonly spreadBps: number }>>
-      | undefined;
+    if (reduction !== null) {
+      orders = [reduction];
+      rawNetQuantity = reduction.quantity;
+      executionStyle = "MARKET";
+    } else {
+      const preparedSnapshot = preparedIndicators?.snapshots[index];
+      const indicatorResult =
+        preparedSnapshot === undefined || preparedSnapshot === null
+          ? await computeIndicators(
+              history,
+              config.indicators,
+              undefined,
+              fundingInputFor(history.length),
+            )
+          : ok(preparedSnapshot);
+      if (!indicatorResult.ok) {
+        return err({ code: "INDICATOR_FAILURE", cause: indicatorResult.error });
+      }
 
-    if (paperPolicy !== null) {
-      const candleWindow = validated.value.slice(
-        Math.max(0, index + 1 - paperCandleLimit),
-        index + 1,
-      );
-      const effectiveProtectionRisk = resolveEffectivePaperProtectionRisk(
-        config.intervalMs,
-        config.risk,
-        paperPolicy.policy,
-      );
-      const effectiveProtectionOpts = resolveEffectivePaperProtectionOptions(
-        paperPolicy.policy,
-        paperPolicy.protectionOptions,
-      );
-      const priorPaperProtection = paperProtection;
-      paperProtection = resolvePaperPositionProtection(priorPaperProtection, {
-        positionQuantity: portfolio.positionQuantity,
-        averagePrice: portfolio.averagePrice,
-        enteredAt: paperPositionEnteredAt,
-        candles: candleWindow,
-        timeframeMs: config.intervalMs,
-        ...(indicatorResult.value.atr === undefined
-          ? {}
-          : { atr: indicatorResult.value.atr }),
-        risk: effectiveProtectionRisk,
-        ...(effectiveProtectionOpts === undefined
-          ? {}
-          : { options: effectiveProtectionOpts }),
+      if (diagnostic && index === warmup - 1) {
+        // Seed the previous snapshot without evaluating or admitting any order.
+        previousIndicators = indicatorResult.value;
+        equityCurve.push(Object.freeze({ at: decisionAt, equity: portfolio.cash }));
+        continue;
+      }
+      const signalResult = config.strategies.evaluateAll({
+        productId: config.productId,
+        candles: history,
+        indicators: indicatorResult.value,
+        previousIndicators,
+        positionSide:
+          portfolio.positionQuantity > 0
+            ? "LONG"
+            : portfolio.positionQuantity < 0
+              ? "SHORT"
+              : "FLAT",
       });
-      const samePositionPriorStop =
-        priorPaperProtection !== null &&
-        paperProtection !== null &&
-        priorPaperProtection.side === paperProtection.side &&
-        priorPaperProtection.averagePrice === paperProtection.averagePrice &&
-        priorPaperProtection.enteredAt === paperProtection.enteredAt
-          ? priorPaperProtection.stopLossPrice
-          : undefined;
+      if (!signalResult.ok) {
+        return err({ code: "STRATEGY_FAILURE", cause: signalResult.error });
+      }
+      for (const signal of signalResult.value) {
+        signalDiagnosticObservations.push(
+          Object.freeze({
+            strategyId: signal.strategyId,
+            side: signal.side,
+            confidence: signal.confidence,
+            suggestedSize: signal.suggestedSize,
+            referencePrice: candle.close,
+          }),
+        );
+      }
 
-      const leader = paperPolicy.leaderIndicatorsByStart?.[candle.start];
-      // La clé date les observations sans horodatage. Un snapshot daté
-      // conserve son identité pour que le modèle écarte toute discordance.
-      const leaderIndicators = leader === undefined
-        ? null
-        : { candleClosedAt: candle.start, ...leader };
-      let forceMarketExecution = false;
-      let wickTakeProfitPrice: number | null = null;
+      let gatedSignals = signalResult.value;
+      if (regimeActor !== null) {
+        const indicatorSnapshot = indicatorResult.value;
+        if (
+          Number.isFinite(indicatorSnapshot.emaFast) &&
+          indicatorSnapshot.emaFast > 0 &&
+          Number.isFinite(indicatorSnapshot.emaSlow) &&
+          indicatorSnapshot.emaSlow > 0
+        ) {
+          regimeActor.send({
+            type: "CANDLE_CLOSED",
+            observation: {
+              start: indicatorSnapshot.candleClosedAt,
+              emaFast: indicatorSnapshot.emaFast,
+              emaSlow: indicatorSnapshot.emaSlow,
+            },
+          });
+          regimeCounters.observationsFed += 1;
+        }
+        const regimeSnapshot = regimeActor.getSnapshot();
+        if (regimeSnapshot.matches("failed")) {
+          return err({ code: "REGIME_FILTER_FAILURE" });
+        }
+        const activeRegime = regimeSnapshot.context.regime;
+        if (protectivePolicy.mode === "REGIME_CONDITIONAL") {
+          const nextArm = resolveRegimeExitArm(protectivePolicy, activeRegime);
+          if (!activeProtectivePolicyEquals(nextArm, activeProtectivePolicy)) {
+            const existingActor = protectiveState.actor;
+            if (existingActor !== null) {
+              existingActor.send({
+                type: "CANCEL_REQUESTED",
+                reason: "REGIME_CHANGED",
+              });
+              if (!existingActor.getSnapshot().matches("cancelled")) {
+                return err({
+                  code: "PROTECTIVE_ORDER_FAILURE",
+                  cause: { code: "INVALID_PROTECTIVE_SEQUENCE" },
+                });
+              }
+              protectiveState.actor = null;
+            }
+            activeProtectivePolicy = nextArm;
+            if (nextArm !== null && portfolio.positionQuantity > 0) {
+              const failure = armProtectivePlan(
+                candle,
+                previousIndicators?.atr ?? null,
+              );
+              if (failure !== null) return err(failure);
+            }
+          }
+        }
+        const allowedSignals = [];
+        for (const signal of signalResult.value) {
+          const permission =
+            activeRegime === null
+              ? null
+              : resolveRegimePermission(
+                  activeRegime,
+                  signal.strategyId,
+                  regimePermissions,
+                );
+          if (permission?.ok && permission.value) {
+            allowedSignals.push(signal);
+            regimeCounters.signalsPassed += 1;
+            if (activeRegime !== null) passedByRegime[activeRegime] += 1;
+          } else {
+            countDenied(signal.strategyId);
+            if (activeRegime !== null) deniedByRegime[activeRegime] += 1;
+          }
+        }
+        gatedSignals = allowedSignals;
+        // Sizing conditionné par régime (models/regime-sizing.md §3) :
+        // recalibrage de la confiance des signaux autorisés entre le gate
+        // et l'allocation (l'allocateur consomme confidence). INV-S1 :
+        // bras IDENTITY court-circuité — aucun signal touché, bit-exact.
+        // INV-S4 : HOLD et stratégies non calibrables inchangés.
+        if (regimeConditionalSizing !== null) {
+          const sizingProfile = resolveRegimeSizingProfile(
+            regimeConditionalSizing,
+            activeRegime,
+          );
+          if (sizingProfile !== "IDENTITY") {
+            const recalibrated = [];
+            for (const signal of gatedSignals) {
+              if (
+                signal.side === "HOLD" ||
+                !isCalibratedStrategyId(signal.strategyId)
+              ) {
+                recalibrated.push(signal);
+                continue;
+              }
+              const calibrated = calibrateConfidence(
+                sizingProfile,
+                signal.confidence,
+              );
+              if (!calibrated.ok) {
+                return err({ code: "REGIME_SIZING_FAILURE" });
+              }
+              recalibrated.push({ ...signal, confidence: calibrated.value });
+            }
+            gatedSignals = recalibrated;
+          }
+        }
+      }
 
-      if (
-        portfolio.positionQuantity !== 0 &&
-        portfolio.averagePrice > 0 &&
-        paperProtection !== null
-      ) {
-        const exitDecision = evaluatePaperOpenPositionExit({
-          productId: config.productId,
-          timeframeMs: config.intervalMs,
+      let allocationSignals: readonly Signal[] = gatedSignals;
+      let capitalAvailable = Math.max(0, portfolio.cash);
+      let maxDecisionNotional = config.maxDecisionNotional;
+      let orderBooks:
+        | Readonly<Record<string, { readonly bestBid: number; readonly bestAsk: number; readonly spreadBps: number }>>
+        | undefined;
+
+      if (paperPolicy !== null) {
+        const candleWindow = validated.value.slice(
+          Math.max(0, index + 1 - paperCandleLimit),
+          index + 1,
+        );
+        const effectiveProtectionRisk = resolveEffectivePaperProtectionRisk(
+          config.intervalMs,
+          config.risk,
+          paperPolicy.policy,
+        );
+        const effectiveProtectionOpts = resolveEffectivePaperProtectionOptions(
+          paperPolicy.policy,
+          paperPolicy.protectionOptions,
+        );
+        const priorPaperProtection = paperProtection;
+        paperProtection = resolvePaperPositionProtection(priorPaperProtection, {
           positionQuantity: portfolio.positionQuantity,
           averagePrice: portfolio.averagePrice,
           enteredAt: paperPositionEnteredAt,
-          lastCandle: candle,
-          protection: paperProtection,
-          ...(samePositionPriorStop === undefined
-            ? {}
-            : { wickStopLossPrice: samePositionPriorStop }),
-          indicators: indicatorResult.value,
-          leaderIndicators,
-          signals: gatedSignals,
-          ...(paperPolicy.policy === undefined
-            ? {}
-            : { policy: paperPolicy.policy }),
-        });
-        if (exitDecision.kind === "EXIT") {
-          const exitSignal = createSignal({
-            strategyId: gatedSignals[0]?.strategyId ?? "paper-exit",
-            productId: config.productId,
-            side: exitDecision.side,
-            confidence: 1,
-            suggestedSize: exitDecision.quantity,
-            reasonCode: exitDecision.reasonCode,
-          });
-          if (exitSignal.ok) {
-            allocationSignals = Object.freeze([exitSignal.value]);
-            forceMarketExecution = exitDecision.forceMarketExecution;
-            wickTakeProfitPrice = exitDecision.wickTakeProfitPrice;
-          }
-        } else {
-          allocationSignals = exitDecision.signals;
-        }
-      } else if (portfolio.positionQuantity === 0) {
-        const filtered = filterPaperEntrySignals({
-          productId: config.productId,
-          timeframeMs: config.intervalMs,
-          triggeredAt: candle.start + config.intervalMs,
-          lastTradeAt,
-          riskCooldownMs: config.risk.cooldownMs,
           candles: candleWindow,
-          indicators: indicatorResult.value,
-          previousIndicators,
-          leaderIndicators,
-          signals: gatedSignals,
+          timeframeMs: config.intervalMs,
+          ...(indicatorResult.value.atr === undefined
+            ? {}
+            : { atr: indicatorResult.value.atr }),
+          risk: effectiveProtectionRisk,
+          ...(effectiveProtectionOpts === undefined
+            ? {}
+            : { options: effectiveProtectionOpts }),
+        });
+        const samePositionPriorStop =
+          priorPaperProtection !== null &&
+          paperProtection !== null &&
+          priorPaperProtection.side === paperProtection.side &&
+          priorPaperProtection.averagePrice === paperProtection.averagePrice &&
+          priorPaperProtection.enteredAt === paperProtection.enteredAt
+            ? priorPaperProtection.stopLossPrice
+            : undefined;
+
+        const leader = paperPolicy.leaderIndicatorsByStart?.[candle.start];
+        // La clé date les observations sans horodatage. Un snapshot daté
+        // conserve son identité pour que le modèle écarte toute discordance.
+        const leaderIndicators = leader === undefined
+          ? null
+          : { candleClosedAt: candle.start, ...leader };
+        let forceMarketExecution = false;
+        let wickTakeProfitPrice: number | null = null;
+
+        if (
+          portfolio.positionQuantity !== 0 &&
+          portfolio.averagePrice > 0 &&
+          paperProtection !== null
+        ) {
+          const exitDecision = evaluatePaperOpenPositionExit({
+            productId: config.productId,
+            timeframeMs: config.intervalMs,
+            positionQuantity: portfolio.positionQuantity,
+            averagePrice: portfolio.averagePrice,
+            enteredAt: paperPositionEnteredAt,
+            lastCandle: candle,
+            protection: paperProtection,
+            ...(samePositionPriorStop === undefined
+              ? {}
+              : { wickStopLossPrice: samePositionPriorStop }),
+            indicators: indicatorResult.value,
+            leaderIndicators,
+            signals: gatedSignals,
+            ...(paperPolicy.policy === undefined
+              ? {}
+              : { policy: paperPolicy.policy }),
+          });
+          if (exitDecision.kind === "EXIT") {
+            const exitSignal = createSignal({
+              strategyId: gatedSignals[0]?.strategyId ?? "paper-exit",
+              productId: config.productId,
+              side: exitDecision.side,
+              confidence: 1,
+              suggestedSize: exitDecision.quantity,
+              reasonCode: exitDecision.reasonCode,
+            });
+            if (exitSignal.ok) {
+              allocationSignals = Object.freeze([exitSignal.value]);
+              forceMarketExecution = exitDecision.forceMarketExecution;
+              wickTakeProfitPrice = exitDecision.wickTakeProfitPrice;
+            }
+          } else {
+            allocationSignals = exitDecision.signals;
+          }
+        } else if (portfolio.positionQuantity === 0) {
+          const filtered = filterPaperEntrySignals({
+            productId: config.productId,
+            timeframeMs: config.intervalMs,
+            triggeredAt: candle.start + config.intervalMs,
+            lastTradeAt,
+            riskCooldownMs: config.risk.cooldownMs,
+            candles: candleWindow,
+            indicators: indicatorResult.value,
+            previousIndicators,
+            leaderIndicators,
+            signals: gatedSignals,
+            ...(paperPolicy.policy === undefined
+              ? {}
+              : { policy: paperPolicy.policy }),
+          });
+          const scaled: Signal[] = [];
+          for (const entry of filtered) {
+            if (
+              entry.sizeMultiplier === 1 &&
+              entry.confidenceOverride === undefined
+            ) {
+              scaled.push(entry.signal);
+            } else {
+              const resized = createSignal({
+                strategyId: entry.signal.strategyId,
+                productId: entry.signal.productId,
+                side: entry.signal.side,
+                confidence: entry.confidenceOverride ?? entry.signal.confidence,
+                suggestedSize: entry.signal.suggestedSize * entry.sizeMultiplier,
+                reasonCode: entry.signal.reasonCode,
+              });
+              if (resized.ok) scaled.push(resized.value);
+            }
+          }
+          allocationSignals = Object.freeze(scaled);
+        }
+
+        const riskBudgetSizing =
+          paperPolicy.riskBudgetSizing ??
+          (allowPaperShort ||
+            paperPolicy.policy?.riskBudgetEquityRatio !== undefined);
+        const bounds = computePaperRiskBasedAllocationBounds({
+          allowPaperShort,
+          riskBudgetSizing,
+          cash: portfolio.cash,
+          positionQuantity: portfolio.positionQuantity,
+          lastClose: candle.close,
+          maxDecisionNotional: config.maxDecisionNotional,
+          ...(indicatorResult.value.atr === undefined
+            ? {}
+            : { atr: indicatorResult.value.atr }),
+          risk: config.risk,
           ...(paperPolicy.policy === undefined
             ? {}
             : { policy: paperPolicy.policy }),
         });
-        const scaled: Signal[] = [];
-        for (const entry of filtered) {
-          if (
-            entry.sizeMultiplier === 1 &&
-            entry.confidenceOverride === undefined
-          ) {
-            scaled.push(entry.signal);
-          } else {
-            const resized = createSignal({
-              strategyId: entry.signal.strategyId,
-              productId: entry.signal.productId,
-              side: entry.signal.side,
-              confidence: entry.confidenceOverride ?? entry.signal.confidence,
-              suggestedSize: entry.signal.suggestedSize * entry.sizeMultiplier,
-              reasonCode: entry.signal.reasonCode,
-            });
-            if (resized.ok) scaled.push(resized.value);
-          }
+        capitalAvailable = bounds.freeCollateral;
+        maxDecisionNotional = bounds.effectiveMaxDecisionNotional;
+        executionStyle = forceMarketExecution
+          ? "MARKET"
+          : paperPolicy.executionStyle;
+        const syntheticBook = forceMarketExecution
+          ? null
+          : wickTakeProfitPrice !== null
+            ? Object.freeze({
+                bestBid: wickTakeProfitPrice,
+                bestAsk: wickTakeProfitPrice,
+                spreadBps: 0,
+              })
+            : resolvePaperPassiveBook({
+                fetchedBook: null,
+                executionMode: "paper",
+                ...(executionStyle === undefined ? {} : { executionStyle }),
+                lastClose: candle.close,
+                ...(paperPolicy.policy?.syntheticPassiveHalfSpreadBps ===
+                undefined
+                  ? {}
+                  : {
+                      syntheticHalfSpreadBps:
+                        paperPolicy.policy.syntheticPassiveHalfSpreadBps,
+                    }),
+              });
+        if (syntheticBook !== null) {
+          orderBooks = { [config.productId]: syntheticBook };
         }
-        allocationSignals = Object.freeze(scaled);
       }
 
-      const riskBudgetSizing =
-        paperPolicy.riskBudgetSizing ??
-        (allowPaperShort ||
-          paperPolicy.policy?.riskBudgetEquityRatio !== undefined);
-      const bounds = computePaperRiskBasedAllocationBounds({
-        allowPaperShort,
-        riskBudgetSizing,
-        cash: portfolio.cash,
-        positionQuantity: portfolio.positionQuantity,
-        lastClose: candle.close,
-        maxDecisionNotional: config.maxDecisionNotional,
-        ...(indicatorResult.value.atr === undefined
-          ? {}
-          : { atr: indicatorResult.value.atr }),
-        risk: config.risk,
-        ...(paperPolicy.policy === undefined
-          ? {}
-          : { policy: paperPolicy.policy }),
+      const allocation = allocateSignals({
+        agentId: config.agentId,
+        cycleId: `${config.runId}:${candle.start}`,
+        decisionId: `${config.runId}:decision:${candle.start}`,
+        signals: allocationSignals,
+        marketPrices: { [config.productId]: candle.close },
+        capitalAvailable,
+        maxDecisionNotional,
+        minNetQuantity: config.minNetQuantity,
+        ...(executionStyle === undefined ? {} : { executionStyle }),
+        ...(orderBooks === undefined ? {} : { orderBooks }),
+        ...(paperPolicy !== null
+          ? {
+              positionQuantities: {
+                [config.productId]: portfolio.positionQuantity,
+              },
+              closeFullPositionOnSell: true,
+              allowShort: allowPaperShort,
+              combineMode: "MAX" as const,
+            }
+          : {}),
       });
-      capitalAvailable = bounds.freeCollateral;
-      maxDecisionNotional = bounds.effectiveMaxDecisionNotional;
-      executionStyle = forceMarketExecution
-        ? "MARKET"
-        : paperPolicy.executionStyle;
-      const syntheticBook = forceMarketExecution
-        ? null
-        : wickTakeProfitPrice !== null
-          ? Object.freeze({
-              bestBid: wickTakeProfitPrice,
-              bestAsk: wickTakeProfitPrice,
-              spreadBps: 0,
-            })
-          : resolvePaperPassiveBook({
-              fetchedBook: null,
-              executionMode: "paper",
-              ...(executionStyle === undefined ? {} : { executionStyle }),
-              lastClose: candle.close,
-              ...(paperPolicy.policy?.syntheticPassiveHalfSpreadBps ===
-              undefined
-                ? {}
-                : {
-                    syntheticHalfSpreadBps:
-                      paperPolicy.policy.syntheticPassiveHalfSpreadBps,
-                  }),
-            });
-      if (syntheticBook !== null) {
-        orderBooks = { [config.productId]: syntheticBook };
+      if (!allocation.ok) {
+        return err({ code: "ALLOCATION_FAILURE", cause: allocation.error });
       }
+      rawNetQuantity = Math.abs(
+        allocation.value.netQuantities[config.productId] ?? 0,
+      );
+      evaluated = indicatorResult.value;
+      signals = signalResult.value;
+      orders = allocation.value.orders;
     }
-
-    const allocation = allocateSignals({
-      agentId: config.agentId,
-      cycleId: `${config.runId}:${candle.start}`,
-      decisionId: `${config.runId}:decision:${candle.start}`,
-      signals: allocationSignals,
-      marketPrices: { [config.productId]: candle.close },
-      capitalAvailable,
-      maxDecisionNotional,
-      minNetQuantity: config.minNetQuantity,
-      ...(executionStyle === undefined ? {} : { executionStyle }),
-      ...(orderBooks === undefined ? {} : { orderBooks }),
-      ...(paperPolicy !== null
-        ? {
-            positionQuantities: {
-              [config.productId]: portfolio.positionQuantity,
-            },
-            closeFullPositionOnSell: true,
-            allowShort: allowPaperShort,
-            combineMode: "MAX" as const,
-          }
-        : {}),
-    });
-    if (!allocation.ok) {
-      return err({ code: "ALLOCATION_FAILURE", cause: allocation.error });
-    }
-    const rawNetQuantity = Math.abs(
-      allocation.value.netQuantities[config.productId] ?? 0,
-    );
     const fullCloseRequested =
       paperPolicy !== null && portfolio.positionQuantity !== 0
-        ? allocation.value.orders.reduce(
+        ? orders.reduce(
             (maxQty, order) =>
               (portfolio.positionQuantity > 0 && order.side === "SELL") ||
               (portfolio.positionQuantity < 0 && order.side === "BUY")
@@ -1354,7 +1396,7 @@ export const replayBacktest = async (
     const effectiveRiskConfig: RiskConfig = allowPaperShort
       ? { ...config.risk, allowShort: true }
       : config.risk;
-    for (const allocated of allocation.value.orders) {
+    for (const allocated of orders) {
       let order = allocated;
       if (passiveExecution && executionStyle === "LIMIT_PASSIVE") {
         if (allocated.type !== "LIMIT" || allocated.limitPrice === null) {
@@ -1398,7 +1440,7 @@ export const replayBacktest = async (
           continue;
         }
       }
-      const atr = indicatorResult.value.atr;
+      const atr = evaluated?.atr;
       const risk = checkRisk(
         order,
         {
@@ -1411,7 +1453,7 @@ export const replayBacktest = async (
           lastTradeAt,
           now: resolveRiskEvaluationTimestamp(decisionAt, lastTradeAt),
           killSwitchActive: false,
-          ...(Number.isFinite(atr) && atr > 0 ? { atr } : {}),
+          ...(atr !== undefined && Number.isFinite(atr) && atr > 0 ? { atr } : {}),
         },
         effectiveRiskConfig,
       );
@@ -1474,7 +1516,7 @@ export const replayBacktest = async (
         paperProtection = paperPositionEnteredAt === null ? null : resolvePaperPositionProtection(null, {
           positionQuantity: portfolio.positionQuantity, averagePrice: portfolio.averagePrice,
           enteredAt: paperPositionEnteredAt, candles: history, timeframeMs: config.intervalMs,
-          ...(indicatorResult.value.atr === undefined ? {} : { atr: indicatorResult.value.atr }),
+          ...(evaluated?.atr === undefined ? {} : { atr: evaluated.atr }),
           risk: resolveEffectivePaperProtectionRisk(config.intervalMs, config.risk, paperPolicy.policy),
           ...(opts === undefined ? {} : { options: opts }),
         });
@@ -1505,11 +1547,11 @@ export const replayBacktest = async (
       previousMark = currentMark;
     }
     if (diagnostic && settlements) {
-      const order = allocation.value.orders[0];
+      const order = orders[0];
       const pending = pendingOrders[0];
       diagnostic.commit({
         productId: config.productId, closeAt: decisionAt, settlements,
-        signals: signalResult.value.map(({ strategyId, side, confidence, suggestedSize, reasonCode }) =>
+        signals: signals.map(({ strategyId, side, confidence, suggestedSize, reasonCode }) =>
           ({ strategyId, side, confidence, suggestedSize, reasonCode })),
         order: order ? {
           clientOrderId: order.clientOrderId, type: order.type, side: order.side,
@@ -1521,9 +1563,9 @@ export const replayBacktest = async (
         ...portfolio, equity: publishedEquity, realizedPnl,
         dailyPnl: publishedDailyPnl, lastTradeAt, protection: paperProtection,
         ...(opening ? { dailyOpening: { ...opening, beforeRiskPnl: dailyRisk.dailyPnl, publishedPnl: publishedDailyPnl } } : {}),
-      });
+      }, evaluated);
     }
-    previousIndicators = indicatorResult.value;
+    if (evaluated !== null) previousIndicators = evaluated;
   }
 
   for (const pending of pendingOrders) {

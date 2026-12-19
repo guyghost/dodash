@@ -1,12 +1,15 @@
-import { type Candle, createSignal, ok } from "@dodash/domain";
+import { type Candle, createProductId, createSignal, ok } from "@dodash/domain";
 import {
 	DEFAULT_INDICATOR_CONFIG,
 	type IndicatorSnapshot,
 } from "@dodash/indicators-prolog";
+import * as models from "@dodash/models";
 import { filterPaperEntrySignals } from "@dodash/models";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ParityRun } from "../scripts/parity-input.js";
 import { runReplay } from "../scripts/parity-replay.js";
+import * as passive from "../src/passive-replay.js";
+import { replayBacktest } from "../src/replay.js";
 
 const step = 300_000;
 const first = Date.UTC(2026, 10, 30, 23, 50);
@@ -144,6 +147,333 @@ function fixture(
 		},
 	};
 }
+
+describe("P0.6e prior stop before evaluation", () => {
+	const modes = ["PAPER_WAKE", "SETTLEMENT_CLOSE", "PREVIOUS_MARK"] as const;
+	const replay = (input: ParityRun) => runReplay(input, ...modes, "STOP_FIRST");
+	const midnight = Date.UTC(2026, 11, 1);
+	const endingAtMidnight = (sign: number) =>
+		fixture(sign, 4, [btc], 100, 1_000, 0, midnight - 4 * step);
+
+	it("V1 defaults to EVALUATE_ALWAYS and rejects incompatible modes before evaluation", async () => {
+		const input = fixture(1, 4);
+		const evaluate = vi.spyOn(input.strategies, "evaluateAll");
+		for (const [market, anchor, daily, stop] of [
+			["NEXT_OPEN", "FILL_PRICE", "CURRENT_CLOSE", "STOP_FIRST"],
+			["PAPER_WAKE", "FILL_PRICE", "CURRENT_CLOSE", "STOP_FIRST"],
+			["PAPER_WAKE", "SETTLEMENT_CLOSE", "CURRENT_CLOSE", "STOP_FIRST"],
+			[...modes, "UNKNOWN" as never],
+		] as const)
+			await expect(
+				runReplay(input, market, anchor, daily, stop),
+			).rejects.toThrow("INVALID_BACKTEST_CONFIG");
+		expect(evaluate).not.toHaveBeenCalled();
+		const control = await runReplay(input, ...modes);
+		expect(evaluate).toHaveBeenCalledTimes(4);
+		expect(await runReplay(input, ...modes, "EVALUATE_ALWAYS")).toEqual(
+			control,
+		);
+		expect((await replay(input)).slice(0, 3)).toEqual(control.slice(0, 3));
+	});
+
+	it("V1 still evaluates expiry, fill and an ordinary stop without a passive parent", async () => {
+		for (const expire of [true, false]) {
+			const input = fixture(1, 3);
+			const bars = input.candles[btc]!.map((c, i) => {
+				if (expire && i === 201)
+					return { ...c, open: 101, low: 101, close: 101, high: 102 };
+				return i === 202 ? { ...c, close: 99, low: 98 } : c;
+			});
+			const scenario = { ...input, candles: { [btc]: bars } };
+			const evaluate = vi.spyOn(input.strategies, "evaluateAll");
+			const rows = await replay(scenario);
+			expect(evaluate).toHaveBeenCalledTimes(3);
+			expect(rows[1]!.settlements[0]!.outcome).toBe(
+				expire ? "EXPIRED" : "FILLED",
+			);
+			expect(rows[1]!.dueAt).toBeNull();
+			if (!expire)
+				expect(rows[2]!.order).toMatchObject({ type: "MARKET", side: "SELL" });
+			expect(rows).toEqual(await runReplay(scenario, ...modes));
+		}
+	});
+
+	it.each([1, -1])(
+		"V1/V4 cancels double contact before one final midnight MARKET with a capped portfolio (sign=%i)",
+		async (sign) => {
+			const input = endingAtMidnight(sign);
+			const rows = await replay(input);
+			expect(rows).toHaveLength(4);
+			const parent = rows[2]!;
+			const row = rows[3]!;
+			const referencePrice = 100 + sign * 2;
+			const price = referencePrice * (1 - sign * 0.0002);
+			const fee = price * 0.0006;
+			const cash = parent.cash + sign * price - fee;
+			expect(parent.order).toMatchObject({
+				type: "LIMIT",
+				limitPrice: referencePrice,
+			});
+			expect(parent.protection).not.toBeNull();
+			expect(parent.dueAt).toBe(midnight);
+			expect(parent.grossExposure).toBe(referencePrice);
+			expect(row.order!.clientOrderId).not.toBe(parent.order!.clientOrderId);
+			expect(row).toMatchObject({
+				closeAt: midnight,
+				signals: [],
+				admission: "APPROVED",
+				rejection: null,
+				order: {
+					type: "MARKET",
+					side: sign > 0 ? "SELL" : "BUY",
+					quantity: 1,
+					limitPrice: null,
+				},
+				settlements: [
+					{
+						clientOrderId: parent.order!.clientOrderId,
+						parentClose: midnight - step,
+						outcome: "CANCELLED",
+						reason: "PRIOR_STOP",
+						executedAt: null,
+						fee: null,
+						price: null,
+						quantity: null,
+						protection: parent.protection,
+					},
+					{
+						clientOrderId: row.order!.clientOrderId,
+						parentClose: midnight,
+						outcome: "FILLED",
+						referencePrice,
+						executedAt: midnight + 1,
+						quantity: 1,
+						protection: null,
+					},
+				],
+				lastTradeAt: midnight + 1,
+				positionQuantity: 0,
+				protection: null,
+				dueAt: null,
+				reservation: 0,
+				grossExposure: 0,
+				dailyOpening: {
+					openingEquity: parent.equity,
+					previousQuantity: sign,
+					beforeRiskPnl: 0,
+					publishedPnl: row.dailyPnl,
+				},
+			});
+			expect(row.settlements[1]!.price).toBeCloseTo(price, 10);
+			expect(row.settlements[1]!.fee).toBeCloseTo(fee, 10);
+			expect(row.cash).toBeCloseTo(cash, 10);
+			expect(row.equity).toBe(row.cash);
+			expect(row.dailyPnl).toBeCloseTo(cash - parent.equity, 10);
+			expect(await replay(endingAtMidnight(sign))).toEqual(rows);
+		},
+	);
+
+	it.each(["wrong side", "oversized"])(
+		"V1/V4 guards a %s parent at double contact",
+		async (fault) => {
+			const input = endingAtMidnight(1);
+			const evaluate = vi.spyOn(input.strategies, "evaluateAll");
+			// Corrupt the passive parent only, keeping the real machine and broker.
+			const accept = passive.acceptPassiveOrder;
+			const spy = vi
+				.spyOn(passive, "acceptPassiveOrder")
+				.mockImplementation((intent, close, interval, protection) => {
+					if (!protection) return accept(intent, close, interval, protection);
+					return fault === "wrong side"
+						? accept(intent, close, interval, { ...protection, side: "SHORT" })
+						: accept({ ...intent, quantity: 2 }, close, interval, protection);
+				});
+			try {
+				if (fault === "wrong side")
+					await expect(replay(input)).rejects.toThrow("INVALID_PRIOR_STOP");
+				else {
+					const rows = await replay(input);
+					expect(rows[3]).toMatchObject({
+						order: { type: "MARKET", side: "SELL", quantity: 1 },
+						positionQuantity: 0,
+					});
+				}
+				expect(evaluate).toHaveBeenCalledTimes(3);
+			} finally {
+				spy.mockRestore();
+			}
+		},
+	);
+
+	it("V4 fails closed on a stale mark before admitting the midnight reduction", async () => {
+		const assess = models.resolvePaperReplayDailyRisk;
+		const spy = vi
+			.spyOn(models, "resolvePaperReplayDailyRisk")
+			.mockImplementation((input) => {
+				const { valuation, phase, wakeAt } = input;
+				if (phase !== "BEFORE_RISK" || wakeAt !== midnight + 1)
+					return assess(input);
+				return assess({
+					...input,
+					valuation: {
+						...valuation,
+						mark: { ...valuation.mark!, candleClosedAt: midnight - step },
+					},
+				});
+			});
+		try {
+			await expect(replay(endingAtMidnight(1))).rejects.toThrow(
+				"INVALID_REPLAY_DAILY_RISK",
+			);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
+	it("V4 publishes a vetoed reduction once at midnight without fill, fee, new snapshot or protection change", async () => {
+		const input = endingAtMidnight(1);
+		const product = createProductId(btc);
+		if (!product.ok) throw Error("INVALID_PRODUCT");
+		const rows: Omit<models.ParityRow, "grossExposure" | "reservation">[] = [];
+		const result = await replayBacktest(
+			input.candles[btc]!,
+			{
+				...input,
+				agentId: "parity",
+				runId: "veto",
+				productId: product.value,
+				paperSignalPolicy: input.policy,
+			},
+			{ config: input.indicators, snapshots: input.snapshots[btc]! },
+			{
+				paperDiagnostic: {
+					marketMode: "PAPER_WAKE",
+					passiveAnchor: "SETTLEMENT_CLOSE",
+					dailyRiskMode: "PREVIOUS_MARK",
+					priorStopMode: "STOP_FIRST",
+					warmup: input.warmup,
+					async beforeStep() {},
+					propose(order, current, pnl, projected) {
+						if (order.type !== "MARKET") return null;
+						expect([current, pnl, projected]).toEqual([1, 0, 0]);
+						return "CONSOLIDATED_KILL_SWITCH";
+					},
+					commit(row, indicators) {
+						if (row.closeAt === midnight) expect(indicators).toBeNull();
+						rows.push(row);
+					},
+				},
+			},
+		);
+		expect(result.ok).toBe(true);
+		expect(rows).toHaveLength(4);
+		const parent = rows[2]!;
+		expect(rows[3]).toMatchObject({
+			closeAt: midnight,
+			admission: "REJECTED",
+			rejection: "CONSOLIDATED_KILL_SWITCH",
+			signals: [],
+			order: { type: "MARKET", side: "SELL", quantity: 1 },
+			settlements: [
+				{
+					outcome: "CANCELLED",
+					reason: "PRIOR_STOP",
+					fee: null,
+					protection: parent.protection,
+				},
+			],
+			cash: parent.cash,
+			positionQuantity: 1,
+			protection: parent.protection,
+			lastTradeAt: parent.lastTradeAt,
+			dueAt: null,
+			dailyPnl: 0,
+			dailyOpening: {
+				openingEquity: parent.equity,
+				beforeRiskPnl: 0,
+				publishedPnl: 0,
+			},
+		});
+	});
+
+	it("V2 skips the cached snapshot and strategies, then resumes with the last evaluated snapshot and full price window", async () => {
+		const input = fixture();
+		const snapshots = input.snapshots[btc]!;
+		const evaluate = input.strategies.evaluateAll;
+		const seen: number[] = [];
+		const strategies: ParityRun["strategies"] = {
+			...input.strategies,
+			evaluateAll(context) {
+				const start = context.candles.at(-1)!.start;
+				seen.push(start);
+				if (start === first + 2 * step) {
+					// The cache shape was already validated; no step may read this slot now.
+					Object.defineProperty(snapshots, 203, {
+						get() {
+							throw Error("STOP_SNAPSHOT_READ");
+						},
+					});
+				}
+				if (start === first + 3 * step) throw Error("STOP_STRATEGY_CALLED");
+				if (start === first + 4 * step) {
+					expect(context.previousIndicators).toBe(snapshots[202]);
+					expect(context.candles).toEqual(input.candles[btc]!.slice(-200));
+					return ok([]);
+				}
+				return evaluate(context);
+			},
+		};
+		const rows = await replay({ ...input, strategies });
+		expect(seen).toEqual([0, 1, 2, 4].map((i) => first + i * step));
+		expect(rows[3]!.signals).toEqual([]);
+		expect(rows[4]).toMatchObject({
+			settlements: [],
+			cash: rows[3]!.cash,
+			lastTradeAt: rows[3]!.lastTradeAt,
+		});
+	});
+
+	it("V2 still reports SIGNAL on a polluted stop row despite identical books", async () => {
+		const input = fixture(1, 4);
+		const rows = await replay(input);
+		const manifest: models.ParityManifest = {
+			scope: input.scope,
+			products: input.products,
+			firstClose: first + step,
+			count: 4,
+			intervalMs: step,
+			initialCapital: input.initialCapital,
+			datasetHash: input.datasetHash,
+			configHash: input.configHash,
+			convention: "NEXT_PRIMARY_CLOSE",
+			portfolioRisk: input.portfolioRisk,
+			market: { agent: "PAPER_WAKE", replay: "PAPER_WAKE", wakeOffsetMs: 1 },
+			passiveAnchor: { agent: "SETTLEMENT_CLOSE", replay: "SETTLEMENT_CLOSE" },
+			dailyRisk: { agent: "PREVIOUS_MARK", replay: "PREVIOUS_MARK" },
+			priorStop: { agent: "STOP_FIRST", replay: "STOP_FIRST" },
+		};
+		const agent = {
+			manifest,
+			rows,
+			version: "fixture",
+			orchestration: "SYNCHRONIZED" as const,
+		};
+		const polluted = rows.map((row, i) =>
+			i === 3 ? { ...row, signals: rows[0]!.signals } : row,
+		);
+		expect(
+			models.comparePaperReplayParity({
+				manifest,
+				agent,
+				replay: { ...agent, rows: polluted },
+			}),
+		).toMatchObject({
+			status: "DIVERGENT",
+			divergentRows: 1,
+			first: { code: "SIGNAL", closeAt: first + 4 * step },
+		});
+	});
+});
 
 describe("P0.6d paper wake UTC daily risk", () => {
 	const midnight = Date.UTC(2026, 11, 1);

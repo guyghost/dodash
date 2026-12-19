@@ -1,17 +1,60 @@
 import { createProductId, TIMEFRAME_MILLISECONDS } from "@dodash/domain";
+import type { IndicatorSnapshot } from "@dodash/indicators-prolog";
 import {
+	type CycleOutcome,
 	multiProductPortfolioMachine,
 	type PaperMarketMode,
 	type ParityRow,
 	type PassiveProtectionMode,
 	type PassiveReservation,
 	type ReplayDailyRiskMode,
+	type ReplayPriorStopMode,
 	resolveDailyRiskWindow,
 	resolvePassiveReservation,
+	selectPaperLeaderIndicators,
 } from "@dodash/models";
 import { createActor } from "xstate";
 import { replayBacktest } from "../src/replay.js";
 import type { ParityRun } from "./parity-input.js";
+
+// A completed slot is the replay's waiting checkpoint. Match the publication
+// against the slot that actually held the gate, not a precalculated snapshot.
+function publishedLeader(
+	row: Pick<ParityRow, "productId" | "closeAt" | "admission" | "dueAt">,
+	indicators: IndicatorSnapshot | null,
+	slotClose: number,
+	intervalMs: number,
+) {
+	const outcome: CycleOutcome =
+		row.dueAt !== null
+			? "ORDER_PENDING"
+			: row.admission === "REJECTED"
+				? "RISK_REJECTED"
+				: row.admission === "APPROVED"
+					? "ORDER_CONFIRMED"
+					: "NO_ACTION";
+	return selectPaperLeaderIndicators(
+		{
+			previousIndicators: indicators,
+			lastCycle: {
+				cycleId: `${row.productId}:${row.closeAt}`,
+				triggeredAt: row.closeAt + 1,
+				outcome,
+			},
+			machine: {
+				value: "waiting",
+				context: {
+					cycleId: `BTC-USD:${slotClose}`,
+					triggeredAt: slotClose + 1,
+					outcome,
+					indicatorsId: indicators?.snapshotId ?? null,
+					lastDecisionCandleClosedAt: slotClose,
+				},
+			},
+		},
+		intervalMs,
+	);
+}
 
 /** One independent replay stack per pocket. Only the owner of the current
  * (close, product) slot may settle, propose risk and publish its book. */
@@ -20,6 +63,7 @@ export async function runReplay(
 	marketMode: PaperMarketMode = "NEXT_OPEN",
 	passiveAnchor: PassiveProtectionMode = "FILL_PRICE",
 	dailyRiskMode: ReplayDailyRiskMode = "CURRENT_CLOSE",
+	priorStopMode: ReplayPriorStopMode = "EVALUATE_ALWAYS",
 ): Promise<ParityRow[]> {
 	const { products, warmup, candles, snapshots, intervalMs } = input;
 	const grid = candles[products[0] ?? ""];
@@ -43,6 +87,8 @@ export async function runReplay(
 				}).start()
 			: null;
 	actor?.send({ type: "PORTFOLIO_STARTED" });
+	const published: Record<number, IndicatorSnapshot> | null =
+		actor && priorStopMode === "STOP_FIRST" ? {} : null;
 	const rows: ParityRow[] = [];
 	const openingEquities = new Map<string, number>();
 	const waiters = new Map<number, () => void>();
@@ -57,6 +103,7 @@ export async function runReplay(
 				const series = candles[id]!;
 				let reservation: PassiveReservation | null = null;
 				let mark = 0;
+				let closeAt = 0;
 				const result = await replayBacktest(
 					series,
 					{
@@ -75,12 +122,16 @@ export async function runReplay(
 							...input.policy,
 							...(id === "BTC-USD"
 								? {}
-								: { leaderIndicatorsByStart: input.leaderIndicatorsByStart }),
+								: {
+										leaderIndicatorsByStart:
+											published ?? input.leaderIndicatorsByStart,
+									}),
 						},
 					},
 					{ config: input.indicators, snapshots: snapshots[id]! },
 					{
 						paperDiagnostic: {
+							priorStopMode,
 							dailyRiskMode,
 							passiveAnchor,
 							marketMode,
@@ -95,7 +146,7 @@ export async function runReplay(
 								if (stopped || rows.length !== slot)
 									throw new Error("REPLAY_INTERRUPTED");
 								// Roll all pockets from the last completed slot before the first admission.
-								const closeAt = series[index]!.start + intervalMs;
+								closeAt = series[index]!.start + intervalMs;
 								if (
 									actor &&
 									rank === 0 &&
@@ -174,7 +225,7 @@ export async function runReplay(
 								}
 								return decision.reasonCode;
 							},
-							commit(row) {
+							commit(row, indicators) {
 								if (
 									actor &&
 									dailyRiskMode === "PREVIOUS_MARK" &&
@@ -211,6 +262,15 @@ export async function runReplay(
 									reservation: held?.additional ?? 0,
 									grossExposure,
 								});
+								if (published && id === "BTC-USD") {
+									const leader = publishedLeader(
+										row,
+										indicators,
+										closeAt,
+										intervalMs,
+									);
+									if (leader) published[leader.candleClosedAt] = leader;
+								}
 								waiters.get(rows.length)?.();
 								waiters.delete(rows.length);
 							},
