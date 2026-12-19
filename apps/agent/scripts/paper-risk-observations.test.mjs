@@ -1,11 +1,13 @@
-// Read-only measurements of frozen B2 and A0. No alternative decisions or parameters.
+// Offline only. Frozen B2 and A0 controls; independent P1.3a candidate.
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createOrderIntent } from "@dodash/domain";
 import {
 	decisionCandlePnl,
 	TARGET_EXPOSURE_MIN_CANDLES as depth,
+	openP7PaperDay,
 	planTargetExposure,
+	resolveP7PaperLimits,
 	targetExposureRiskGate,
 } from "@dodash/models";
 import { executePaperOrder } from "@dodash/paper-execution";
@@ -26,7 +28,7 @@ function unwrap(r) {
 }
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
-test("P1.3 — observe B2 pre-order marks without changing admissions", () => {
+function replayB2(synchronized) {
 	const cfg = json("../../../apps/agent/scripts/p7-daily-multi.config.json");
 	const summary = json("summary.json");
 	const ref = summary.armB.find((x) => x.id === "B2_P7_4PAIRS_HL");
@@ -42,12 +44,38 @@ test("P1.3 — observe B2 pre-order marks without changing admissions", () => {
 		positionQuantity: 0,
 		averagePrice: 0,
 	}));
+	const full = ref.windows.find((w) => w.window === "P7_FULL");
+	const meta = summary.datasets.ONE_DAY;
+	expect(intervalMs).toBe(86400000);
+	expect(candleCount).toBe(meta.candleCount);
+	for (const id of ref.products) {
+		const series = products[id];
+		if (
+			series.length !== candleCount ||
+			series.some(
+				(c, i) =>
+					c.start !== meta.startAt + i * intervalMs ||
+					!Number.isFinite(c.close) ||
+					c.close <= 0,
+			)
+		)
+			throw Error("GRID");
+	}
 	const days = [];
+	const refusals = [];
+	const reasons = {
+		CONSOLIDATED_DAILY_LOSS_LIMIT: 0,
+		LOCAL_EQUITY_LIMIT: 0,
+		GROSS_EQUITY_LIMIT: 0,
+	};
+	let peak = full.openingCapital,
+		previous = peak,
+		maxDrawdown = 0;
+
 	let orders = 0,
 		fees = 0,
 		buyCount = 0,
 		largeBuys = 0,
-		maxBuy = 0,
 		maxGross = 0,
 		maxWeight = 0,
 		rejected = 0,
@@ -60,6 +88,27 @@ test("P1.3 — observe B2 pre-order marks without changing admissions", () => {
 		const marks = windows.map((w, j) =>
 			decisionCandlePnl(w, books[j].positionQuantity),
 		);
+		const snapshot = {
+			closeAt: start + intervalMs,
+			products: ref.products,
+			marks: windows.map((w, j) => ({
+				productId: ref.products[j],
+				closeAt: w.at(-1).start + intervalMs,
+				previousCloseAt: w.at(-2).start + intervalMs,
+				close: w.at(-1).close,
+				previousClose: w.at(-2).close,
+				cash: books[j].cash,
+				positionQuantity: books[j].positionQuantity,
+			})),
+		};
+		const opening = openP7PaperDay(snapshot);
+		if (
+			!opening ||
+			opening.pnl !== sum(marks) ||
+			Math.abs(opening.equity - previous - opening.pnl) > 1e-7
+		)
+			throw Error("INVALID_SNAPSHOT");
+		const committed = [];
 		const day = {
 			close: new Date(start + intervalMs).toISOString(),
 			pnl: sum(marks),
@@ -110,6 +159,7 @@ test("P1.3 — observe B2 pre-order marks without changing admissions", () => {
 					),
 				);
 				if (admission.status === "APPROVED") {
+					// Pure broker preview: commit exactly once only if the extra gate permits it.
 					const fill = unwrap(
 						executePaperOrder(
 							books[j],
@@ -119,16 +169,51 @@ test("P1.3 — observe B2 pre-order marks without changing admissions", () => {
 							cfg.broker,
 						),
 					);
-					books[j] = fill.portfolio;
-					fees += fill.trade.fill.fee;
-					orders++;
-					if (intent.side === "BUY") {
-						const notional = price * intent.quantity;
-						buyCount++;
-						maxBuy = Math.max(maxBuy, notional);
-						if (notional > cfg.maxDecisionNotional) largeBuys++;
-						day.buys.push({ productId, notional, localPnl: marks[j] });
-					} else day.sales++;
+					const settlement = {
+						productId,
+						closeAt: snapshot.closeAt,
+						side: intent.side,
+						quantity: intent.quantity,
+						price: fill.trade.fill.price,
+						fee: fill.trade.fill.fee,
+					};
+					const reason =
+						synchronized && intent.side === "BUY"
+							? resolveP7PaperLimits({
+									...snapshot,
+									committed,
+									proposedBuy: settlement,
+									killSwitch: false,
+								})
+							: "ALLOW";
+					if (reason !== "ALLOW") {
+						if (!Object.hasOwn(reasons, reason)) throw Error(reason);
+						reasons[reason]++;
+						refusals.push({
+							close: day.close,
+							productId,
+							reason,
+							notional: price * intent.quantity,
+							pnl: opening.pnl,
+							priorCosts: sum(committed.map((c) => c.cost)),
+						});
+					} else {
+						committed.push({
+							...settlement,
+							cost:
+								settlement.fee +
+								Math.abs(settlement.price - price) * settlement.quantity,
+						});
+						books[j] = fill.portfolio;
+						fees += fill.trade.fill.fee;
+						orders++;
+						if (intent.side === "BUY") {
+							const notional = price * intent.quantity;
+							buyCount++;
+							if (notional > cfg.maxDecisionNotional) largeBuys++;
+							day.buys.push({ productId, notional, localPnl: marks[j] });
+						} else day.sales++;
+					}
 				} else rejected++;
 			}
 			const value = books[j].positionQuantity * price;
@@ -138,13 +223,70 @@ test("P1.3 — observe B2 pre-order marks without changing admissions", () => {
 		}
 		maxGross = Math.max(maxGross, gross);
 		maxWeight = Math.max(maxWeight, gross / equity);
-		days.push(day);
+		const net = equity - previous;
+		if (Math.abs(net - day.pnl + sum(committed.map((c) => c.cost))) > 1e-7)
+			throw Error("ACCOUNTING");
+		peak = Math.max(peak, equity);
+		maxDrawdown = Math.max(maxDrawdown, 1 - equity / peak);
+		days.push({
+			...day,
+			net,
+			dailyReturn: net / previous,
+			weight: gross / equity,
+			equity,
+			committed,
+		});
+		previous = equity;
 	}
-	const full = ref.windows.find((w) => w.window === "P7_FULL");
-	expect(orders).toBe(full.orders);
+	const avgExposure = sum(days.map((d) => d.weight)) / days.length;
+	const worstBy = (key) => {
+		const d = days.reduce((a, b) => (a[key] <= b[key] ? a : b));
+		return { close: d.close, value: d[key] };
+	};
+	const report = {
+		datasetHash: meta.sha256,
+		days: days.length,
+		orders,
+		fees,
+		equity,
+		pnl: equity - full.openingCapital,
+		maxDrawdown,
+		avgExposure,
+		maxGross,
+		maxWeight,
+		localRefusals: rejected,
+		reasons,
+		refusals,
+		worstBeforeOrders: worstBy("pnl"),
+		worstNet: worstBy("net"),
+		worstReturn: worstBy("dailyReturn"),
+		traceHash: fingerprint(days),
+	};
 	expect(days.length).toBe(full.days);
-	expect(fees).toBeCloseTo(full.feesUsd, 7);
-	expect(equity).toBeCloseTo(full.finalEquity, 7);
+	expect(maxWeight).toBeLessThanOrEqual(1 + 1e-10);
+	if (!synchronized) {
+		expect(orders).toBe(full.orders);
+		expect(fees).toBeCloseTo(full.feesUsd, 7);
+		expect(equity).toBeCloseTo(full.finalEquity, 7);
+		expect(avgExposure).toBeCloseTo(full.avgExposure, 10);
+		expect(maxDrawdown).toBeCloseTo(full.maxDrawdown, 10);
+	}
+	return { days, report, buyCount, largeBuys };
+}
+
+test("P1.3 — observe B2 pre-order marks without changing admissions", () => {
+	const { days, report, buyCount, largeBuys } = replayB2(false);
+	const {
+		orders,
+		fees,
+		equity,
+		maxGross,
+		maxWeight,
+		localRefusals: rejected,
+	} = report;
+	const maxBuy = Math.max(
+		...days.flatMap((d) => d.buys.map((b) => b.notional)),
+	);
 	const losses = [2500, 5000, 10000].map((loss) => {
 		const hit = days.filter((d) => d.pnl <= -loss);
 		return {
@@ -179,6 +321,88 @@ test("P1.3 — observe B2 pre-order marks without changing admissions", () => {
 			worstWithBuy: worst(days.filter((d) => d.buys.length)),
 		}),
 	);
+});
+
+test("P1.3a V2 — loss permits a genuine sale but never an inversion or kill-switch bypass", () => {
+	const cfg = json("../../../apps/agent/scripts/p7-daily-multi.config.json");
+	const { risk, productId } = cfg.products[0];
+	const gate = targetExposureRiskGate("SELL", -5000, -5000);
+	expect(gate.portfolioAdmission).toBe(false);
+	const check = (quantity, killSwitchActive) => {
+		const intent = unwrap(
+			createOrderIntent({
+				clientOrderId: "sale-test",
+				decisionId: "sale-test",
+				strategyIds: cfg.strategyIds,
+				productId,
+				side: "SELL",
+				type: "MARKET",
+				quantity,
+				limitPrice: null,
+			}),
+		);
+		return unwrap(
+			checkRisk(
+				intent,
+				{
+					marketPrice: 100,
+					currentPositionQuantity: 1,
+					otherExposureNotional: 0,
+					dailyPnl: gate.dailyPnlForRisk,
+					lastTradeAt: null,
+					now: Date.UTC(2025, 0, 1),
+					killSwitchActive,
+				},
+				risk,
+			),
+		);
+	};
+	expect(check(1, false).status).toBe("APPROVED");
+	expect(check(2, false).reasonCode).toBe("SPOT_SHORT_FORBIDDEN");
+	expect(check(1, true).reasonCode).toBe("KILL_SWITCH_ACTIVE");
+});
+
+test("P1.3a V3 — two independent synchronized replays against frozen B2", () => {
+	const control = replayB2(false);
+	const candidate = replayB2(true);
+	expect(replayB2(true).report).toEqual(candidate.report);
+	expect(replayB2(false).report).toEqual(control.report);
+	const first = candidate.report.refusals[0];
+	expect(first).toBeDefined();
+	const index = candidate.days.findIndex((d) => d.close === first.close);
+	expect(index).toBeGreaterThanOrEqual(0);
+	expect(fingerprint(candidate.days.slice(0, index))).toBe(
+		fingerprint(control.days.slice(0, index)),
+	);
+	expect(
+		control.days[index].buys.some((b) => b.productId === first.productId),
+	).toBe(true);
+	expect(
+		candidate.days[index].buys.some((b) => b.productId === first.productId),
+	).toBe(false);
+	expect(candidate.days[index].equity).not.toBe(control.days[index].equity);
+	expect(candidate.report.reasons).toEqual({
+		CONSOLIDATED_DAILY_LOSS_LIMIT: 9,
+		LOCAL_EQUITY_LIMIT: 0,
+		GROSS_EQUITY_LIMIT: 0,
+	});
+	expect(candidate.days[index].sales).toBe(1);
+	expect(candidate.days[index].buys).toHaveLength(0);
+	expect(
+		candidate.report.refusals.every((r) => r.pnl - r.priorCosts <= -2500),
+	).toBe(true);
+	const output = process.env.P7_LIMITS_REPORT;
+	if (output) {
+		const report = {
+			scope: "OFFLINE_B2_ONLY",
+			first,
+			control: control.report,
+			candidate: candidate.report,
+		};
+		writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`, {
+			flag: "wx",
+		});
+	}
 });
 
 test.skipIf(process.env.PAPER_RISK_OBSERVATIONS !== "1")(
