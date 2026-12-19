@@ -40,5 +40,12 @@ Parmi les 50 positions déficitaires, 21 finissent gagnantes : +72,67 USD au lie
 ```sh
 d=$(mktemp -d)
 PAPER_COMBINED_REPORT="$d/result.json" pnpm --filter @dodash/agent test scripts/paper-breakout-short.test.mjs
-cmp "$d/result.json" docs/analysis/evidence-paper-combined-2026-12-19.json
+# Le banc a été étendu en P1.5f : seule l’empreinte du script d’analyse change.
+node - "$d/result.json" <<'JS'
+const assert = require('node:assert/strict');
+const current = require(process.argv[2]);
+const frozen = require('./docs/analysis/evidence-paper-combined-2026-12-19.json');
+for (const r of [current, frozen]) delete r.versions.analysis;
+assert.deepEqual(current, frozen);
+JS
 ```

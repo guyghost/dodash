@@ -17,6 +17,90 @@ import { runAgent } from "./parity-agent.ts";
 
 vi.mock("agents", () => ({ Agent: class {} }));
 const sandbox = vi.hoisted(() => ({ current: null }));
+// Every passive intent in A0 settles on the next primary close before policy.
+// Verify that invariant independently on the resulting rows of both engines.
+vi.mock("@dodash/models", async (importOriginal) => {
+	const models = await importOriginal();
+	const { allocateSignals } = await vi.importActual("@dodash/allocator");
+	return {
+		...models,
+		// Switch only the already-modelled trailing option, not atrAdaptiveMode
+		// (which would also alter entry confidence and ordinary signal exits).
+		resolveEffectivePaperProtectionOptions(policy, options) {
+			return models.resolveEffectivePaperProtectionOptions(
+				policy,
+				sandbox.current?.atr
+					? { ...options, atrAdaptiveTrailing: true }
+					: options,
+			);
+		},
+		evaluatePaperOpenPositionExit(input) {
+			const ordinary = models.evaluatePaperOpenPositionExit(input);
+			const run = sandbox.current;
+			if (!run?.timed || ordinary.kind === "EXIT") return ordinary;
+			const {
+				productId,
+				positionQuantity,
+				averagePrice,
+				enteredAt,
+				timeframeMs: intervalMs,
+				lastCandle,
+			} = input;
+			const closeAt = lastCandle.start + intervalMs;
+			const side = positionQuantity > 0 ? "SELL" : "BUY";
+			// Identify an ordinary reduction using the real MAX netting. Closing size is
+			// independent of free collateral, spread and execution style in this profile.
+			let existingExit = false;
+			if (ordinary.signals.some((s) => s.side === side)) {
+				const preview = allocateSignals({
+					agentId: "preview",
+					cycleId: "preview",
+					decisionId: "preview",
+					signals: ordinary.signals,
+					marketPrices: { [productId]: lastCandle.close },
+					positionQuantities: { [productId]: positionQuantity },
+					allowShort: true,
+					combineMode: "MAX",
+					closeFullPositionOnSell: true,
+					minNetQuantity: run.arm.minNetQuantity,
+					capitalAvailable: 0,
+					maxDecisionNotional: run.arm.maxDecisionNotional,
+				});
+				if (!preview.ok) throw Error(preview.error.code);
+				existingExit = preview.value.orders.length > 0;
+			}
+			const decision = models.resolvePaperTimeExit({
+				mode: "LOSS_AT_15M",
+				intervalMs,
+				closeAt,
+				enteredAt,
+				positionQuantity,
+				averagePrice,
+				close: lastCandle.close,
+				...run.arm.broker,
+				pending: false,
+				existingExit,
+			});
+			if (decision === "INVALID_TIME_EXIT") throw Error(decision);
+			if (decision === "KEEP") return ordinary;
+			run.proposals.push({
+				productId,
+				enteredAt,
+				closeAt,
+				side,
+				quantity: Math.abs(positionQuantity),
+			});
+			return {
+				kind: "EXIT",
+				reasonCode: decision,
+				quantity: Math.abs(positionQuantity),
+				side,
+				forceMarketExecution: true,
+				wickTakeProfitPrice: null,
+			};
+		},
+	};
+});
 vi.mock("@dodash/allocator", async (importOriginal) => {
 	const original = await importOriginal();
 	return {
@@ -46,11 +130,77 @@ vi.mock("@dodash/allocator", async (importOriginal) => {
 		},
 	};
 });
-async function execute(engine, arm, mode, protect = false) {
+function verifyTimed(rows, proposals) {
+	const grid = new Map(rows.map((r) => [`${r.productId}:${r.closeAt}`, r]));
+	const keys = new Set();
+	for (const r of rows) {
+		if (r.dueAt === null) continue;
+		const next = grid.get(`${r.productId}:${r.dueAt}`);
+		expect(r.dueAt).toBe(r.closeAt + 300000);
+		expect(
+			next.settlements.some(
+				(s) =>
+					s.clientOrderId === r.order.clientOrderId &&
+					s.parentClose === r.closeAt,
+			),
+		).toBe(true);
+	}
+	return proposals.map((p) => {
+		const key = `${p.productId}:${p.closeAt}`;
+		expect(keys.has(key)).toBe(false);
+		keys.add(key);
+		const r = grid.get(key),
+			entry = grid.get(`${p.productId}:${p.enteredAt}`);
+		expect(p.closeAt - p.enteredAt).toBe(900000);
+		expect(
+			entry.settlements.some(
+				(s) => s.outcome === "FILLED" && s.executedAt === p.enteredAt,
+			),
+		).toBe(true);
+		expect(r.settlements.some((s) => s.reason === "PRIOR_STOP")).toBe(false);
+		expect(r.order).toMatchObject({
+			type: "MARKET",
+			side: p.side,
+			quantity: p.quantity,
+		});
+		expect(r.dueAt).toBeNull();
+		const fills = r.settlements.filter((s) => s.outcome === "FILLED");
+		if (r.admission === "APPROVED") {
+			expect(fills).toHaveLength(1);
+			expect(fills[0]).toMatchObject({
+				clientOrderId: r.order.clientOrderId,
+				quantity: p.quantity,
+				executedAt: p.closeAt + 1,
+			});
+			expect(r.positionQuantity).toBe(0);
+		} else {
+			expect(r.admission).toBe("REJECTED");
+			expect(fills).toHaveLength(0);
+		}
+		return {
+			...p,
+			admission: r.admission,
+			rejection: r.rejection,
+			filled: fills.length === 1,
+		};
+	});
+}
+async function execute(engine, arm, mode, variant) {
+	const protect = variant === combined,
+		timed = variant === timeMode,
+		atr = variant === atrMode;
 	const events = [];
 	const record = (productId, closeAt, close, prior, stopLossPrice) =>
 		events.push({ productId, closeAt, close, prior, stopLossPrice });
-	const run = { mode, omitted: [], entries: new Map() };
+	const run = {
+		mode,
+		arm,
+		timed,
+		atr,
+		proposals: [],
+		omitted: [],
+		entries: new Map(),
+	};
 	sandbox.current = run;
 	try {
 		const rows = await engine(
@@ -96,7 +246,13 @@ async function execute(engine, arm, mode, protect = false) {
 			}
 		}
 		expect(open.size).toBe(0);
-		return { rows, trades, events, omitted: run.omitted };
+		return {
+			rows,
+			trades,
+			events,
+			timedExits: timed ? verifyTimed(rows, run.proposals) : [],
+			omitted: run.omitted,
+		};
 	} finally {
 		sandbox.current = null;
 	}
@@ -233,6 +389,21 @@ function timeAudit(input, rows, trades) {
 	};
 }
 const target = "NO_SOLO_BREAKOUT_SHORT";
+const atrMode = "NO_SOLO_BREAKOUT_SHORT_ATR_TRAILING";
+const timeMode = "NO_SOLO_BREAKOUT_SHORT_LOSS_AT_15M";
+function versionsFor(timed) {
+	const v = breakoutVersions("short");
+	if (timed)
+		v.analysis = createHash("sha256")
+			.update(v.analysis)
+			.update(
+				readFileSync(
+					new URL("../../../models/paper-time-exit.ts", import.meta.url),
+				),
+			)
+			.digest("hex");
+	return v;
+}
 const combined = "NO_SOLO_BREAKOUT_SHORT_NET_AT_CLOSE";
 for (const [output, study, modes] of [
 	[
@@ -240,6 +411,8 @@ for (const [output, study, modes] of [
 		"P1.5c/d V2/V3",
 		["OFF", "LONG_ONLY", target],
 	],
+	[process.env.PAPER_ATR_REPORT, "P1.5g adaptive trailing", [target, atrMode]],
+	[process.env.PAPER_TIME_REPORT, "P1.5f V2/V3", [target, timeMode]],
 	[process.env.PAPER_COMBINED_REPORT, "P1.5e V4/V5", [target, combined]],
 ])
 	test.skipIf(!output)(
@@ -255,17 +428,19 @@ for (const [output, study, modes] of [
 				),
 			);
 			const input = await loadParityInput("PORTFOLIO");
-			const versions = breakoutVersions("short");
+			const versions = versionsFor(modes.includes(timeMode));
 			expect(input.datasetHash).toBe(control.reference.datasetHash);
 			expect(input.configHash).toBe(control.reference.configHash);
 			expect(input.products).toEqual(control.reference.products);
 			const arms = {};
 			let reference;
 			const extra = {};
-			const comparison = modes.includes(combined);
+			const comparison = modes[0] === target;
+			let controlRows;
 			for (const name of modes) {
 				const protect = name === combined;
-				const mode = protect ? target : name;
+				const timed = name === timeMode;
+				const mode = comparison ? target : name;
 				const configHash =
 					mode === "OFF"
 						? input.configHash
@@ -273,8 +448,8 @@ for (const [output, study, modes] of [
 								.update(JSON.stringify({ base: input.configHash, mode: name }))
 								.digest("hex");
 				const arm = { ...input, configHash };
-				const agent = await execute(runAgent, arm, mode, protect);
-				const replay = await execute(replayMirror, arm, mode, protect);
+				const agent = await execute(runAgent, arm, mode, name);
+				const replay = await execute(replayMirror, arm, mode, name);
 				const { result, traceHashes } = compareTraces(
 					{ ...control.reference, configHash },
 					versions,
@@ -285,6 +460,7 @@ for (const [output, study, modes] of [
 				expect(result.compared).toBe(19196);
 				expect(agent.omitted).toEqual(replay.omitted);
 				expect(agent.events).toEqual(replay.events);
+				expect(agent.timedExits).toEqual(replay.timedExits);
 				const summary = summarizeArm(arm, replay.rows, result, traceHashes);
 				const { trades, omitted } = replay;
 				if (mode === "OFF") {
@@ -292,7 +468,7 @@ for (const [output, study, modes] of [
 					reference = trades;
 					expect(omitted).toHaveLength(0);
 				} else expect(omitted.length).toBeGreaterThan(0);
-				if (comparison && !protect) {
+				if (comparison && name === target) {
 					const frozen = JSON.parse(
 						readFileSync(
 							new URL(
@@ -306,21 +482,71 @@ for (const [output, study, modes] of [
 					expect(summary.portfolio).toEqual(frozen.portfolio);
 					expect(fingerprint(omitted)).toBe(frozen.omitted.hash);
 					reference = trades;
-					extra.timeAudit = timeAudit(input, replay.rows, trades);
+					controlRows = replay.rows;
+					if (!modes.includes(atrMode))
+						extra.timeAudit = timeAudit(input, replay.rows, trades);
+				}
+				if (timed || name === atrMode) {
+					extra.paired = compareExits(reference, trades);
+					const i = replay.rows.findIndex(
+						(r, i) =>
+							r.protection?.stopLossPrice !==
+								controlRows[i].protection?.stopLossPrice ||
+							JSON.stringify(r.order) !== JSON.stringify(controlRows[i].order),
+					);
+					expect(i).toBeGreaterThanOrEqual(0);
+					const describe = (r) => ({
+						productId: r.productId,
+						closeAt: r.closeAt,
+						stop: r.protection?.stopLossPrice ?? null,
+						order: r.order,
+					});
+					extra.firstChange = {
+						before: describe(controlRows[i]),
+						after: describe(replay.rows[i]),
+					};
+					if (name === atrMode) {
+						expect(extra.firstChange.before.stop).not.toBe(
+							extra.firstChange.after.stop,
+						);
+						expect(replay.rows[i].signals).toEqual(controlRows[i].signals);
+					}
+				}
+				if (timed) {
+					expect(agent.timedExits.length).toBeGreaterThan(0);
+					extra.proposals = agent.timedExits;
+					for (const proposal of agent.timedExits) {
+						if (!proposal.filled) continue;
+						const trade = trades.find(
+							(t) => t.key === `${proposal.productId}:${proposal.enteredAt}`,
+						);
+						expect(trade.net).toBeLessThan(0);
+						expect(trade.exitAt).toBe(proposal.closeAt + 1);
+					}
+					const first = agent.timedExits[0];
+					expect(first.closeAt).toBe(extra.firstChange.after.closeAt);
+					const baseline = extra.timeAudit.observations.find(
+						(t) => t.key === `${first.productId}:${first.enteredAt}`,
+					);
+					expect(baseline.hypothetical).toBeLessThan(0);
+					const actual = trades.find((t) => t.key === baseline.key);
+					if (first.filled)
+						expect(actual.net).toBeCloseTo(baseline.hypothetical, 7);
 				}
 				if (protect) {
 					extra.tightenings = agent.events;
 					extra.paired = compareExits(reference, trades);
 				}
 				const repeated = {};
-				for (const [name, engine] of Object.entries({
+				for (const [engineName, engine] of Object.entries({
 					agent: runAgent,
 					replay: replayMirror,
 				})) {
-					const again = await execute(engine, arm, mode, protect);
+					const again = await execute(engine, arm, mode, name);
 					expect(again.events).toEqual(agent.events);
+					expect(again.timedExits).toEqual(agent.timedExits);
 					expect(again.omitted).toEqual(omitted);
-					repeated[name] = fingerprint(again.rows);
+					repeated[engineName] = fingerprint(again.rows);
 				}
 				expect(repeated).toEqual(traceHashes);
 				const long = opportunities(reference, trades, "LONG"),
@@ -349,7 +575,7 @@ for (const [output, study, modes] of [
 					},
 				};
 			}
-			expect(breakoutVersions("short")).toEqual(versions);
+			expect(versionsFor(modes.includes(timeMode))).toEqual(versions);
 			writeFileSync(
 				output,
 				`${JSON.stringify({ scope: "DESCRIPTIVE_ONLY", reference: control.reference, versions, arms, ...extra }, null, 2)}\n`,
