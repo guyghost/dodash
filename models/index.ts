@@ -770,6 +770,7 @@ export { paperPassiveOrderMachine } from "./paper-passive-order.machine.js";
 export type * from "./paper-passive-runtime.types.js";
 export { resolvePassiveAdmission, resolvePassiveReservation, verifyPassiveSettlement } from "./paper-passive-runtime.js";
 export { paperPassiveRuntimeMachine } from "./paper-passive-runtime.machine.js";
+export { resolvePaperTimeExit } from "./paper-time-exit.js";
 export { resolvePaperShortEntry, type PaperShortEntryMode } from "./paper-short-entry.js";
 export { resolvePaperBreakEven, type PaperBreakEvenDiagnostic } from "./paper-break-even.js";
 export {
