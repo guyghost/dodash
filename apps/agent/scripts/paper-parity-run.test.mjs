@@ -261,6 +261,7 @@ test.skipIf(!output)(
 			"models/paper-signal-policy.ts",
 			"models/paper-breakout-regime.ts",
 			"models/paper-position-protection.ts",
+			"models/paper-break-even.ts",
 			"models/daily-risk.ts",
 			"models/paper-valuation.ts",
 			"models/paper-passive-order.ts",

@@ -170,6 +170,63 @@ describe("P0.6e prior stop before evaluation", () => {
 		},
 	);
 
+	it.each([1, -1])(
+		"P1.5a V2 — previous wick ignored, next gap exits at MARKET, not at break-even (%i)",
+		async (sign) => {
+			const input = fixture(sign, 4);
+			const bars = [...input.candles[btc]!];
+			const arm = 100 + sign * 0.51,
+				gap = 100 - sign * 0.25;
+			bars[202] = {
+				...bars[202]!,
+				open: 100,
+				close: arm,
+				low: Math.min(100, arm),
+				high: Math.max(100, arm),
+			};
+			bars[203] = {
+				...bars[203]!,
+				open: gap,
+				close: gap,
+				low: gap - 0.01,
+				high: gap + 0.01,
+			};
+			const scenario = { ...input, candles: { [btc]: bars } };
+			const record = vi.fn();
+			const baseline = await replay(scenario);
+			const rows = await replay({
+				...scenario,
+				breakEvenDiagnostic: { mode: "NET_AT_CLOSE", record },
+			});
+			expect(rows.slice(0, 2)).toEqual(baseline.slice(0, 2));
+			expect(record).toHaveBeenCalledTimes(1);
+			expect(rows[2]!.order).toBeNull();
+			expect(rows[2]!.positionQuantity).toBe(sign);
+			expect(rows[2]!.protection!.stopLossPrice).toBe(record.mock.calls[0]![4]);
+			expect(baseline[3]!.positionQuantity).toBe(sign);
+			expect(rows[3]!.order?.type).toBe("MARKET");
+			expect(rows[3]!.settlements[0]!.price).toBeCloseTo(
+				gap * (1 - sign * 0.0002),
+				9,
+			);
+			expect(rows[3]!.realizedPnl).toBeLessThan(0);
+			expect(rows[3]!.protection).toBeNull();
+		},
+	);
+	it.each([1, -1])(
+		"P1.5a V2 — pending LIMIT keeps the passive anchor and PRIOR_STOP precedence (%i)",
+		async (sign) => {
+			const record = vi.fn();
+			const rows = await replay({
+				...endingAtMidnight(sign),
+				breakEvenDiagnostic: { mode: "NET_AT_CLOSE", record },
+			});
+			expect(rows).toEqual(await replay(endingAtMidnight(sign)));
+			expect(rows[3]!.settlements[0]!.reason).toBe("PRIOR_STOP");
+			expect(record).not.toHaveBeenCalled();
+		},
+	);
+
 	it("V1 defaults to EVALUATE_ALWAYS and rejects incompatible modes before evaluation", async () => {
 		const input = fixture(1, 4);
 		const evaluate = vi.spyOn(input.strategies, "evaluateAll");

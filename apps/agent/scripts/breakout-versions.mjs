@@ -15,6 +15,7 @@ export function breakoutVersions(study) {
 		"models/paper-signal-policy.ts",
 		"models/paper-breakout-regime.ts",
 		"models/paper-position-protection.ts",
+		"models/paper-break-even.ts",
 		"models/daily-risk.ts",
 		"models/paper-valuation.ts",
 		"models/paper-passive-order.ts",
@@ -58,7 +59,9 @@ export function breakoutVersions(study) {
 			"apps/agent/scripts/breakout-arms.mjs",
 			"apps/agent/scripts/breakout-stats.mjs",
 			"apps/agent/scripts/breakout-versions.mjs",
-			`apps/agent/scripts/paper-breakout-${study}.test.mjs`,
+			study === "break-even"
+				? "apps/agent/scripts/paper-break-even.test.mjs"
+				: `apps/agent/scripts/paper-breakout-${study}.test.mjs`,
 		]),
 	};
 }

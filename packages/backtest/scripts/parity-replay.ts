@@ -132,6 +132,9 @@ export async function runReplay(
 					{
 						paperDiagnostic: {
 							priorStopMode,
+							...(input.breakEvenDiagnostic
+								? { breakEvenDiagnostic: input.breakEvenDiagnostic }
+								: {}),
 							...(input.breakoutDiagnostic
 								? { breakoutDiagnostic: input.breakoutDiagnostic }
 								: {}),

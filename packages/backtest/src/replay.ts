@@ -44,6 +44,8 @@ import {
   resolvePaperReplayDailyRisk,
   resolvePaperReplayPriorStop,
   type BreakoutDiagnostic,
+  type PaperBreakEvenDiagnostic,
+  resolvePaperBreakEven,
   type ReplayPriorStopMode,
   type DailyRiskAssessment,
   type PaperValuationMark,
@@ -197,6 +199,7 @@ export interface RegimeGatingSummary {
 export interface PaperReplayDiagnostic {
   readonly marketMode?: PaperMarketMode;
   readonly passiveAnchor?: PassiveProtectionMode;
+  readonly breakEvenDiagnostic?: PaperBreakEvenDiagnostic;
   readonly breakoutDiagnostic?: BreakoutDiagnostic;
   readonly priorStopMode?: ReplayPriorStopMode;
   readonly dailyRiskMode?: ReplayDailyRiskMode;
@@ -451,6 +454,9 @@ export const replayBacktest = async (
   const passiveAnchor = diagnostic?.passiveAnchor === undefined ? "FILL_PRICE" : diagnostic.passiveAnchor;
   const dailyMode = diagnostic?.dailyRiskMode === undefined ? "CURRENT_CLOSE" : diagnostic.dailyRiskMode;
   const priorStopMode = diagnostic?.priorStopMode === undefined ? "EVALUATE_ALWAYS" : diagnostic.priorStopMode;
+  if (diagnostic?.breakEvenDiagnostic && (priorStopMode !== "STOP_FIRST" || diagnostic.breakoutDiagnostic)) {
+    return err({ code: "INVALID_BACKTEST_CONFIG" });
+  }
   if (priorStopMode !== "EVALUATE_ALWAYS" && (priorStopMode !== "STOP_FIRST" || dailyMode !== "PREVIOUS_MARK")) {
     return err({ code: "INVALID_BACKTEST_CONFIG" });
   }
@@ -1564,6 +1570,21 @@ export const replayBacktest = async (
     if (diagnostic && settlements) {
       const order = orders[0];
       const pending = pendingOrders[0];
+      // Carry only after the order and its settlement are final for this close.
+      const experiment = diagnostic.breakEvenDiagnostic;
+      if (experiment) {
+        const next = resolvePaperBreakEven({
+          mode: experiment.mode, protection: paperProtection, close: candle.close, closeAt: decisionAt,
+          intervalMs: config.intervalMs, feeBps: config.broker.feeBps, slippageBps: config.broker.slippageBps,
+          positionQuantity: portfolio.positionQuantity, averagePrice: portfolio.averagePrice,
+          lastTradeAt, pending: pending !== undefined,
+        });
+        if (next.kind === "INVALID_BREAK_EVEN") return err({ code: "PASSIVE_ORDER_FAILURE", cause: next.kind });
+        if (next.kind === "TIGHTEN" && paperProtection) {
+          experiment.record(config.productId, decisionAt, candle.close, paperProtection, next.protection.stopLossPrice);
+          paperProtection = next.protection;
+        }
+      }
       diagnostic.commit({
         productId: config.productId, closeAt: decisionAt, settlements,
         signals: signals.map(({ strategyId, side, confidence, suggestedSize, reasonCode }) =>

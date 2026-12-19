@@ -22,7 +22,7 @@ export interface PassiveReplayEntry {
 
 export type PassiveReplayFailure = {
   readonly code: "PASSIVE_ORDER_FAILURE";
-  readonly cause: "INVALID_INTENT" | "INVALID_OBSERVATION" | "INVALID_FILL_PROOF" | "INVALID_PRIOR_STOP";
+  readonly cause: "INVALID_INTENT" | "INVALID_OBSERVATION" | "INVALID_FILL_PROOF" | "INVALID_PRIOR_STOP" | "INVALID_BREAK_EVEN";
 };
 
 export interface PendingPassiveOrder {

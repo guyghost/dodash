@@ -15,6 +15,7 @@ import type {
 import {
 	type BreakoutDiagnostic,
 	DEFAULT_PAPER_SIGNAL_POLICY,
+	type PaperBreakEvenDiagnostic,
 } from "@dodash/models";
 import {
 	createBreakoutStrategy,
@@ -125,6 +126,7 @@ type Series = Readonly<Record<string, readonly Candle[]>>;
 type Leaders = Readonly<Record<number, IndicatorSnapshot>>;
 export type ParityRun = Readonly<
 	typeof config & {
+		readonly breakEvenDiagnostic?: PaperBreakEvenDiagnostic;
 		readonly breakoutDiagnostic?: BreakoutDiagnostic;
 		scope: "PRODUCT" | "PORTFOLIO";
 		datasetHash: string;

@@ -44,6 +44,7 @@ vi.mock("@dodash/indicators-prolog", async (importOriginal) => {
 import {
 	type ParityRow,
 	type ParitySettlement,
+	resolvePaperBreakEven,
 	selectPaperLeaderIndicators,
 } from "@dodash/models";
 import { vi } from "vitest";
@@ -392,8 +393,9 @@ async function cycle(
 		agent.state = structuredClone(agent.state);
 		return execute(true);
 	});
-	const { machine, artifacts: a } = result;
-	const { outcome, paperProtection } = machine.context;
+	const { artifacts: a } = result;
+	let machine = result.machine;
+	const { outcome } = machine.context;
 	if (
 		!a ||
 		machine.value !== "waiting" ||
@@ -411,6 +413,38 @@ async function cycle(
 	const settled = runtime(agent, productId);
 	const { portfolio, lastTradeAt, lastPaperMark } = settled;
 	const { cash, positionQuantity, averagePrice } = portfolio;
+	// Keep the prior stop for the completed cycle and any already admitted LIMIT.
+	const experiment = input.breakEvenDiagnostic;
+	if (experiment) {
+		const protection = machine.context.paperProtection ?? null;
+		const next = resolvePaperBreakEven({
+			mode: experiment.mode,
+			protection,
+			close: mark,
+			closeAt,
+			intervalMs: input.intervalMs,
+			feeBps: config.broker.feeBps,
+			slippageBps: config.broker.slippageBps,
+			positionQuantity,
+			averagePrice,
+			lastTradeAt,
+			pending: outcome === "ORDER_PENDING",
+		});
+		if (next.kind === "INVALID_BREAK_EVEN") throw Error(next.kind);
+		if (next.kind === "TIGHTEN" && protection) {
+			experiment.record(
+				productId,
+				closeAt,
+				mark,
+				protection,
+				next.protection.stopLossPrice,
+			);
+			machine = {
+				...machine,
+				context: { ...machine.context, paperProtection: next.protection },
+			};
+		}
+	}
 	const daily = resolveCycleDailyRiskCompletion(
 		"paper",
 		result.dailyRiskWindow,
@@ -430,7 +464,7 @@ async function cycle(
 	const grossExposure = exposures
 		? Object.values(exposures).reduce((sum, n) => sum + n, 0)
 		: null;
-	const protection = paperProtection ?? null;
+	const protection = machine.context.paperProtection ?? null;
 	const order = a.order
 		? {
 				clientOrderId: a.order.clientOrderId,
@@ -486,6 +520,8 @@ async function run(
 	input: ParityRun,
 	recovery?: Recovery,
 ): Promise<ParityRow[]> {
+	if (input.breakEvenDiagnostic && (input.breakoutDiagnostic || recovery))
+		throw Error("INVALID_BREAK_EVEN");
 	const grid = input.candles[input.products[0] ?? ""];
 	if (
 		!grid ||
