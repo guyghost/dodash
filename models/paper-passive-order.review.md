@@ -47,3 +47,13 @@ du `/reset` audité du portefeuille.
   et sauvegarde du solde, une annulation concurrente, une révocation et une
   réduction protectrice relivrée. Vérifier les réservations entre produits
   et l’absence de double exécution après redémarrage.
+
+## Revue de l'amendement du 2026-12-19 — P0.4
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** (avis technique, validation humaine préalable ; aucun déploiement).
+
+- **Pureté et périmètre.** Le résolveur et son acteur XState existent pour le rejeu. P0.4a ajoute admission, réservation et vérification déterministes et orchestre les effets durables sans dupliquer les inégalités OHLC. P0.4b branche l’agent uniquement après réussite des tests du premier lot. Le broker partagé ne reçoit aucune responsabilité de planification. Le choix est figé par campagne, `IMMEDIATE` par défaut, pas de changement P7/live/perp.
+- **PR1–PR2.** Accepter n’est pas exécuter. `ORDER_PENDING` n’écrit aucun `completed_at` terminal. La reprise doit distinguer une simple intention d’une attente acceptée. La garde historique `executedAt === triggeredAt` de `paper-order-store.ts` reste stricte hors cas différé ; le nouveau chemin a sa propre preuve T+D. Une donnée de règlement ancienne ne rend pas la décision courante admissible.
+- **PR3–PR4.** L’autorité sur le solde demeure la transaction SQLite. Ne jamais publier la libération de réservation avant confirmation durable. La réduction après stop est une intention distincte, non une seconde issue de la limite. En cas de panne, le rapprochement est obligatoire ; un événement de récupération seul ne sort pas de `failed` ou `halted`. Vérifier les trois fenêtres de panne : admission, confirmation, réhydratation du livre.
+- **PR5.** Modifier ensemble la machine mère, le modèle Lean et ses vecteurs, les deux stockages, les lecteurs PnL, la télémétrie, les schémas de preuve et les tests. Le coût d’une intégration partielle serait une fausse expiration, un double comptage ou une réécriture de l’historique. Tests des conventions en parallèle et refus des combinaisons incompatibles requis.
+- **Limites et sortie.** La traversée OHLC ne démontre ni liquidité ni rang dans le carnet. Une différence de prix MARKET ou de risque doit rester visible dans PP6. Pas de conclusion de rentabilité corrigée, d’activation de campagne ou de lancement du troisième agent sur cette revue. Une décision distincte est requise après P0.5.
