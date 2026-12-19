@@ -1,0 +1,148 @@
+{
+  "scope": "OFFLINE_B2_ONLY",
+  "first": {
+    "close": "2024-12-10T00:00:00.000Z",
+    "productId": "BTC-USD",
+    "reason": "CONSOLIDATED_DAILY_LOSS_LIMIT",
+    "notional": 1154.435299076169,
+    "pnl": -4943.597661940764,
+    "priorCosts": 0
+  },
+  "control": {
+    "datasetHash": "3967586f591c23d2a46b9360647d2de5bf5d24ee6a38dd6e2107f7ded281c20c",
+    "days": 2037,
+    "orders": 647,
+    "fees": 1762.968473116042,
+    "equity": 90851.15857578127,
+    "pnl": 50851.15857578127,
+    "maxDrawdown": 0.3252747943312849,
+    "avgExposure": 0.354478002256755,
+    "maxGross": 109045.06131068098,
+    "maxWeight": 0.9999999999085372,
+    "localRefusals": 0,
+    "reasons": {
+      "CONSOLIDATED_DAILY_LOSS_LIMIT": 0,
+      "LOCAL_EQUITY_LIMIT": 0,
+      "GROSS_EQUITY_LIMIT": 0
+    },
+    "refusals": [],
+    "worstBeforeOrders": {
+      "close": "2025-10-11T00:00:00.000Z",
+      "value": -13057.17318481244
+    },
+    "worstNet": {
+      "close": "2025-10-11T00:00:00.000Z",
+      "value": -13068.497420750398
+    },
+    "worstReturn": {
+      "close": "2025-10-11T00:00:00.000Z",
+      "value": -0.11220689942050514
+    },
+    "traceHash": "eee0cfb07eb02097336af5e460c4bbc305aee7938aeef4a649e388999d4d12a8"
+  },
+  "candidate": {
+    "datasetHash": "3967586f591c23d2a46b9360647d2de5bf5d24ee6a38dd6e2107f7ded281c20c",
+    "days": 2037,
+    "orders": 643,
+    "fees": 1762.3796289362965,
+    "equity": 91016.55717601888,
+    "pnl": 51016.557176018876,
+    "maxDrawdown": 0.3252747943312849,
+    "avgExposure": 0.3541725139687213,
+    "maxGross": 109184.89450974597,
+    "maxWeight": 0.9999999999085372,
+    "localRefusals": 0,
+    "reasons": {
+      "CONSOLIDATED_DAILY_LOSS_LIMIT": 9,
+      "LOCAL_EQUITY_LIMIT": 0,
+      "GROSS_EQUITY_LIMIT": 0
+    },
+    "refusals": [
+      {
+        "close": "2024-12-10T00:00:00.000Z",
+        "productId": "BTC-USD",
+        "reason": "CONSOLIDATED_DAILY_LOSS_LIMIT",
+        "notional": 1154.435299076169,
+        "pnl": -4943.597661940764,
+        "priorCosts": 0
+      },
+      {
+        "close": "2024-12-10T00:00:00.000Z",
+        "productId": "ETH-USD",
+        "reason": "CONSOLIDATED_DAILY_LOSS_LIMIT",
+        "notional": 1128.9527460047484,
+        "pnl": -4943.597661940764,
+        "priorCosts": 0
+      },
+      {
+        "close": "2024-12-10T00:00:00.000Z",
+        "productId": "SOL-USD",
+        "reason": "CONSOLIDATED_DAILY_LOSS_LIMIT",
+        "notional": 2402.8821199260747,
+        "pnl": -4943.597661940764,
+        "priorCosts": 0
+      },
+      {
+        "close": "2025-08-19T00:00:00.000Z",
+        "productId": "XRP-USD",
+        "reason": "CONSOLIDATED_DAILY_LOSS_LIMIT",
+        "notional": 2141.4053931000253,
+        "pnl": -2639.6515239916444,
+        "priorCosts": 6.130167174498602
+      },
+      {
+        "close": "2025-08-20T00:00:00.000Z",
+        "productId": "XRP-USD",
+        "reason": "CONSOLIDATED_DAILY_LOSS_LIMIT",
+        "notional": 2358.7555617621456,
+        "pnl": -3458.690806715724,
+        "priorCosts": 0
+      },
+      {
+        "close": "2025-09-23T00:00:00.000Z",
+        "productId": "ETH-USD",
+        "reason": "CONSOLIDATED_DAILY_LOSS_LIMIT",
+        "notional": 9809.928450610725,
+        "pnl": -4183.229927672433,
+        "priorCosts": 0
+      },
+      {
+        "close": "2025-09-23T00:00:00.000Z",
+        "productId": "SOL-USD",
+        "reason": "CONSOLIDATED_DAILY_LOSS_LIMIT",
+        "notional": 5387.703577109925,
+        "pnl": -4183.229927672433,
+        "priorCosts": 0
+      },
+      {
+        "close": "2025-09-23T00:00:00.000Z",
+        "productId": "XRP-USD",
+        "reason": "CONSOLIDATED_DAILY_LOSS_LIMIT",
+        "notional": 2654.5355484583224,
+        "pnl": -4183.229927672433,
+        "priorCosts": 0
+      },
+      {
+        "close": "2025-11-04T00:00:00.000Z",
+        "productId": "ETH-USD",
+        "reason": "CONSOLIDATED_DAILY_LOSS_LIMIT",
+        "notional": 439.2621227373129,
+        "pnl": -4659.754601300017,
+        "priorCosts": 14.266452031526203
+      }
+    ],
+    "worstBeforeOrders": {
+      "close": "2025-10-11T00:00:00.000Z",
+      "value": -13083.75939931727
+    },
+    "worstNet": {
+      "close": "2025-10-11T00:00:00.000Z",
+      "value": -13095.14779879569
+    },
+    "worstReturn": {
+      "close": "2025-10-11T00:00:00.000Z",
+      "value": -0.11226863532313418
+    },
+    "traceHash": "2a324094c101f850aaeeb5bd125071133f88a54bc0d619ef88558043452e485e"
+  }
+}
