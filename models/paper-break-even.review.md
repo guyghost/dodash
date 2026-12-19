@@ -1,0 +1,8 @@
+# Revue — Protéger le seuil de rentabilité net à la clôture (2026-12-19)
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** du [diagnostic P1.5a](paper-break-even.md), sous réserve d’accord humain. Aucune activation.
+
+- **Pureté.** L’[exécution paper](../packages/paper-execution/src/index.ts) augmente la base longue et diminue la base courte des frais d’entrée. Les facteurs de sortie sont multiplicatifs et de signes opposés. Les inverser plutôt qu’ajouter un nombre fixe de points de base. Vérifier le résultat avec le broker réel du dépôt.
+- **Chronologie.** Appliquer le resserrement seulement à la protection transmise à la bougie suivante. L’[interpréteur](../apps/agent/src/interpreter.ts) et le [miroir](../packages/backtest/src/replay.ts) distinguent le stop antérieur de celui calculé à la clôture. Le [règlement passif](../apps/agent/src/passive-store.ts) initialise une position sans exploiter les mèches de l’entrée ; ne pas y armer le palier. Contrôler le chemin de persistance et de reprise avant toute intégration future.
+- **Limites.** Le seuil de 45 pb provient de la [politique A0](paper-signal-policy.ts), pas d’un optimum démontré. Les 25 pertes observées ne sont pas toutes éligibles. Un resserrement peut aussi écourter des gagnants, voire n’avoir aucun effet en présence du suivi actuel. La comparaison doit publier ces cas, y compris un résultat négatif ou nul.
+- **Périmètre.** Aucune nouvelle machine de trading : pas d’état distinct de la protection déjà portée. Le protocole ne permet ni optimisation par actif, ni choix rétrospectif de la meilleure clôture, ni utilisation des observations prospectives.
