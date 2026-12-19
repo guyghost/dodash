@@ -52,6 +52,9 @@ node - "$d/result.json" <<'JS'
 const assert = require('node:assert/strict');
 const current = require(process.argv[2]);
 const frozen = require('./docs/analysis/evidence-paper-short-entry-2026-12-19.json');
+// P1.7c extrait la configuration commune. Vérifier sa nouvelle empreinte avant de comparer les données.
+assert.equal(current.versions.agent, '33ee78264f6c7d6694af5f7197ffd5d7c1c6ee78545c55240031c35023402a11');
+for (const r of [current, frozen]) delete r.versions.agent;
 for (const r of [current, frozen]) { delete r.versions.analysis; delete r.versions.replay; }
 assert.deepEqual(current, frozen);
 JS
