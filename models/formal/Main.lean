@@ -78,6 +78,8 @@ def outcomeToStr : CycleOutcome → String
   | .RUNNING => "RUNNING"
   | .NO_ACTION => "NO_ACTION"
   | .RISK_REJECTED => "RISK_REJECTED"
+  | .ORDER_PENDING => "ORDER_PENDING"
+  | .ORDER_EXPIRED => "ORDER_EXPIRED"
   | .ORDER_CONFIRMED => "ORDER_CONFIRMED"
   | .ORDER_REJECTED => "ORDER_REJECTED"
   | .CANCELLED => "CANCELLED"
@@ -102,6 +104,8 @@ def errorCodeToStr : WorkflowErrorCode → String
   | .TRADE_PERMISSION_REQUIRED => "TRADE_PERMISSION_REQUIRED"
   | .PERMISSION_REVOKED => "PERMISSION_REVOKED"
   | .DUPLICATE_ALARM => "DUPLICATE_ALARM"
+  | .MISSING_EXECUTION_CANDLE => "MISSING_EXECUTION_CANDLE"
+  | .INVALID_EXECUTION_CANDLE => "INVALID_EXECUTION_CANDLE"
   | .STALE_MARKET_DATA => "STALE_MARKET_DATA"
   | .RATE_LIMITED => "RATE_LIMITED"
   | .MARKET_SOURCES_EXHAUSTED => "MARKET_SOURCES_EXHAUSTED"
@@ -195,6 +199,14 @@ def eventJson : Event → String
     jObj [("type", jStr "ACCOUNT_RECONCILED"), ("snapshotId", jStr sid)]
   | .ACCOUNT_RECONCILIATION_FAILED err =>
     jObj [("type", jStr "ACCOUNT_RECONCILIATION_FAILED"), ("error", errorJson err)]
+  | .PASSIVE_WAIT => jObj [("type", jStr "PASSIVE_WAIT")]
+  | .LIMIT_ACCEPTED cid =>
+    jObj [("type", jStr "LIMIT_ACCEPTED"), ("clientOrderId", jStr cid)]
+  | .PRIOR_STOP_REQUIRED did sid candle evalAt =>
+    jObj [
+      ("type", jStr "PRIOR_STOP_REQUIRED"), ("decisionId", jStr did),
+      ("snapshotId", jStr sid), ("candleClosedAt", jInt candle), ("evaluatedAt", jInt evalAt)
+    ]
   | .MARKET_DATA_READY sid candle evalAt =>
     jObj [
       ("type", jStr "MARKET_DATA_READY"),
@@ -392,7 +404,51 @@ def reachSubmittingPrefix : List Event := [
   .AUTHORIZATION_READY 121010 1010
 ]
 
+def reachFetchingPrefix : List Event := reachSubmittingPrefix.take 4
+
+def missingCandle : Event :=
+  .MARKET_DATA_FAILED { phase := .marketData, code := .MISSING_EXECUTION_CANDLE, retryable := true }
+
 def cycleScenarios : List CycleScenario := [
+  { id := "passive-accept-then-wait"
+    events := reachSubmittingPrefix ++ [
+      .LIMIT_ACCEPTED "other", .LIMIT_ACCEPTED "cid-1", .PERSIST_SUCCEEDED,
+      .SCHEDULE_SUCCEEDED 2000, .ALARM_FIRED "cycle-2" 2000, .ACCOUNT_RECONCILED "acc-2",
+      .PASSIVE_WAIT, .PERSIST_SUCCEEDED
+    ] },
+  { id := "passive-reconcile-lost-response-stop"
+    events := reachSubmittingPrefix ++ [
+      .ORDER_OUTCOME_UNKNOWN { phase := .execution, code := .ORDER_OUTCOME_UNKNOWN, retryable := false },
+      .LIMIT_ACCEPTED "cid-1", .STOP_REQUESTED fullPerms, .PERSIST_SUCCEEDED,
+      .EFFECT_CANCELLED, .PERSIST_SUCCEEDED
+    ] },
+  { id := "passive-revoked-during-submission"
+    events := reachSubmittingPrefix ++ [
+      .PERMISSION_REVOKED, .LIMIT_ACCEPTED "cid-1", .PERSIST_SUCCEEDED,
+      .EFFECT_CANCELLED, .PERSIST_SUCCEEDED
+    ] },
+  { id := "passive-prior-stop-after-retry"
+    input := { lastDecisionCandleClosedAt := some 990 }
+    events := reachFetchingPrefix ++ [
+      missingCandle, .RETRY_TIMER_ELAPSED, .PAPER_PROTECTION_UPDATED,
+      .PRIOR_STOP_REQUIRED "reduce-1" "market" 990 1010, .RISK_REJECTED, .PERSIST_SUCCEEDED
+    ] },
+  { id := "passive-prior-stop-stale"
+    input := { retryLimits := { marketData := 0 } }
+    events := reachFetchingPrefix ++ [.PRIOR_STOP_REQUIRED "reduce-1" "market" 990 999999] },
+  { id := "passive-missing-candle-terminal"
+    input := { retryLimits := { marketData := 1 } }
+    events := reachFetchingPrefix ++ [missingCandle, .RETRY_TIMER_ELAPSED, missingCandle, .PERSIST_SUCCEEDED] },
+  { id := "passive-invalid-candle-terminal"
+    events := reachFetchingPrefix ++ [
+      .MARKET_DATA_FAILED { phase := .marketData, code := .INVALID_EXECUTION_CANDLE, retryable := true },
+      .PERSIST_SUCCEEDED
+    ] },
+  { id := "passive-settlement-storage-terminal"
+    events := reachFetchingPrefix ++ [
+      .MARKET_DATA_FAILED { phase := .persistence, code := .PERSISTENCE_FAILURE, retryable := true },
+      .PERSIST_SUCCEEDED
+    ] },
   { id := "nominal-order-confirmed-and-duplicate-candle-skipped"
     events := reachSubmittingPrefix ++ [
       .ORDER_CONFIRMED "ex-1",

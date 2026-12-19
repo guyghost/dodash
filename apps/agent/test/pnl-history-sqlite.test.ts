@@ -70,10 +70,73 @@ const setup = () => {
 		expect(await reconcilePaperOrder(sql, order, cycle, productId)).toEqual({ ok: true, value: confirmed });
 		balances.set(productId, confirmed.portfolio);
 	};
-	return { db, read, append, balances };
+	return { db, agent, read, append, balances };
 };
 
 describe("paper orders → SQLite → /pnl", () => {
+	it("PR5: selects a deferred fill by T+D before LIMIT and never by its late commit", async () => {
+		const { db, agent, append } = setup();
+		await append(0, true);
+		await append(1, true);
+		const executedAt = cycleTime(0) + 300_000;
+		const completedAt = executedAt + 10_000;
+		db.prepare(`UPDATE dodash_orders SET execution_json = json_set(execution_json, '$.fill.executedAt', ?)
+			WHERE cycle_id = 'cycle-0'`).run(executedAt);
+		db.prepare(`UPDATE dodash_cycles SET completed_at = ?, artifacts_json = json_set(artifacts_json,
+			'$.passiveExecution', 'NEXT_PRIMARY_CLOSE', '$.execution',
+			json((SELECT execution_json FROM dodash_orders WHERE cycle_id = 'cycle-0')))
+			WHERE cycle_id = 'cycle-0'`).run(completedAt);
+		expect(agent.getPnlHistory(1)).toMatchObject({ ok: true, value: { cycles: [{
+			cycleId: "cycle-0", triggeredAt: cycleTime(0), executedAt, completedAt,
+			passiveExecution: "NEXT_PRIMARY_CLOSE",
+		}] } });
+		const recent = agent.listRecentCycles(1);
+		expect(recent).toMatchObject([{
+			cycle_id: "cycle-0", triggered_at: cycleTime(0), executed_at: executedAt,
+			completed_at: completedAt, passive_execution: "NEXT_PRIMARY_CLOSE",
+		}]);
+		expect(JSON.stringify(recent)).not.toContain("private-order-");
+		await append(5, true); // T+D+1 s: après le fill mais avant le commit.
+		expect(agent.getPnlHistory(1)).toMatchObject({ ok: true, value: { cycles: [{ cycleId: "cycle-5" }] } });
+		const [latest] = agent.listRecentCycles(1);
+		expect(latest?.cycle_id).toBe("cycle-5");
+		expect(latest).not.toHaveProperty("executed_at");
+		expect(latest).not.toHaveProperty("passive_execution");
+	});
+
+	it("PR5: invalid JSON is rejected by the model, not a SQLite exception", async () => {
+		const { db, agent, append } = setup();
+		await append(0, true);
+		db.exec("UPDATE dodash_cycles SET artifacts_json = '{'");
+		expect(agent.getPnlHistory(1)).toEqual({ ok: false, error: { code: "INVALID_ARTIFACTS_JSON" } });
+		expect(agent.listRecentCycles(1)).toMatchObject([{ cycle_id: "cycle-0" }]);
+	});
+
+	it("PR5 — lit le même parent en attente puis réglé à T+D, sans double comptage", async () => {
+		const { db, read, append } = setup();
+		await append(0, true);
+		const triggeredAt = cycleTime(0);
+		const executedAt = triggeredAt + 300_000;
+		const saved = db.prepare("SELECT execution_json FROM dodash_orders").get() as { execution_json: string };
+		db.exec(`UPDATE dodash_cycles SET outcome='ORDER_PENDING', completed_at=NULL,
+			artifacts_json=json_set(artifacts_json, '$.passiveExecution', 'NEXT_PRIMARY_CLOSE');
+			UPDATE dodash_orders SET status='PENDING', execution_json=NULL`);
+		expect((await read()).body).toMatchObject({ ok: true, value: {
+			cycles: [{ outcome: "ORDER_PENDING", completedAt: null, side: null, fee: null }], openPosition: null,
+		} });
+		db.prepare("UPDATE dodash_orders SET status='CONFIRMED', execution_json=json_set(?, '$.fill.executedAt', ?)")
+			.run(saved.execution_json, executedAt);
+		db.prepare(`UPDATE dodash_cycles SET outcome='ORDER_CONFIRMED', completed_at=?,
+			artifacts_json=json_set(artifacts_json, '$.execution', json((SELECT execution_json FROM dodash_orders)))`)
+			.run(executedAt + 5_000);
+		const result = await read();
+		expect(result.body).toMatchObject({ ok: true, value: {
+			cycles: [{ cycleId: "cycle-0", passiveExecution: "NEXT_PRIMARY_CLOSE", triggeredAt, executedAt,
+				completedAt: executedAt + 5_000, outcome: "ORDER_CONFIRMED", side: "BUY" }],
+			equityCurve: [{ t: executedAt }], openPosition: { quantity: 1 },
+		} });
+		expect(await read()).toEqual(result);
+	});
 	it("keeps the window distinct from all 56 executions and carries each pair independently", async () => {
 		const { db, read, append, balances } = setup();
 		for (let i = 0; i < 116; i++) await append(i, i < 56);

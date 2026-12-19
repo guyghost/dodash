@@ -123,3 +123,9 @@ remise à zéro.
 - Blob plat déjà en mémoire : il n'est pas écrasé par une copie durable
   plus ancienne.
 - Charge utile tronquée : `null`, pas un book à 10 000 $.
+
+## Amendement 2026-12-19 — P0.4, verrou INV-B2
+
+Avant toute mutation de capital, rotation de session, remplacement de livre ou changement de convention, refuser avec INVALID_STATE si limite en attente, règlement incertain, réduction protectrice non résolue ou révision non rapprochée. Un arrêt autorisé peut annuler une attente ; attendre son commit avant une nouvelle commande. Recharger le dernier livre absolu et sa révision sans réappliquer un delta. RESET technique après rapprochement et reset explicite de capital restent distincts.
+
+Vérification requise : PR4 : arrêt concurrent, reset refusé sans rotation, reprise sous autre version et reset explicite après résolution. Voir [contrat et essais PR1–PR5](paper-passive-order.md).

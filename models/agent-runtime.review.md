@@ -178,3 +178,10 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**
 - [x] **Correction d'une redondance algébrique (`INV-AR20`)** : remplace la pente `EMA 60` sur `1` bougie (mathématiquement redondante avec `close > EMA 60`) par une vraie pente sur `6` bougies (`30 min`), tout en conservant le bypass `1` bougie sur les cascades `v13` (`ADX >= 36`, `DI > 1,7×`).
 - [x] **Validation multi-régime sur `10,5 jours` (`3 027` bougies × 4 paires)** : `Kaufman ER(20)` a été écarté sur preuve empirique (`+5,25 $`) au profit de `P3`, qui améliore simultanément les 4 régimes (Chop, Krach `-27 %`, Rebond `+8 %`, Boîte) et porte le PnL net de `+22,16 $` (`PF 1,07`) à **`+109,16 $` (`PF 1,70`, `WR 61,9 %`, `MaxDD 0,088 %`)** sur un large plateau stable (`P1..P6`, `C1..C8`).
 - [x] **Pureté, conformité Biome `#66` et isolation `1m` / `live` (`INV-AR21`)** : calcul 100 % pur en mémoire sans variable inutilisée, sans nouvel effet I/O ni transition XState, et strictement borné à `allowPaperShort && !isOneMinute && candles.length >= 60`.
+
+## Revue de l’amendement du 2026-12-19 — P0.4
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** (avis technique subordonné à la validation humaine du [lot P0.4](paper-passive-order.review.md)).
+
+- INV-AR10 : en attente ou en reprise, les faits du parent sont indispensables à la lecture du règlement. Un cycle suivant ne peut pas devenir propriétaire du fill.
+- PR2/PR4/PR5 : séparer les gardes temporelles selon la convention persistée ; rejeter toute preuve sans correspondance. Contrôler aussi les lecteurs historiques.

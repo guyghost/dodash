@@ -59,6 +59,7 @@ export interface MarketRetryCheckpoint {
 }
 
 export interface CycleArtifacts {
+	readonly passiveExecution?: "IMMEDIATE" | "NEXT_PRIMARY_CLOSE";
 	readonly paperProtection?: PaperPositionProtection | null;
 	readonly cycleId: string;
 	readonly triggeredAt: number;
@@ -78,7 +79,21 @@ export interface ExecutionAuthorization {
 	readonly credential?: unknown;
 }
 
+export type PassiveWake =
+	| { readonly kind: "WAIT" }
+	| {
+			readonly kind: "READY";
+			readonly portfolio: PaperPortfolio;
+			readonly lastTradeAt: number | null;
+			readonly paperProtection: PaperPositionProtection | null;
+			readonly dailyRiskWindow: DailyRiskWindow | null;
+			readonly dailyPnl: number;
+			readonly revision: number;
+			readonly reduction?: OrderIntent;
+	  };
+
 export type OrderSubmission =
+	| { readonly status: "LIMIT_ACCEPTED" }
 	| {
 			readonly status: "CONFIRMED";
 			readonly exchangeOrderId: string;
@@ -192,7 +207,12 @@ export interface TradingCycleEffects {
 		marketPrice: number,
 		portfolio: PaperPortfolio,
 		triggeredAt: number,
+		artifacts?: CycleArtifacts,
 	): Promise<OrderSubmission>;
+	settlePassiveBeforeDecision?(
+		artifacts: CycleArtifacts,
+		evaluatedAt: number,
+	): Promise<Result<PassiveWake, WorkflowError>>;
 	reconcileOrder(
 		intent: OrderIntent,
 		riskDecision: Extract<RiskDecision, { readonly status: "APPROVED" }>,

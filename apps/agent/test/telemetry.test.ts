@@ -35,6 +35,23 @@ const event = (): TradingTelemetryEvent => ({
 });
 
 describe("trading telemetry", () => {
+  it.each(["ORDER_PENDING", "ORDER_EXPIRED", "CANCELLED", "ORDER_CONFIRMED"])(
+    "PR5 — projette %s sans assimiler une limite acceptée à une exécution", outcome => {
+      const sink = { writeDataPoint: vi.fn() };
+      const logger = { log: vi.fn(), error: vi.fn() };
+      const passiveExecution = "NEXT_PRIMARY_CLOSE";
+      emitTradingTelemetry(sink, {
+        ...event(), schemaVersion: 4, executionMode: "paper", outcome, passiveExecution,
+      }, logger);
+      const executed = outcome === "ORDER_CONFIRMED";
+      const point = sink.writeDataPoint.mock.calls[0]?.[0];
+      expect(point.blobs[4]).toBe(outcome);
+      expect(point.blobs[13]).toBe(passiveExecution);
+      expect(point.doubles).toHaveLength(20);
+      expect(point.doubles[6]).toBe(Number(executed));
+      expect(JSON.parse(logger.log.mock.calls[0]?.[0])).toMatchObject({ outcome, passiveExecution, executionObserved: executed });
+    },
+  );
   it("appends admission identity and timestamps within the 20-double limit", () => {
     const sink = { writeDataPoint: vi.fn() };
     const logger = { log: vi.fn(), error: vi.fn() };

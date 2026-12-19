@@ -13,6 +13,8 @@ import {
 import { z } from "zod";
 import type { AgentConfiguration } from "./configuration.js";
 import type { PersistedTradingMachine } from "./machine-session.js";
+import type { PaperEvidenceStore } from "./paper-cycle-evidence.js";
+import type { PassiveStore } from "./passive-store.js";
 import type { CycleInvocationIdentity } from "./state.js";
 import type { CycleArtifacts, OrderSubmission, PaperSettlement } from "./types.js";
 import {
@@ -181,7 +183,14 @@ export const submitPaperOrder = async (
 	cycle: PaperCycle,
 	configuration: AgentConfiguration,
 	productId?: ProductId,
+	confirmation?: {
+		transactionSync: (write: () => boolean) => boolean;
+		evidence: Pick<PaperEvidenceStore, "fill">;
+		passive?: PassiveStore;
+	},
 ): Promise<OrderSubmission> => {
+	if (configuration.passiveExecution === "NEXT_PRIMARY_CLOSE" &&
+		(intent.type === "LIMIT" || !confirmation?.passive)) return unknownSubmission();
 	if (configuration.productId !== intent.productId) return unknownSubmission();
 	const stored = readPaperOrder(sql, intent, cycle, productId);
 	if (!stored.ok || stored.value === "MISSING") return unknownSubmission();
@@ -218,30 +227,39 @@ export const submitPaperOrder = async (
 	};
 
 	try {
-		// IS compare aussi le créneau mono-produit (NULL). Un seul appel
-		// peut transformer l’intention persistée en exécution durable.
-		const updated = sql<{ client_order_id: string }>`
-			UPDATE dodash_orders SET
-				status = 'CONFIRMED',
-				exchange_order_id = ${submission.exchangeOrderId},
-				execution_json = ${JSON.stringify(submission)},
-				updated_at = ${Date.now()}
-			WHERE client_order_id = ${intent.clientOrderId}
-				AND cycle_id = ${cycle.cycleId}
-				AND product_id IS ${productId ?? null}
-				AND intent_json = ${JSON.stringify(intent)}
-				AND status = 'INTENT_PERSISTED'
-				AND exchange_order_id IS NULL AND execution_json IS NULL
-			RETURNING client_order_id
-		`;
-		if (updated[0]?.client_order_id === intent.clientOrderId) return submission;
+		const confirm = (): boolean => {
+			// IS compare aussi le créneau mono-produit (NULL). Un seul appel
+			// peut transformer l’intention persistée en exécution durable.
+			const updated = sql<{ client_order_id: string }>`
+				UPDATE dodash_orders SET
+					status = 'CONFIRMED',
+					exchange_order_id = ${submission.exchangeOrderId},
+					execution_json = ${JSON.stringify(submission)},
+					updated_at = ${Date.now()}
+				WHERE client_order_id = ${intent.clientOrderId}
+					AND cycle_id = ${cycle.cycleId}
+					AND product_id IS ${productId ?? null}
+					AND intent_json = ${JSON.stringify(intent)}
+					AND status = 'INTENT_PERSISTED'
+					AND exchange_order_id IS NULL AND execution_json IS NULL
+				RETURNING client_order_id
+			`;
+			if (updated[0]?.client_order_id !== intent.clientOrderId) return false;
+			confirmation?.passive?.advanceMarket(intent);
+			confirmation?.evidence.fill(cycle.cycleId, submission);
+			return true;
+		};
+		// Ne capturer l'erreur qu'après le rollback de l'ordre et de sa preuve.
+		if (confirmation ? confirmation.transactionSync(confirm) : confirm()) return submission;
 		// Une écriture concurrente peut avoir gagné. Ne publier que son résultat.
 		const winner = readPaperOrder(sql, intent, cycle, productId);
 		return winner.ok && typeof winner.value !== "string"
 			? winner.value
 			: unknownSubmission();
 	} catch {
-		return unknownSubmission();
+		return confirmation
+			? { status: "UNKNOWN", error: storageWorkflowError() }
+			: unknownSubmission();
 	}
 };
 
@@ -254,6 +272,7 @@ export const persistPaperOrderOutcome = (
 	artifacts: CycleArtifacts,
 	machine: PersistedTradingMachine,
 	productId?: ProductId,
+	evidence?: Pick<PaperEvidenceStore, "complete">,
 ): Result<PaperSettlement | undefined, WorkflowError> => {
 	const { cycleId, triggeredAt, clientOrderId, exchangeOrderId, outcome, lastError } = machine.context;
 	const { order, execution } = artifacts;
@@ -320,6 +339,7 @@ export const persistPaperOrderOutcome = (
 			RETURNING cycle_id
 		`;
 		if (completed[0]?.cycle_id !== cycleId) throw new Error("PERSISTENCE_FAILURE");
+		evidence?.complete(cycleId, outcome, now);
 	}
 	return ok(settlement);
 };

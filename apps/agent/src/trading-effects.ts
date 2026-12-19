@@ -87,7 +87,10 @@ export interface TradingEffectsDependencies {
 		portfolio: PaperPortfolio,
 		executedAt: number,
 		configuration: AgentConfiguration,
+		artifacts?: CycleArtifacts,
 	): Promise<OrderSubmission>;
+	readonly settlePassiveBeforeDecision?: TradingCycleEffects["settlePassiveBeforeDecision"];
+	readonly cancelPassiveOrder?: TradingCycleEffects["cancelCurrentEffect"];
 	submitLiveOrder(
 		settings: CoinbaseExecutionSettings,
 		intent: OrderIntent,
@@ -125,6 +128,8 @@ export interface TradingEffectsDependencies {
 export const createTradingCycleEffects = (
 	deps: TradingEffectsDependencies,
 ): TradingCycleEffects => {
+	const deferredPaper = deps.configuration.executionMode === "paper" &&
+		deps.configuration.passiveExecution === "NEXT_PRIMARY_CLOSE";
 	const liveSettings =
 		deps.configuration.executionMode === "live"
 			? resolveCoinbaseSettings(deps.env)
@@ -134,6 +139,9 @@ export const createTradingCycleEffects = (
 			? resolveHyperliquidSettings(deps.env)
 			: null;
 	return {
+		...(deferredPaper && deps.settlePassiveBeforeDecision !== undefined
+			? { settlePassiveBeforeDecision: deps.settlePassiveBeforeDecision }
+			: {}),
 		reconcileAccount: async (portfolio, observedAt) => {
 			if (deps.configuration.executionMode === "paper") {
 				return ok({
@@ -275,6 +283,7 @@ export const createTradingCycleEffects = (
 			marketPrice,
 			portfolio,
 			at,
+			artifacts,
 		) => {
 			const isReducing =
 				(intent.side === "SELL" &&
@@ -308,6 +317,7 @@ export const createTradingCycleEffects = (
 					portfolio,
 					at,
 					deps.configuration,
+					...(deferredPaper ? [artifacts] as const : []),
 				);
 			}
 			if (deps.configuration.executionMode === "perp") {
@@ -359,6 +369,13 @@ export const createTradingCycleEffects = (
 		},
 		cancelCurrentEffect: async (shutdownMode) => {
 			try {
+				if (deferredPaper) {
+					if (!deps.cancelPassiveOrder) {
+						return err({ phase: "cancellation", code: "CANCELLATION_FAILURE", retryable: false });
+					}
+					const cancelled = await deps.cancelPassiveOrder(shutdownMode);
+					if (!cancelled.ok) return cancelled;
+				}
 				await deps.removeIntervalSchedule();
 				if (
 					shutdownMode === "kill-switch" &&

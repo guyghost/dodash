@@ -133,6 +133,7 @@ import {
 	type OperatorNotificationSourceKind,
 	resolveOperatorNotificationSettings,
 } from "./operator-notifications.js";
+import { PaperEvidenceStore } from "./paper-cycle-evidence.js";
 import {
 	orderProductsLeaderFirst,
 	persistPaperOrderOutcome,
@@ -140,6 +141,7 @@ import {
 	type SqlExecutor,
 	submitPaperOrder as submitStoredPaperOrder,
 } from "./paper-order-store.js";
+import { PassiveStore } from "./passive-store.js";
 import {
 	carryPaperProductRuntime,
 	createPortfolioMachineSession,
@@ -188,6 +190,7 @@ import type {
 	MarketSnapshot,
 	OrderSubmission,
 	PaperSettlement,
+	PassiveWake,
 	TradingCycleEffects,
 } from "./types.js";
 import {
@@ -219,6 +222,7 @@ export interface TradingEnv extends Env {
 	readonly AI_TREND_V2?: string;
 	/** SHA du déploiement (wrangler --var BUILD_SHA:…) : sonde anti-DO-épinglé. */
 	readonly BUILD_SHA?: string;
+	readonly CF_VERSION_METADATA?: { readonly id: string };
 	readonly TRADING_TELEMETRY?: TradingTelemetrySink;
 	readonly OPERATOR_NOTIFY_WEBHOOK_URL?: string;
 	readonly OPERATOR_NOTIFY_SECRET?: string;
@@ -291,6 +295,9 @@ const parseJson = <T>(raw: string): T | null => {
 };
 
 const PAPER_BOOK_ROW_ID = "session";
+
+const deferredPaper = (configuration?: Pick<AgentConfiguration, "executionMode" | "passiveExecution"> | null) =>
+	configuration?.executionMode === "paper" && configuration.passiveExecution === "NEXT_PRIMARY_CLOSE";
 
 interface ActiveTradingCycle {
 	session: TradingMachineSession | null;
@@ -393,6 +400,10 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
       ON dodash_cycles (outcome, triggered_at DESC)
     `;
 		this.sql`
+      CREATE INDEX IF NOT EXISTS idx_dodash_confirmed_completed_at
+      ON dodash_cycles (completed_at DESC) WHERE outcome = 'ORDER_CONFIRMED'
+    `;
+		this.sql`
       CREATE INDEX IF NOT EXISTS idx_dodash_orders_cycle_id
       ON dodash_orders (cycle_id)
     `;
@@ -418,6 +429,13 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		// §9 : la PK doit distinguer v1/v2 — reconstruction idempotente.
 		this.migrateAiTrendSignalsPrimaryKey();
 		this.ensurePaperBookSchema();
+		if (
+			this.state?.configuration?.executionMode === "paper" ||
+			this.state?.portfolioSession?.configuration?.executionMode === "paper"
+		) {
+			this.paperEvidence.ensureSchema();
+			if (this.passiveEnabled) this.passiveStore.ensureSchema();
+		}
 		console.log(
 			JSON.stringify({
 				event: "agent_boot",
@@ -485,6 +503,160 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		}
 	}
 
+	private get paperEvidence(): PaperEvidenceStore {
+		const sql: SqlExecutor = this.paperSql ??
+			((strings, ...values) => this.sql(strings, ...values));
+		return new PaperEvidenceStore(sql, this.name, this.env);
+	}
+
+	private get passiveEnabled(): boolean {
+		return deferredPaper(this.state.portfolioSession?.configuration ?? this.state.configuration);
+	}
+
+	private get passiveStore(): PassiveStore {
+		return new PassiveStore(this.paperSql, this.paperEvidence,
+			(fn) => this.ctx.storage.transactionSync(fn),
+			(notice) => emitTradingTelemetry(this.env.TRADING_TELEMETRY, {
+				schemaVersion: 4, type: "passive.settled", phase: "completed",
+				agentId: this.name, executionMode: "paper", passiveExecution: "NEXT_PRIMARY_CLOSE",
+				cycleId: notice.cycleId, productId: notice.productId, triggeredAt: notice.triggeredAt,
+				timestamp: notice.effectiveAt, latencyMs: Math.max(0, notice.completedAt - notice.effectiveAt),
+				outcome: notice.outcome, executionObserved: notice.outcome === "ORDER_CONFIRMED",
+				positionQuantity: notice.positionQuantity, openOrderCount: 0,
+				errorCode: null, brokerRejectionCode: null, dailyPnl: null, accountEquity: null,
+				otherExposureNotional: null, consolidatedExposureNotional: null, exposureQuality: "unavailable",
+				valuationQuality: "unavailable", valuationPriceSource: "NONE", valuationPrice: null,
+				valuationObservedAt: null, valuationAgeMs: null,
+			}));
+	}
+
+	/** INV-B2 : vérifier aussi lors de la sortie de la convention différée. */
+	private capitalLocked(nextDeferred: boolean, source = this.state.portfolioSession): boolean {
+		const current = deferredPaper(source?.configuration ?? this.state.configuration);
+		if (!current && !nextDeferred) return false;
+		const store = this.passiveStore;
+		store.ensureSchema();
+		if (store.blocked()) return true;
+		// Contrairement à onStart, un /start mono réensemence le capital.
+		if (source === null && this.state.portfolio.positionQuantity !== 0) return true;
+		if (current === nextDeferred) return false;
+		if (this.sql`SELECT 1 FROM dodash_orders WHERE status IN ('INTENT_PERSISTED', 'PENDING') LIMIT 1`.length) return true;
+		return source !== null && Object.values(source.products).some((p) => p.portfolio.positionQuantity !== 0);
+	}
+
+	/** La transaction du fill peut avoir survécu à la publication de l'état SDK. */
+	private recoverPassiveBooks(): void {
+		const session = this.state.portfolioSession;
+		if (session === null) this.syncPassiveBook();
+		else for (const id of portfolioProductIds(session)) this.syncPassiveBook(id);
+	}
+
+	private syncPassiveBook(slot?: ProductId, wake?: { at: number; market?: MarketSnapshot }): void {
+		const session = this.state.portfolioSession;
+		const current = slot === undefined ? this.state : session?.products[slot];
+		const productId = slot ?? this.state.configuration?.productId;
+		if (!productId || !current?.machine) throw new Error("PERSISTENCE_FAILURE");
+		const store = this.passiveStore;
+		const latest = store.latestBook(productId);
+		if (!latest && !wake) return;
+		const newer = latest && latest.revision > (current.paperRevision ?? 0) ? latest : null;
+		const portfolio = newer?.portfolio ?? current.portfolio;
+		const machine = newer ? {
+			...current.machine,
+			context: { ...current.machine.context, paperProtection: newer.paperProtection },
+		} : current.machine;
+		const lastPaperMark = acceptPaperValuationMark(wake?.market?.valuationMark, current.lastPaperMark);
+		const at = wake?.at ?? Date.now();
+		const risk = resolveCycleDailyRiskStart("paper", current.dailyRiskWindow, current.dailyPnl, at,
+			paperValuationFor("paper", portfolio, lastPaperMark, at));
+		const updated = {
+			machine, portfolio, lastPaperMark,
+			paperRevision: newer?.revision ?? current.paperRevision ?? 0,
+			lastTradeAt: newer?.lastTradeAt ?? current.lastTradeAt,
+			dailyRiskWindow: risk.window, dailyPnl: risk.dailyPnl,
+		};
+		this.ctx.storage.transactionSync(() => {
+			if (slot === undefined) {
+				this.setState({ ...this.state, ...updated, enabled: machineIsEnabled(machine.value), updatedAt: at });
+			} else {
+				const product = session?.products[slot];
+				if (!session || !product) throw new Error("PERSISTENCE_FAILURE");
+				const next = { ...session, products: { ...session.products, [slot]: { ...product, ...updated } } };
+				this.setState({ ...this.state, portfolioSession: next, enabled: portfolioIsEnabled(next), updatedAt: at });
+			}
+			if (latest) store.applied(productId, latest.revision);
+		});
+	}
+
+	private passiveEffects(configuration: AgentConfiguration, slot?: ProductId): Pick<
+		Parameters<typeof createTradingCycleEffects>[0], "settlePassiveBeforeDecision" | "cancelPassiveOrder"
+	> {
+		if (!deferredPaper(configuration)) return {};
+		const productId = configuration.productId;
+		return {
+			settlePassiveBeforeDecision: async (artifacts, evaluatedAt): Promise<Result<PassiveWake, WorkflowError>> => {
+				try {
+					const runtime = () => slot === undefined ? this.state : this.state.portfolioSession?.products[slot];
+					this.syncPassiveBook(slot);
+					const before = runtime();
+					if (!before?.machine) return err(storageError(false));
+					const store = this.passiveStore;
+					if (!before.machine.context.permissions.canTrade) store.cancel("PERMISSION_REVOKED", productId);
+					const result = store.settle(artifacts, configuration, before.portfolio, evaluatedAt);
+					if (!result.ok) return result;
+					if (result.value === "WAIT") return ok({ kind: "WAIT" });
+					this.syncPassiveBook(slot, { at: evaluatedAt, ...(artifacts.market && { market: artifacts.market }) });
+					if (slot !== undefined) this.reportProductExposureFromState(slot);
+					const current = runtime();
+					if (!current?.machine) return err(storageError(false));
+					const reduction = store.reduction(productId);
+					return ok({
+						kind: "READY", portfolio: current.portfolio, lastTradeAt: current.lastTradeAt,
+						paperProtection: current.machine.context.paperProtection ?? null,
+						dailyRiskWindow: current.dailyRiskWindow, dailyPnl: current.dailyPnl,
+						revision: current.paperRevision ?? 0, ...(reduction && { reduction }),
+					});
+				} catch {
+					return err(storageError());
+				}
+			},
+			cancelPassiveOrder: async (mode) => {
+				try {
+					if (mode !== "none") this.passiveStore.cancel(mode === "stop" ? "STOP_REQUESTED"
+						: mode === "kill-switch" ? "KILL_SWITCH_ENGAGED" : "PERMISSION_REVOKED", productId);
+					this.syncPassiveBook(slot);
+					return ok(undefined);
+				} catch {
+					return err(storageError());
+				}
+			},
+		};
+	}
+
+	private applyCapitalState(
+		next: TradingAgentState,
+		replacePaperBook: boolean,
+	): void {
+		if (
+			next.configuration?.executionMode !== "paper" &&
+			next.portfolioSession?.configuration.executionMode !== "paper"
+		) {
+			this.setState(next);
+			return;
+		}
+		const evidence = this.paperEvidence;
+		evidence.ensureSchema();
+		if (!replacePaperBook) {
+			this.setState(next);
+			return;
+		}
+		this.ctx.storage.transactionSync(() => {
+			// Ne pas publier le nouvel état mémoire si l'écriture de session échoue.
+			evidence.rotateSession();
+			this.setState(next);
+		});
+	}
+
 	private ensurePaperBookSchema(): void {
 		this.sql`
       CREATE TABLE IF NOT EXISTS dodash_paper_book (
@@ -514,9 +686,14 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				return;
 			}
 			const restored = resolveRestoredPortfolioSession(next.portfolioSession);
-			if (!restored.ok) return;
+			if (!restored.ok) {
+				if (deferredPaper(next.portfolioSession.configuration)) throw new Error("PERSISTENCE_FAILURE");
+				return;
+			}
 			this.persistDurablePaperSession(restored.session);
 		} catch (error) {
+			// Une révision différée ne peut pas être acquittée si sa copie durable a échoué.
+			if (deferredPaper(next.portfolioSession?.configuration)) throw error;
 			console.error(
 				"PAPER_BOOK_PERSIST_FAILED",
 				error instanceof Error ? error.message : "unknown",
@@ -673,6 +850,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		if (shouldRecoverDurablePortfolio(this.state)) {
 			const recovered = this.readDurablePaperSession();
 			if (recovered !== null) {
+				this.paperEvidence.ensureSchema();
 				this.setState({
 					...this.state,
 					portfolioSession: recovered,
@@ -683,6 +861,29 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			}
 		}
 		this.restorePortfolioSession();
+		const single = this.state.configuration;
+		if (single?.passiveExecution !== undefined && (
+			!parseAgentConfiguration(single).ok ||
+			(this.state.paperRevision !== undefined &&
+				(!Number.isSafeInteger(this.state.paperRevision) || this.state.paperRevision < 0))
+		)) {
+			this.setState({ ...this.state, enabled: false, portfolioRestoreError: "INVALID_PORTFOLIO_SNAPSHOT" });
+			return;
+		}
+		if (this.passiveEnabled && this.state.portfolioRestoreError === null) {
+			this.passiveStore.ensureSchema();
+			const session = this.state.portfolioSession;
+			if (session) {
+				for (const id of portfolioProductIds(session)) {
+					if (session.products[id]?.machine.context.permissions.canTrade === false) {
+						this.passiveStore.cancel("PERMISSION_REVOKED", id);
+					}
+				}
+			} else if (this.state.machine?.context.permissions.canTrade === false) {
+				this.passiveStore.cancel("PERMISSION_REVOKED");
+			}
+			this.recoverPassiveBooks();
+		}
 		this.persistValidatedPaperSession(this.state);
 		const portfolio = this.state.portfolioSession;
 		if (this.state.enabled && portfolio !== null) {
@@ -832,12 +1033,15 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			return { ok: false, error: { code: "LIVE_EXECUTION_UNAVAILABLE" } };
 		}
 
+		const deferred = deferredPaper(configuration.value);
+		if (this.capitalLocked(deferred)) return { ok: false, error: { code: "INVALID_STATE" } };
 		if (
 			this.state.schedule !== null &&
 			this.state.schedule.intervalSeconds !==
 				configuration.value.intervalSeconds
 		) {
 			await this.cancelSchedule(this.state.schedule.id);
+			if (this.capitalLocked(deferred)) return { ok: false, error: { code: "INVALID_STATE" } };
 		}
 
 		const continuity = resolveLiveStartContinuity(
@@ -855,7 +1059,18 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		const machine = session.record;
 		session.stop();
 
-		this.setState({
+		// En mono, START réensemence le solde. À livre intact, conserver la session.
+		const previous = this.state.configuration;
+		const replacesCapital = configuration.value.executionMode === "paper" && (
+			portfolio !== null || (previous !== null && (
+				previous.executionMode !== "paper" ||
+				previous.productId !== configuration.value.productId ||
+				previous.initialCapital !== configuration.value.initialCapital ||
+				this.state.portfolio.cash !== continuity.portfolio.cash ||
+				this.state.portfolio.positionQuantity !== 0
+			))
+		);
+		this.applyCapitalState({
 			...INITIAL_AGENT_STATE,
 			...continuity,
 			configuration: configuration.value,
@@ -867,7 +1082,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 					? this.state.schedule
 					: null,
 			updatedAt: Date.now(),
-		});
+		}, replacesCapital);
 		this.retireDurablePaperBook();
 
 		await this.runCurrent(false);
@@ -948,6 +1163,11 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 	async stopAgent(
 		permissions: ControlPermissions,
 	): Promise<AgentCommandResult> {
+		if (this.passiveEnabled) {
+			if (!permissions.canControl) return { ok: false, error: { code: "CONTROL_PERMISSION_REQUIRED" } };
+			this.passiveStore.cancel("STOP_REQUESTED");
+			this.recoverPassiveBooks();
+		}
 		if (this.state.portfolioSession !== null) {
 			return this.stopPortfolioAgent(permissions);
 		}
@@ -957,6 +1177,11 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 	async killAgent(
 		permissions: ControlPermissions,
 	): Promise<AgentCommandResult> {
+		if (this.passiveEnabled) {
+			if (!permissions.canControl) return { ok: false, error: { code: "CONTROL_PERMISSION_REQUIRED" } };
+			this.passiveStore.cancel("KILL_SWITCH_ENGAGED");
+			this.recoverPassiveBooks();
+		}
 		if (this.state.portfolioSession !== null) {
 			return this.killPortfolioAgent(permissions);
 		}
@@ -971,6 +1196,9 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		permissions: ControlPermissions,
 	): Promise<AgentCommandResult> {
 		this.ensureTradingPersistenceSchema();
+		if (this.passiveEnabled && this.passiveStore.blocked()) {
+			return { ok: false, error: { code: "INVALID_STATE" } };
+		}
 		if (this.state.portfolioSession !== null) {
 			return this.resetPortfolioAgent(permissions);
 		}
@@ -1107,16 +1335,62 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		return this.stateSnapshot();
 	}
 
+	// Même horloge que projectDashboardPnlHistory, avant chaque LIMIT. Ne
+	// matérialiser que les clés de tri, jamais les gros instantanés de marché.
+	// Le k-ième déclenchement borne le top k car triggered_at <= effective_at.
+	// Seul un fill différé peut remonter au classement, et jamais au-delà
+	// de completed_at. Écarter les autres lignes avant de décoder leur JSON.
+	// CASE protège json_extract ; le modèle refuse les artefacts invalides.
+	private static readonly cycleClockSql = `
+      WITH bounds AS (
+        SELECT COALESCE((SELECT triggered_at FROM dodash_cycles
+          ORDER BY triggered_at DESC LIMIT 1 OFFSET ?), 0) AS recent_floor,
+          COALESCE((SELECT triggered_at FROM dodash_cycles WHERE outcome='ORDER_CONFIRMED'
+          ORDER BY triggered_at DESC LIMIT 1 OFFSET ?), 0) AS confirmed_floor
+      ), eligible AS (
+        SELECT cycle_id FROM dodash_cycles WHERE triggered_at >= (SELECT recent_floor FROM bounds)
+        UNION
+        SELECT cycle_id FROM dodash_cycles WHERE outcome='ORDER_CONFIRMED'
+          AND (triggered_at >= (SELECT confirmed_floor FROM bounds)
+            OR completed_at >= (SELECT min(recent_floor,confirmed_floor) FROM bounds))
+      ), clocks AS MATERIALIZED (
+        SELECT cycle_id, triggered_at, completed_at, outcome,
+          CASE WHEN json_valid(artifacts_json) THEN
+            CASE json_extract(artifacts_json, '$.passiveExecution')
+              WHEN 'NEXT_PRIMARY_CLOSE' THEN 'NEXT_PRIMARY_CLOSE'
+              WHEN 'IMMEDIATE' THEN 'IMMEDIATE'
+            END
+          END AS passive_execution,
+          CASE WHEN outcome = 'ORDER_CONFIRMED' AND json_valid(artifacts_json) THEN
+            CASE WHEN json_extract(artifacts_json, '$.order.type') = 'LIMIT'
+                  AND json_type(artifacts_json, '$.execution.fill.executedAt') IN ('integer', 'real')
+              THEN json_extract(artifacts_json, '$.execution.fill.executedAt') END
+          END AS fill_at
+        FROM eligible JOIN dodash_cycles USING (cycle_id)
+      ), settled AS (
+        SELECT cycle_id, triggered_at, outcome, passive_execution,
+          CASE WHEN passive_execution = 'NEXT_PRIMARY_CLOSE'
+                AND fill_at = CAST(fill_at AS INTEGER)
+                AND fill_at BETWEEN triggered_at + 1 AND MIN(completed_at, 9007199254740991)
+            THEN fill_at END AS executed_at
+        FROM clocks
+      ), timed AS (
+        SELECT *, COALESCE(executed_at, triggered_at) AS effective_at FROM settled
+      )`;
+
 	listRecentCycles(limit = 50): readonly Record<string, unknown>[] {
 		this.ensureTradingPersistenceSchema();
 		const boundedLimit = Math.max(1, Math.min(200, Math.floor(limit)));
-		return this.sql<Record<string, string | number | null>>`
-      SELECT cycle_id, triggered_at, completed_at, phase, outcome,
-             error_json, product_id, updated_at
-      FROM dodash_cycles
-      ORDER BY triggered_at DESC
-      LIMIT ${boundedLimit}
-    `;
+		return this.ctx.storage.sql.exec(`${TradingAgent.cycleClockSql}
+      SELECT c.cycle_id, c.triggered_at, c.completed_at, c.phase, c.outcome,
+             c.error_json, c.product_id, c.updated_at, t.passive_execution, t.executed_at
+      FROM timed t JOIN dodash_cycles c USING (cycle_id)
+      ORDER BY t.effective_at DESC, t.triggered_at DESC, t.cycle_id DESC
+      LIMIT ?`, boundedLimit - 1, boundedLimit - 1, boundedLimit).toArray().map(({ passive_execution, executed_at, ...row }) => ({
+			...row,
+			...(passive_execution === null ? {} : { passive_execution }),
+			...(executed_at === null ? {} : { executed_at }),
+		}));
 	}
 
 	/**
@@ -1133,36 +1407,26 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			Math.min(DASHBOARD_PNL_HISTORY_MAX_CYCLES, Math.trunc(limit)),
 		);
 		const confirmedBudget = Math.max(1, Math.floor(boundedLimit * 0.5));
-		const cycles = this.sql<{
+		const cycles = this.ctx.storage.sql.exec<{
 			cycle_id: string;
 			triggered_at: number;
 			completed_at: number | null;
 			outcome: string;
 			artifacts_json: string;
 			product_id: string | null;
-		}>`
-      SELECT cycle_id, triggered_at, completed_at, outcome, artifacts_json, product_id
-      FROM (
-        SELECT cycle_id, triggered_at, completed_at, outcome, artifacts_json, product_id
-        FROM (
-          SELECT cycle_id, triggered_at, completed_at, outcome, artifacts_json, product_id
-          FROM dodash_cycles
-          WHERE outcome = 'ORDER_CONFIRMED'
-          ORDER BY triggered_at DESC
-          LIMIT ${confirmedBudget}
-        )
-        UNION
-        SELECT cycle_id, triggered_at, completed_at, outcome, artifacts_json, product_id
-        FROM (
-          SELECT cycle_id, triggered_at, completed_at, outcome, artifacts_json, product_id
-          FROM dodash_cycles
-          ORDER BY triggered_at DESC
-          LIMIT ${boundedLimit}
-        )
+		}>(`${TradingAgent.cycleClockSql}, confirmed AS (
+        SELECT * FROM timed WHERE outcome = 'ORDER_CONFIRMED'
+        ORDER BY effective_at DESC, triggered_at DESC, cycle_id DESC LIMIT ?
+      ), recent AS (
+        SELECT * FROM timed
+        ORDER BY effective_at DESC, triggered_at DESC, cycle_id DESC LIMIT ?
+      ), candidates AS (
+        SELECT * FROM confirmed UNION SELECT * FROM recent
       )
-      ORDER BY (CASE WHEN outcome = 'ORDER_CONFIRMED' THEN 0 ELSE 1 END) ASC, triggered_at DESC
-      LIMIT ${boundedLimit}
-    `;
+      SELECT c.cycle_id, c.triggered_at, c.completed_at, c.outcome, c.artifacts_json, c.product_id
+      FROM candidates t JOIN dodash_cycles c USING (cycle_id)
+      ORDER BY (t.outcome = 'ORDER_CONFIRMED') DESC, t.effective_at DESC, t.triggered_at DESC, t.cycle_id DESC
+      LIMIT ?`, boundedLimit - 1, confirmedBudget - 1, confirmedBudget, boundedLimit, boundedLimit).toArray();
 		const cycleIds = cycles.map((row) => row.cycle_id);
 		const orders =
 			cycleIds.length === 0
@@ -1293,6 +1557,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		resumeCycleIdOverride?: string | null,
 	): Promise<void> {
 		const startedAt = Date.now();
+		if (this.passiveEnabled) this.syncPassiveBook();
 		const configuration = this.state.configuration;
 		const machine = this.state.machine;
 		if (configuration === null || machine === null) return;
@@ -1363,16 +1628,17 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 						this.state.lastPaperMark,
 					)
 				: null;
+		const riskAt = deferredPaper(configuration) ? Date.now() : identity.triggeredAt;
 		const dailyRisk = resolveCycleDailyRiskCompletion(
 			configuration.executionMode,
 			result.dailyRiskWindow,
 			result.dailyPnl,
-			identity.triggeredAt,
+			riskAt,
 			paperValuationFor(
 				configuration.executionMode,
 				result.portfolio,
 				acceptedPaperMark,
-				identity.triggeredAt,
+				riskAt,
 			),
 		);
 		const executed =
@@ -1415,6 +1681,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 					: null;
 			const cycleEvent: TradingTelemetryEvent = {
 				schemaVersion: 4,
+				...(configuration.passiveExecution && { passiveExecution: configuration.passiveExecution }),
 				...projectDecisionAdmission(result.machine.context),
 				type: "cycle.completed",
 				timestamp: eventAt,
@@ -1453,7 +1720,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 					(configuration.executionMode === "paper"
 						? "unavailable"
 						: "not_applicable"),
-				executionObserved: executed,
+				executionObserved: executed && (!deferredPaper(configuration) || result.machine.context.outcome === "ORDER_CONFIRMED"),
 				openOrderCount: null,
 			};
 			emitTradingTelemetry(this.env.TRADING_TELEMETRY, cycleEvent);
@@ -1609,8 +1876,14 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				return { ok: false, error: { code: "INVALID_STATE" } };
 			}
 		}
+		const deferred = deferredPaper(multi);
+		if (this.capitalLocked(deferred, sourceSession) ||
+			(deferred && durableBook?.products.some((p) => p.positionQuantity !== 0))) {
+			return { ok: false, error: { code: "INVALID_STATE" } };
+		}
 		if (this.state.schedule !== null) {
 			await this.cancelSchedule(this.state.schedule.id);
+			if (this.capitalLocked(deferred, sourceSession)) return { ok: false, error: { code: "INVALID_STATE" } };
 		}
 
 		const portfolioSession = createPortfolioMachineSession({
@@ -1656,7 +1929,10 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 						: seeded;
 		}
 
-		this.setState({
+		// Un livre restauré (même depuis ses seules positions SQL) n'est pas remplacé.
+		const replacesCapital = !sameProducts && durableBook === null &&
+			(sourceSession !== null || this.state.configuration !== null);
+		this.applyCapitalState({
 			...this.state,
 			configuration: null,
 			machine: null,
@@ -1670,7 +1946,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			portfolioRestoreError: null,
 			paperBookUnlocked: false,
 			updatedAt: Date.now(),
-		});
+		}, replacesCapital);
 
 		await this.runPortfolio(false);
 		return { ok: true, state: this.stateSnapshot() };
@@ -1752,7 +2028,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		if (!permissions.canControl) {
 			return { ok: false, error: { code: "CONTROL_PERMISSION_REQUIRED" } };
 		}
-		if (portfolioIsEnabled(session)) {
+		if (portfolioIsEnabled(session) || (this.passiveEnabled && this.passiveStore.blocked())) {
 			return { ok: false, error: { code: "INVALID_STATE" } };
 		}
 		const decision = applyPaperBookCommand(projectDurablePaperBook(session), {
@@ -1793,7 +2069,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		if (portfolioRecord.value !== "complete") {
 			return { ok: false, error: { code: "INVALID_STATE" } };
 		}
-		this.setState({
+		this.applyCapitalState({
 			...this.state,
 			enabled: false,
 			portfolioSession: Object.freeze({
@@ -1804,7 +2080,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			portfolioRestoreError: null,
 			paperBookUnlocked: true,
 			updatedAt: Date.now(),
-		});
+		}, true);
 		console.log(
 			JSON.stringify({
 				event: decision.audit.event,
@@ -1875,9 +2151,11 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		if (session === null) return;
 		const product = session.products[productId];
 		if (product === undefined) return;
+		const revision = settlement && this.passiveEnabled
+			? { paperRevision: this.passiveStore.revision(productId) } : {};
 		const products = {
 			...session.products,
-			[productId]: { ...product, machine, ...settlement },
+			[productId]: { ...product, machine, ...settlement, ...revision },
 		};
 		const next = { ...session, products: Object.freeze(products) };
 		this.setState({
@@ -1893,6 +2171,35 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 	 * à l'orchestrateur du §5 depuis le dernier état persisté (au réveil
 	 * et après chaque cycle produit).
 	 */
+	private productContribution(productId: ProductId, product: PortfolioProductRuntime): number {
+		if (!this.passiveEnabled) return productGrossExposure(product.portfolio,
+			product.lastPaperMark?.price ?? product.lastCycle?.marketPrice ?? null);
+		const valuation = paperValuationFor("paper", product.portfolio, product.lastPaperMark, Date.now());
+		const mark = valuation?.ok && valuation.value.quality === "fresh" ? valuation.value.markPrice : null;
+		// Sans marque exploitable, aucune capacité pour une augmentation. La
+		// garde consolidée continue à autoriser une réduction sans inversion.
+		if (mark === null && product.portfolio.positionQuantity !== 0) return Number.MAX_VALUE;
+		try {
+			return this.passiveStore.contribution(productId, product.portfolio.positionQuantity, mark ?? Number.NaN);
+		} catch (error) {
+			if (mark === null) return Number.MAX_VALUE;
+			throw error;
+		}
+	}
+
+	private availableExposure(slot?: ProductId): number {
+		if (slot === undefined) return Number.MAX_VALUE;
+		const session = this.state.portfolioSession;
+		if (!session?.configuration.portfolioRisk) throw new Error("PERSISTENCE_FAILURE");
+		let total = 0;
+		for (const id of portfolioProductIds(session)) {
+			const product = session.products[id];
+			if (!product) throw new Error("PERSISTENCE_FAILURE");
+			total = Math.min(Number.MAX_VALUE, total + this.productContribution(id, product));
+		}
+		return session.configuration.portfolioRisk.maxGrossExposure - total;
+	}
+
 	private reportProductExposureFromState(productId: ProductId): void {
 		const session = this.state.portfolioSession;
 		if (session === null) return;
@@ -1902,10 +2209,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			sendPortfolioEvent(session.portfolio, {
 				type: "PRODUCT_EXPOSURE_REPORTED",
 				productId,
-				grossExposure: productGrossExposure(
-					product.portfolio,
-					product.lastPaperMark?.price ?? product.lastCycle?.marketPrice ?? null,
-				),
+				grossExposure: this.productContribution(productId, product),
 				dailyPnl: product.dailyPnl,
 			}),
 		);
@@ -1928,6 +2232,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		onlyProductId: ProductId | null = null,
 		staggerProducts = false,
 	): Promise<void> {
+		if (this.passiveEnabled && this.state.portfolioRestoreError === null) this.recoverPassiveBooks();
 		const session = this.state.portfolioSession;
 		if (session === null || this.state.portfolioRestoreError !== null) return;
 		if (triggerAlarm) {
@@ -2140,16 +2445,17 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			result.artifacts?.market?.valuationMark,
 			product.lastPaperMark,
 		);
+		const riskAt = deferredPaper(configuration) ? Date.now() : identity.triggeredAt;
 		const dailyRisk = resolveCycleDailyRiskCompletion(
 			configuration.executionMode,
 			result.dailyRiskWindow,
 			result.dailyPnl,
-			identity.triggeredAt,
+			riskAt,
 			paperValuationFor(
 				configuration.executionMode,
 				result.portfolio,
 				lastPaperMark,
-				identity.triggeredAt,
+				riskAt,
 			),
 		);
 		const executed =
@@ -2170,6 +2476,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 					})
 				: null;
 		const updated: PortfolioProductRuntime = Object.freeze({
+			...settled,
 			machine: result.machine,
 			portfolio: result.portfolio,
 			dailyRiskWindow: dailyRisk.window,
@@ -2234,6 +2541,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 					: "unavailable";
 			const cycleEvent: TradingTelemetryEvent = {
 				schemaVersion: 4,
+				...(configuration.passiveExecution && { passiveExecution: configuration.passiveExecution }),
 				...projectDecisionAdmission(result.machine.context),
 				type: "cycle.completed",
 				timestamp: eventAt,
@@ -2258,7 +2566,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				valuationAgeMs: paperValuation?.ageMs ?? null,
 				consolidatedExposureNotional: consolidatedExposure,
 				exposureQuality: consolidatedExposureQuality,
-				executionObserved: executed,
+				executionObserved: executed && (!deferredPaper(configuration) || result.machine.context.outcome === "ORDER_CONFIRMED"),
 				openOrderCount: null,
 			};
 			emitTradingTelemetry(this.env.TRADING_TELEMETRY, cycleEvent);
@@ -2295,6 +2603,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 	): TradingCycleEffects {
 		const productId = configuration.productId;
 		const base = createTradingCycleEffects({
+			...this.passiveEffects(configuration, productId),
 			configuration,
 			env: this.env,
 			agentName: this.name,
@@ -2313,7 +2622,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				this.persistProductMachine(productId, nextMachine, settlement),
 			persistOrderIntent: (cycleId, intent) =>
 				this.persistOrderIntent(cycleId, intent, productId),
-			submitPaperOrder: (intent, marketPrice, portfolio) =>
+			submitPaperOrder: (intent, marketPrice, portfolio, _at, _config, artifacts) =>
 				this.submitPaperOrder(
 					intent,
 					marketPrice,
@@ -2321,6 +2630,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 					identity,
 					configuration,
 					productId,
+					artifacts,
 				),
 			submitLiveOrder: (settings, intent, riskDecision, authorization) =>
 				this.submitLiveOrder(settings, intent, riskDecision, authorization),
@@ -2340,12 +2650,17 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		});
 		return {
 			...base,
-			cancelCurrentEffect: async () => ok(undefined),
+			cancelCurrentEffect: deferredPaper(configuration) ? base.cancelCurrentEffect : async () => ok(undefined),
 			proposePortfolioRisk: async (
 				proposedProductId,
 				proposedGrossExposure,
 				positionChange,
 			) => {
+				if (this.passiveEnabled && this.state.portfolioSession) {
+					for (const id of portfolioProductIds(this.state.portfolioSession)) {
+						this.reportProductExposureFromState(id);
+					}
+				}
 				const current = this.state.portfolioSession;
 				if (current === null) {
 					return { approved: false, reasonCode: "UNKNOWN_PRODUCT" };
@@ -2367,6 +2682,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		identity: CycleInvocationIdentity,
 	): TradingCycleEffects {
 		return createTradingCycleEffects({
+			...this.passiveEffects(configuration),
 			configuration,
 			env: this.env,
 			agentName: this.name,
@@ -2382,13 +2698,15 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				this.persistMachine(nextMachine, settlement),
 			persistOrderIntent: (cycleId, intent) =>
 				this.persistOrderIntent(cycleId, intent),
-			submitPaperOrder: (intent, marketPrice, portfolio) =>
+			submitPaperOrder: (intent, marketPrice, portfolio, _at, _config, artifacts) =>
 				this.submitPaperOrder(
 					intent,
 					marketPrice,
 					portfolio,
 					identity,
 					configuration,
+					undefined,
+					artifacts,
 				),
 			submitLiveOrder: (settings, intent, riskDecision, authorization) =>
 				this.submitLiveOrder(settings, intent, riskDecision, authorization),
@@ -2913,12 +3231,42 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		machine: PersistedTradingMachine,
 		settlement?: PaperSettlement,
 	): Promise<void> {
+		const productId = this.state.configuration?.productId;
+		const revision = settlement && productId && this.passiveEnabled
+			? { paperRevision: this.passiveStore.revision(productId) } : {};
 		this.setState({
 			...this.state,
 			...settlement,
+			...revision,
 			machine,
 			enabled: machineIsEnabled(machine.value),
 			updatedAt: Date.now(),
+		});
+	}
+
+	/** En paper, les faits et leur cycle parent partagent toujours le même commit. */
+	private writeCycle(
+		artifacts: CycleArtifacts,
+		productId: ProductId | undefined,
+		write: (evidence?: PaperEvidenceStore) => void,
+	): void {
+		const session = this.state.portfolioSession;
+		const configuration = productId === undefined
+			? this.state.configuration
+			: session?.configuration;
+		if (configuration?.executionMode !== "paper") {
+			write();
+			return;
+		}
+		const portfolio = productId === undefined
+			? this.state.portfolio
+			: session?.products[productId]?.portfolio;
+		if (!portfolio) throw new Error("PERSISTENCE_FAILURE");
+		this.ctx.storage.transactionSync(() => {
+			const evidence = this.paperEvidence;
+			// Le solde de l'agent reste celui d'avant l'ordre jusqu'à PERSIST_SUCCEEDED.
+			evidence.checkpoint(artifacts, configuration, portfolio.positionQuantity, productId);
+			write(evidence);
 		});
 	}
 
@@ -2940,7 +3288,8 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 					? (this.state.machine?.context.outcome ?? "RUNNING")
 					: (this.state.portfolioSession?.products[productId]?.machine.context
 							.outcome ?? "RUNNING");
-			this.sql`
+			this.writeCycle(artifacts, productId, (evidence) => {
+				this.sql`
         INSERT INTO dodash_cycles (
           cycle_id, triggered_at, completed_at, phase, outcome,
           artifacts_json, error_json, product_id, updated_at
@@ -2955,7 +3304,9 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
           outcome = excluded.outcome,
           artifacts_json = excluded.artifacts_json,
           updated_at = excluded.updated_at
+        WHERE ${evidence ? 0 : 1} OR (dodash_cycles.completed_at IS NULL AND dodash_cycles.outcome != 'ORDER_PENDING')
       `;
+			});
 			return ok(undefined);
 		} catch {
 			return err(storageError());
@@ -3019,14 +3370,30 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 	private readonly paperSql: SqlExecutor = (strings, ...values) =>
 		this.sql(strings, ...values);
 
-	private submitPaperOrder(
+	private async submitPaperOrder(
 		intent: OrderIntent,
 		marketPrice: number,
 		portfolio: TradingAgentState["portfolio"],
 		identity: CycleInvocationIdentity,
 		configuration: AgentConfiguration,
 		productId?: ProductId,
+		artifacts?: CycleArtifacts,
 	): Promise<OrderSubmission> {
+		const passive = deferredPaper(configuration) ? this.passiveStore : undefined;
+		if (passive && intent.type === "LIMIT") {
+			try {
+				const source = artifacts ?? this.loadArtifacts(identity.cycleId, productId);
+				const context = productId === undefined ? this.state.machine?.context
+					: this.state.portfolioSession?.products[productId]?.machine.context;
+				if (!source || source.cycleId !== identity.cycleId || context?.cycleId !== identity.cycleId ||
+					JSON.stringify(source.order) !== JSON.stringify(intent)) throw new Error("PERSISTENCE_FAILURE");
+				// Aucun await entre la relecture des engagements et le commit conditionnel.
+				return passive.accept(source, configuration, portfolio, this.availableExposure(productId),
+					context.permissions.canTrade && context.shutdownMode === "none", productId);
+			} catch {
+				return { status: "UNKNOWN", error: storageError() };
+			}
+		}
 		return submitStoredPaperOrder(
 			this.paperSql,
 			intent,
@@ -3035,10 +3402,15 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 			identity,
 			configuration,
 			productId,
+			{
+				transactionSync: (write) => this.ctx.storage.transactionSync(write),
+				evidence: this.paperEvidence,
+				...(passive && { passive }),
+			},
 		);
 	}
 
-	private reconcilePaperOrder(
+	private async reconcilePaperOrder(
 		intent: OrderIntent,
 		identity: CycleInvocationIdentity,
 		productId?: ProductId,
@@ -3046,7 +3418,28 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		| ReturnType<typeof ok<OrderSubmission>>
 		| ReturnType<typeof err<WorkflowError>>
 	> {
-		return reconcileStoredPaperOrder(this.paperSql, intent, identity, productId);
+		const context = productId === undefined
+			? this.state.machine?.context
+			: this.state.portfolioSession?.products[productId]?.machine.context;
+		if (this.passiveEnabled && intent.type === "LIMIT") {
+			try {
+				if (this.passiveStore.pending(identity.cycleId, intent)) return ok({ status: "LIMIT_ACCEPTED" });
+			} catch {
+				return err(storageError());
+			}
+		}
+		const result = await reconcileStoredPaperOrder(this.paperSql, intent, identity, productId);
+		// Après rollback, une intention sans fill n'est pas un refus du broker.
+		// Garder la cause au fil des retries de lecture, y compris après reprise.
+		if (
+			context?.cycleId === identity.cycleId &&
+			context.clientOrderId === intent.clientOrderId &&
+			context.lastError?.code === "PERSISTENCE_FAILURE"
+		) {
+			if (!result.ok) return err(storageError());
+			if (result.value.status === "REJECTED") return err(storageError(false));
+		}
+		return result;
 	}
 
 	private loadExchangeOrderId(clientOrderId: string): string | null {
@@ -3465,6 +3858,26 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		const configuration = productId === undefined
 			? single
 			: this.state.portfolioSession?.configuration;
+		const passive = deferredPaper(configuration) ? this.passiveStore : undefined;
+		const effectiveProduct = productId ?? single?.productId;
+		const finishReduction = () => {
+			if (!passive || !effectiveProduct || !artifacts?.order) return;
+			const { outcome } = machine.context;
+			if (outcome !== "ORDER_CONFIRMED" && outcome !== "ORDER_REJECTED" && outcome !== "RISK_REJECTED") return;
+			if (passive.reduction(effectiveProduct)?.clientOrderId === artifacts.order.clientOrderId) {
+				passive.finishReduction(effectiveProduct, artifacts.cycleId, outcome);
+			}
+		};
+		if (machine.context.outcome === "ORDER_PENDING") {
+			// L'admission a déjà persisté le parent. Même après annulation, ne jamais le resceller.
+			try {
+				return passive && artifacts?.order && artifacts.cycleId === machine.context.cycleId &&
+					artifacts.order.productId === effectiveProduct && passive.pending(artifacts.cycleId, artifacts.order)
+					? ok(undefined) : err(storageError(false));
+			} catch {
+				return err(storageError());
+			}
+		}
 		if (
 			configuration?.executionMode === "paper" &&
 			(machine.context.outcome === "ORDER_CONFIRMED" || machine.context.outcome === "ORDER_REJECTED")
@@ -3473,9 +3886,11 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 				return err(storageError(false));
 			}
 			try {
-				return this.ctx.storage.transactionSync(() =>
-					persistPaperOrderOutcome(this.paperSql, artifacts, machine, productId),
-				);
+				return this.ctx.storage.transactionSync(() => {
+					const result = persistPaperOrderOutcome(this.paperSql, artifacts, machine, productId, this.paperEvidence);
+					if (result.ok) finishReduction();
+					return result;
+				});
 			} catch {
 				return err(storageError());
 			}
@@ -3483,7 +3898,13 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		if (artifacts === null) return ok(undefined);
 		try {
 			const now = Date.now();
-			this.sql`
+			this.writeCycle(artifacts, productId, (evidence) => {
+				// Seul le registre passif peut clore une admission durable. Une
+				// reprise du cycle courant ne doit pas non plus sceller sa preuve.
+				if (passive && this.sql`SELECT 1 FROM dodash_cycles
+					WHERE cycle_id = ${artifacts.cycleId} AND outcome = 'ORDER_PENDING'`.length) return;
+				// Après commit, une reprise paper ne redâte jamais la clôture.
+				this.sql`
         INSERT INTO dodash_cycles (
           cycle_id, triggered_at, completed_at, phase, outcome,
           artifacts_json, error_json, product_id, updated_at
@@ -3491,10 +3912,10 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
           ${artifacts.cycleId}, ${artifacts.triggeredAt}, ${now},
           ${machine.value}, ${machine.context.outcome},
           ${JSON.stringify(artifacts)}, ${
-						machine.context.lastError === null
-							? null
-							: JSON.stringify(machine.context.lastError)
-					},
+							machine.context.lastError === null
+								? null
+								: JSON.stringify(machine.context.lastError)
+						},
           ${productId ?? null}, ${now}
         )
         ON CONFLICT(cycle_id) DO UPDATE SET
@@ -3504,16 +3925,23 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
           artifacts_json = excluded.artifacts_json,
           error_json = excluded.error_json,
           updated_at = excluded.updated_at
+        WHERE ${evidence ? 0 : 1} OR (dodash_cycles.completed_at IS NULL AND dodash_cycles.outcome != 'ORDER_PENDING')
       `;
-			if (
-				machine.context.outcome === "NO_ACTION" ||
-				machine.context.outcome === "RISK_REJECTED" ||
-				machine.context.outcome === "FAILED"
-			) {
-				const targetOutcome = machine.context.outcome;
-				this.sql`
+				evidence?.complete(artifacts.cycleId, machine.context.outcome, now);
+				finishReduction();
+				if (
+					machine.context.outcome === "NO_ACTION" ||
+					machine.context.outcome === "RISK_REJECTED" ||
+					machine.context.outcome === "FAILED"
+				) {
+					const targetOutcome = machine.context.outcome;
+					const removed = this.sql<{ cycle_id: string }>`
           DELETE FROM dodash_cycles
           WHERE outcome = ${targetOutcome}
+            AND (${evidence ? 0 : 1} OR (completed_at IS NOT NULL AND NOT EXISTS (
+              SELECT 1 FROM dodash_orders o WHERE o.cycle_id = dodash_cycles.cycle_id
+              AND o.status IN ('INTENT_PERSISTED', 'PENDING')
+            )))
             AND triggered_at < COALESCE(
               (
                 SELECT triggered_at FROM dodash_cycles
@@ -3523,12 +3951,18 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
               ),
               0
             )
+          RETURNING cycle_id
         `;
-				this.sql`
+					this.sql`
           DELETE FROM dodash_orders
           WHERE cycle_id NOT IN (SELECT cycle_id FROM dodash_cycles)
         `;
-			}
+					if (evidence) for (const row of removed) {
+						passive?.prune(row.cycle_id);
+						evidence.prune(row.cycle_id);
+					}
+				}
+			});
 			return ok(undefined);
 		} catch {
 			return err(storageError());
@@ -3539,7 +3973,7 @@ export class TradingAgent extends Agent<TradingEnv, TradingAgentState> {
 		artifacts: CycleArtifacts | null,
 		machine: PersistedTradingMachine,
 	): CycleSummary | null {
-		if (artifacts === null || machine.context.outcome === "RUNNING")
+		if (artifacts === null || machine.context.outcome === "RUNNING" || machine.context.outcome === "ORDER_PENDING")
 			return null;
 		return Object.freeze({
 			cycleId: artifacts.cycleId,

@@ -11,6 +11,8 @@ export type CycleOutcome =
   | "RUNNING"
   | "NO_ACTION"
   | "RISK_REJECTED"
+  | "ORDER_PENDING"
+  | "ORDER_EXPIRED"
   | "ORDER_CONFIRMED"
   | "ORDER_REJECTED"
   | "CANCELLED"
@@ -36,6 +38,8 @@ export type WorkflowErrorCode =
   | "PERMISSION_REVOKED"
   | "DUPLICATE_ALARM"
   | "STALE_MARKET_DATA"
+  | "MISSING_EXECUTION_CANDLE"
+  | "INVALID_EXECUTION_CANDLE"
   | "RATE_LIMITED"
   | "MARKET_SOURCES_EXHAUSTED"
   | "NETWORK_UNAVAILABLE"
@@ -145,6 +149,15 @@ export interface TradingCycleContext {
 }
 
 export type TradingCycleEvent =
+  | { readonly type: "LIMIT_ACCEPTED"; readonly clientOrderId: string }
+  | { readonly type: "PASSIVE_WAIT" }
+  | {
+      readonly type: "PRIOR_STOP_REQUIRED";
+      readonly decisionId: string;
+      readonly snapshotId: string;
+      readonly candleClosedAt: number;
+      readonly evaluatedAt: number;
+    }
   | { readonly type: "PAPER_PROTECTION_UPDATED"; readonly protection: PaperPositionProtection | null }
   | {
       readonly type: "START_REQUESTED";

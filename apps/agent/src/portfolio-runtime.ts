@@ -183,6 +183,8 @@ export const rejectedPortfolioRecord = (): PersistedPortfolioMachine => {
 };
 
 export interface PortfolioProductRuntime {
+  /** Dernière révision du livre absolu appliquée en mémoire (privée). */
+  readonly paperRevision?: number;
   readonly machine: PersistedTradingMachine;
   readonly portfolio: PaperPortfolio;
   readonly dailyRiskWindow: DailyRiskWindow | null;
@@ -440,6 +442,10 @@ const isProductRuntime = (value: unknown): value is PortfolioProductRuntime => {
   if (!isRecord(machine) || typeof machine.value !== "string") return false;
   if (!isRecord(machine.context)) return false;
   if (!isPaperPortfolio(value.portfolio)) return false;
+  if (value.paperRevision !== undefined &&
+      (!isFiniteNumber(value.paperRevision) || !Number.isSafeInteger(value.paperRevision) || value.paperRevision < 0)) {
+    return false;
+  }
   const window = value.dailyRiskWindow;
   if (
     window !== null &&

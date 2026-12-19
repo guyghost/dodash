@@ -18,6 +18,9 @@ import {
   resolveEffectivePaperProtectionRisk,
   resolvePaperPassiveBook,
   resolvePaperPositionProtection,
+  resolvePassiveReservation,
+  resolveRiskEvaluationTimestamp,
+  resolveSpotPermission,
   targetExposureRiskGate,
   type PaperSignalPolicyConfig,
   type TradingCycleEvent,
@@ -32,6 +35,7 @@ import {
   err,
   ok,
   type Candle,
+  type OrderIntent,
   type Result,
   type Signal,
   type Timeframe,
@@ -131,6 +135,7 @@ export const runTradingCycle = async (
   let artifacts = input.artifacts;
   let previousIndicators = input.previousIndicators;
   let portfolio = input.portfolio;
+  let lastTradeAt = input.lastTradeAt;
   let authorization: ExecutionAuthorization | undefined;
   let alarmTriggered = false;
   const wake = planCycleWake(input.machine.value, input.triggerAlarm);
@@ -143,6 +148,13 @@ export const runTradingCycle = async (
   // le runtime sur le mark daté ; les réconciliations paper (équité au coût)
   // ne la ré-ancrent jamais. Live et perp gardent leur ancrage réel.
   const isPaperExecution = input.configuration.executionMode === "paper";
+  const deferredPaper = isPaperExecution &&
+    input.configuration.passiveExecution === "NEXT_PRIMARY_CLOSE";
+  const initialArtifacts: CycleArtifacts = Object.freeze({
+    cycleId: input.cycleId,
+    triggeredAt: input.triggeredAt,
+    ...(deferredPaper ? { passiveExecution: "NEXT_PRIMARY_CLOSE" as const } : {}),
+  });
   const stratOpts = input.configuration.strategyOptions;
   const runtimePaperPolicy: Partial<PaperSignalPolicyConfig> | undefined =
     isPaperExecution &&
@@ -216,10 +228,7 @@ export const runTradingCycle = async (
           if (!wake.triggerAlarm || alarmTriggered) {
             return currentResult();
           }
-          artifacts = Object.freeze({
-            cycleId: input.cycleId,
-            triggeredAt: input.triggeredAt,
-          });
+          artifacts = initialArtifacts;
           await send({
             type: "ALARM_FIRED",
             cycleId: input.cycleId,
@@ -267,10 +276,7 @@ export const runTradingCycle = async (
               await send({ type: "RETRY_TIMER_ELAPSED" });
               break;
             }
-            const current = artifacts ?? {
-              cycleId: input.cycleId,
-              triggeredAt: input.triggeredAt,
-            };
+            const current = artifacts ?? initialArtifacts;
             const next = Object.freeze({
               ...current,
               marketRetry: {
@@ -337,20 +343,62 @@ export const runTradingCycle = async (
             await send({ type: "MARKET_DATA_FAILED", error: result.error });
             break;
           }
-          const current = artifacts ?? {
-            cycleId: input.cycleId,
-            triggeredAt: input.triggeredAt,
-          };
-          const next = Object.freeze({ ...current, market: result.value });
-          if (
-            !(await checkpoint(next, (error) => ({
-              type: "MARKET_DATA_FAILED",
-              error,
-            })))
-          ) {
-            break;
+          const current = artifacts ?? initialArtifacts;
+          const market = result.value;
+          let next: CycleArtifacts = Object.freeze({ ...current, market });
+          let reduction: OrderIntent | undefined;
+          if (deferredPaper) {
+            // Le parent est réglé même si la nouvelle clôture est périmée ou déjà vue.
+            const settle = input.effects.settlePassiveBeforeDecision;
+            if (settle === undefined) {
+              await send({ type: "MARKET_DATA_FAILED", error: missingArtifact("persistence") });
+              break;
+            }
+            const settled = await settle(next, (input.now ?? Date.now)());
+            if (!settled.ok) {
+              await send({ type: "MARKET_DATA_FAILED", error: settled.error });
+              break;
+            }
+            if (settled.value.kind === "WAIT") {
+              await send({ type: "PASSIVE_WAIT" });
+              break;
+            }
+            const ready = settled.value;
+            portfolio = ready.portfolio;
+            lastTradeAt = ready.lastTradeAt;
+            dailyRiskWindow = ready.dailyRiskWindow;
+            dailyPnl = ready.dailyPnl;
+            accountEquity = portfolio.cash + portfolio.positionQuantity * portfolio.averagePrice;
+            await send({ type: "PAPER_PROTECTION_UPDATED", protection: ready.paperProtection });
+            next = Object.freeze({ ...next, paperProtection: ready.paperProtection });
+            reduction = ready.reduction;
+            if (reduction !== undefined) {
+              const held = portfolio.positionQuantity;
+              if (
+                reduction.productId !== input.configuration.productId ||
+                reduction.type !== "MARKET" || reduction.limitPrice !== null ||
+                reduction.side !== (held > 0 ? "SELL" : "BUY") ||
+                !(reduction.quantity > 0 && reduction.quantity <= Math.abs(held))
+              ) {
+                await send({ type: "MARKET_DATA_FAILED", error: missingArtifact("order-intent") });
+                break;
+              }
+              next = Object.freeze({
+                ...next,
+                order: reduction,
+                allocation: {
+                  decisionId: reduction.decisionId,
+                  outcome: "ALLOCATED" as const,
+                  orders: [reduction],
+                  netQuantities: {
+                    [reduction.productId]: reduction.side === "BUY" ? reduction.quantity : -reduction.quantity,
+                  },
+                },
+              });
+            }
           }
-          const last = result.value.candles.at(-1);
+          if (!(await checkpoint(next, (error) => ({ type: "MARKET_DATA_FAILED", error })))) break;
+          const last = market.candles.at(-1);
           if (last === undefined) {
             await send({
               type: "MARKET_DATA_FAILED",
@@ -358,13 +406,14 @@ export const runTradingCycle = async (
             });
             break;
           }
-          await send({
-            type: "MARKET_DATA_READY",
-            snapshotId: `market:${result.value.productId}:${last.start}:${result.value.candles.length}`,
-            candleClosedAt:
-              last.start + timeframeMilliseconds[result.value.timeframe],
+          const snapshot = {
+            snapshotId: `market:${market.productId}:${last.start}:${market.candles.length}`,
+            candleClosedAt: last.start + timeframeMilliseconds[market.timeframe],
             evaluatedAt: (input.now ?? Date.now)(),
-          });
+          };
+          await send(reduction === undefined
+            ? { type: "MARKET_DATA_READY", ...snapshot }
+            : { type: "PRIOR_STOP_REQUIRED", decisionId: reduction.decisionId, ...snapshot });
           break;
         }
 
@@ -455,6 +504,7 @@ export const runTradingCycle = async (
           // décision d'exposition cible, pas de l'allocateur — qui plafonne
           // aussi les ventes par le cash et bloquerait toute réduction.
           const policy = input.configuration.sizingPolicy;
+          let forceMarketExecution = false;
           const result =
             policy.type === "TARGET_EXPOSURE"
               ? targetExposureAllocation({
@@ -496,7 +546,6 @@ export const runTradingCycle = async (
                   const positionAware =
                     input.configuration.strategyOptions?.positionAware === true;
                   let effectiveSignals: readonly Signal[] = signals;
-                  let forceMarketExecution = false;
                   let wickTakeProfitPrice: number | null = null;
                   const allowPaperShort =
                     input.configuration.executionMode === "paper" && positionAware;
@@ -509,11 +558,15 @@ export const runTradingCycle = async (
                       runtimePaperPolicy,
                     );
                   const priorPaperProtection = session.context.paperProtection ?? null;
+                  // Une réduction partielle avance le délai de réentrée, pas l'ancre du stop.
+                  const enteredAt = deferredPaper && priorPaperProtection !== null
+                    ? priorPaperProtection.enteredAt
+                    : lastTradeAt;
                   const protection = allowPaperShort
                     ? resolvePaperPositionProtection(priorPaperProtection, {
                         positionQuantity: portfolio.positionQuantity,
                         averagePrice: portfolio.averagePrice,
-                        enteredAt: input.lastTradeAt,
+                        enteredAt,
                         candles: artifacts.market?.candles ?? [],
                         timeframeMs: candleDurationMs,
                         ...(artifacts.indicators?.atr === undefined ? {} : { atr: artifacts.indicators.atr }),
@@ -546,7 +599,7 @@ export const runTradingCycle = async (
                       timeframeMs: candleDurationMs,
                       positionQuantity: portfolio.positionQuantity,
                       averagePrice: portfolio.averagePrice,
-                      enteredAt: input.lastTradeAt,
+                      enteredAt,
                       lastCandle: last,
                       protection,
                       ...(samePositionPriorStop === undefined
@@ -585,8 +638,8 @@ export const runTradingCycle = async (
                     const scaledEntries = filterPaperEntrySignals({
                       productId: input.configuration.productId,
                       timeframeMs: candleDurationMs,
-                      triggeredAt: artifacts.triggeredAt,
-                      lastTradeAt: input.lastTradeAt,
+                      triggeredAt: deferredPaper ? last.start + candleDurationMs : artifacts.triggeredAt,
+                      lastTradeAt,
                       riskCooldownMs: input.configuration.risk.cooldownMs,
                       candles: artifacts.market?.candles ?? [],
                       indicators: artifacts.indicators,
@@ -693,10 +746,37 @@ export const runTradingCycle = async (
             });
             break;
           }
-          const order = result.value.orders.at(0);
+          let allocation = result.value;
+          let order = allocation.orders.at(0);
+          if (deferredPaper && order !== undefined && !forceMarketExecution) {
+            // Le repli MARKET de l'allocateur n'est jamais une limite admissible.
+            if (order.type !== "LIMIT" || order.limitPrice === null ||
+                !Number.isFinite(order.limitPrice) || order.limitPrice <= 0) {
+              await send({ type: "ALLOCATION_FAILED", error: missingArtifact("allocation") });
+              break;
+            }
+            if (input.configuration.strategyOptions?.positionAware !== true) {
+              // Même cap que le rejeu spot : prix limite, frais maker, aucun slippage.
+              const broker = input.configuration.broker;
+              const fee = (broker.makerFeeBps ?? broker.feeBps) / 10_000;
+              const quantity = order.side === "BUY"
+                ? Math.min(order.quantity, portfolio.cash / (order.limitPrice * (1 + fee)))
+                : order.quantity;
+              const permission = resolveSpotPermission(order.side, quantity, portfolio.positionQuantity);
+              order = quantity > input.configuration.minNetQuantity &&
+                permission.ok && permission.value.status === "EXECUTABLE"
+                ? Object.freeze({ ...order, quantity })
+                : undefined;
+              allocation = Object.freeze({
+                ...allocation,
+                outcome: order === undefined ? "NO_ACTION" : "ALLOCATED",
+                orders: Object.freeze(order === undefined ? [] : [order]),
+              });
+            }
+          }
           const next = Object.freeze({
             ...artifacts,
-            allocation: result.value,
+            allocation,
             ...(order === undefined ? {} : { order }),
           });
           if (
@@ -710,7 +790,7 @@ export const runTradingCycle = async (
           await send({
             type: "ALLOCATION_COMPLETED",
             decisionId,
-            orderCount: result.value.orders.length,
+            orderCount: allocation.orders.length,
           });
           break;
         }
@@ -740,15 +820,19 @@ export const runTradingCycle = async (
           const allowPaperShortRisk =
             input.configuration.executionMode === "paper" &&
             input.configuration.strategyOptions?.positionAware === true;
+          const limit = deferredPaper && order.type === "LIMIT" ? order.limitPrice : null;
+          const decisionAt = session.context.marketAdmission?.candleClosedAt ?? current.triggeredAt;
           const result = checkRisk(
             order,
             {
-              marketPrice: price,
+              marketPrice: limit === null ? price : Math.max(price, limit),
               currentPositionQuantity: portfolio.positionQuantity,
               otherExposureNotional,
               dailyPnl: targetExposureGate?.dailyPnlForRisk ?? dailyPnl,
-              lastTradeAt: input.lastTradeAt,
-              now: current.triggeredAt,
+              lastTradeAt,
+              now: deferredPaper
+                ? resolveRiskEvaluationTimestamp(decisionAt, lastTradeAt)
+                : current.triggeredAt,
               killSwitchActive: session.context.shutdownMode === "kill-switch",
               ...(atr !== undefined && Number.isFinite(atr) && atr > 0 ? { atr } : {}),
             },
@@ -775,9 +859,19 @@ export const runTradingCycle = async (
             const rawProjected =
               portfolio.positionQuantity +
               (order.side === "BUY" ? order.quantity : -order.quantity);
+            const reservation = limit === null ? undefined : resolvePassiveReservation({
+              currentQuantity: portfolio.positionQuantity,
+              projectedQuantity: rawProjected,
+              mark: price,
+              limitPrice: limit,
+            });
+            if (reservation === null) {
+              await send({ type: "RISK_FAILED", error: missingArtifact("risk") });
+              break;
+            }
             const admission = await input.effects.proposePortfolioRisk(
               input.configuration.productId,
-              result.value.projectedPositionNotional,
+              reservation?.contribution ?? result.value.projectedPositionNotional,
               {
                 currentQuantity: portfolio.positionQuantity,
                 projectedQuantity: Math.abs(rawProjected) <= 1e-12 ? 0 : rawProjected,
@@ -874,9 +968,17 @@ export const runTradingCycle = async (
             price,
             portfolio,
             current.triggeredAt,
+            ...(deferredPaper ? [current] as const : []),
           );
           authorization = undefined;
-          if (result.status === "CONFIRMED") {
+          if (result.status === "LIMIT_ACCEPTED") {
+            await send(deferredPaper && order.type === "LIMIT"
+              ? { type: "LIMIT_ACCEPTED", clientOrderId: order.clientOrderId }
+              : { type: "ORDER_OUTCOME_UNKNOWN", error: missingArtifact("reconciliation") });
+          } else if (result.status === "CONFIRMED" && deferredPaper && order.type === "LIMIT") {
+            // Seul le règlement du parent peut confirmer une limite différée à T+D.
+            await send({ type: "ORDER_OUTCOME_UNKNOWN", error: missingArtifact("reconciliation") });
+          } else if (result.status === "CONFIRMED") {
             portfolio = result.portfolio;
             if (
               result.accountEquity !== undefined &&
@@ -1020,7 +1122,13 @@ export const runTradingCycle = async (
             await send({ type: "RECONCILIATION_FAILED", error: result.error });
             break;
           }
-          if (result.value.status === "CONFIRMED") {
+          if (result.value.status === "LIMIT_ACCEPTED") {
+            await send(deferredPaper && artifacts.order.type === "LIMIT"
+              ? { type: "LIMIT_ACCEPTED", clientOrderId: artifacts.order.clientOrderId }
+              : { type: "RECONCILIATION_FAILED", error: missingArtifact("reconciliation") });
+          } else if (result.value.status === "CONFIRMED" && deferredPaper && artifacts.order.type === "LIMIT") {
+            await send({ type: "RECONCILIATION_FAILED", error: missingArtifact("reconciliation") });
+          } else if (result.value.status === "CONFIRMED") {
             portfolio = result.value.portfolio;
             if (
               result.value.accountEquity !== undefined &&

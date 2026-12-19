@@ -580,3 +580,156 @@ describe("tradingCycleMachine", () => {
     );
   });
 });
+
+
+describe("règlement passif du cycle paper", () => {
+  const fetching = () => {
+    const actor = createActor(tradingCycleMachine, {
+      input: {
+        agentId: "passive",
+        strategyIds: [],
+        lastDecisionCandleClosedAt: 990,
+        retryLimits: { marketData: 1 },
+      },
+    }).start();
+    send(
+      actor,
+      { type: "START_REQUESTED", permissions: permission },
+      { type: "SCHEDULE_SUCCEEDED", nextWakeAt: 1000 },
+      { type: "ALARM_FIRED", cycleId: "wake", triggeredAt: 1000 },
+      { type: "ACCOUNT_RECONCILED", snapshotId: "account" },
+    );
+    return actor;
+  };
+  const submitting = () => {
+    const actor = createTradingActor();
+    reachRisk(actor);
+    send(
+      actor,
+      { type: "RISK_APPROVED" },
+      { type: "ORDER_INTENT_PERSISTED", clientOrderId: "limit" },
+      { type: "AUTHORIZATION_READY", issuedAt: 10_000, expiresAt: 11_000 },
+    );
+    return actor;
+  };
+  const accepted = { type: "LIMIT_ACCEPTED", clientOrderId: "limit" } as const;
+  const missing = {
+    type: "MARKET_DATA_FAILED",
+    error: error("market-data", "MISSING_EXECUTION_CANDLE", true),
+  } as const;
+  const reduction = {
+    type: "PRIOR_STOP_REQUIRED",
+    decisionId: "reduce-parent",
+    snapshotId: "new-book",
+    candleClosedAt: 990,
+    evaluatedAt: 1000,
+  } as const;
+
+  it.each([false, true])("accepte uniquement la limite persistée, réponse perdue : %s", (lost) => {
+    const actor = submitting();
+    if (lost) {
+      actor.send({
+        type: "ORDER_OUTCOME_UNKNOWN",
+        error: error("execution", "ORDER_OUTCOME_UNKNOWN", false),
+      });
+    }
+    actor.send({ ...accepted, clientOrderId: "other" });
+    expect(actor.getSnapshot().value).toBe(lost ? "reconcilingOrder" : "submittingOrder");
+    send(actor, accepted, accepted);
+    expect(actor.getSnapshot().value).toBe("persisting");
+    expect(actor.getSnapshot().context).toMatchObject({
+      outcome: "ORDER_PENDING",
+      orderMayBeInFlight: false,
+      exchangeOrderId: null,
+      authorizationExpiresAt: null,
+      clientOrderId: "limit",
+      attempts: { execution: 0 },
+    });
+    actor.send({ type: "PERSIST_SUCCEEDED" });
+    expect(actor.getSnapshot().value).toBe("scheduling");
+  });
+
+  it.each([
+    [{ type: "STOP_REQUESTED", permissions: permission }, "stopped"],
+    [{ type: "KILL_SWITCH_ENGAGED", permissions: permission, controlId: "kill" }, "halted"],
+    [{ type: "PERMISSION_REVOKED" }, "halted"],
+  ] as const)("rapproche puis annule avant arrêt : %o", (command, target) => {
+    const actor = submitting();
+    actor.send(command);
+    expect(actor.getSnapshot().value).toBe("reconcilingOrder");
+    send(actor, accepted, { type: "PERSIST_SUCCEEDED" });
+    expect(actor.getSnapshot().value).toBe("cancelling");
+    send(actor, { type: "EFFECT_CANCELLED" }, { type: "PERSIST_SUCCEEDED" });
+    expect(actor.getSnapshot().value).toBe(target);
+    expect(actor.getSnapshot().context.outcome).toBe("CANCELLED");
+  });
+
+  it("n’annule pas la limite sur commande refusée", () => {
+    const actor = submitting();
+    send(actor, accepted, { type: "STOP_REQUESTED", permissions: { canControl: false, canTrade: false } },
+      { type: "PERSIST_SUCCEEDED" });
+    expect(actor.getSnapshot().value).toBe("scheduling");
+    expect(actor.getSnapshot().context.outcome).toBe("ORDER_PENDING");
+  });
+
+  it("attend sans consommer de tentative ni admettre la clôture", () => {
+    const actor = fetching();
+    actor.send({ type: "PASSIVE_WAIT" });
+    expect(actor.getSnapshot().context).toMatchObject({
+      outcome: "NO_ACTION", marketAdmission: null, lastDecisionCandleClosedAt: 990,
+      attempts: { marketData: 0 }, decisionId: null,
+    });
+    actor.send({ type: "PERSIST_SUCCEEDED" });
+    expect(actor.getSnapshot().value).toBe("scheduling");
+  });
+
+  it("restaure la protection, priorise la réduction sur doublon et passe par le risque", () => {
+    const actor = fetching();
+    const protection = {
+      side: "LONG", averagePrice: 100, enteredAt: 500, extremePrice: 105,
+      stopLossPrice: 95, takeProfitPrice: 110,
+    } as const;
+    send(actor, missing, { type: "RETRY_TIMER_ELAPSED" },
+      { type: "PAPER_PROTECTION_UPDATED", protection }, reduction);
+    expect(actor.getSnapshot().value).toBe("checkingRisk");
+    expect(actor.getSnapshot().context).toMatchObject({
+      paperProtection: protection, marketSnapshotId: "new-book", decisionId: "reduce-parent",
+      indicatorsId: null, signalsId: null, attempts: { marketData: 0 },
+      marketAdmission: { cycleId: "wake", candleClosedAt: 990, evaluatedAt: 1000 },
+    });
+    actor.send({ type: "RISK_REJECTED" });
+    expect(actor.getSnapshot().value).toBe("persisting");
+    expect(actor.getSnapshot().context.outcome).toBe("RISK_REJECTED");
+  });
+
+  it("refuse une réduction périmée ou future sans réallocation", () => {
+    const actor = fetching();
+    actor.send({ ...reduction, evaluatedAt: 100_000 });
+    expect(actor.getSnapshot().value).toBe("retryingMarketData");
+    send(actor, { type: "RETRY_TIMER_ELAPSED" }, { ...reduction, candleClosedAt: 1001 });
+    expect(actor.getSnapshot().value).toBe("persisting");
+    expect(actor.getSnapshot().context).toMatchObject({
+      decisionId: null, outcome: "NO_ACTION", marketAdmission: null, lastDecisionCandleClosedAt: 990,
+    });
+  });
+
+  it("bloque après épuisement des reprises de la même bougie", () => {
+    const actor = fetching();
+    actor.send(missing);
+    expect(actor.getSnapshot().value).toBe("retryingMarketData");
+    send(actor, { type: "RETRY_TIMER_ELAPSED" }, missing, { type: "PERSIST_SUCCEEDED" });
+    expect(actor.getSnapshot().value).toBe("failed");
+    expect(actor.getSnapshot().context.lastError).toEqual(missing.error);
+  });
+
+  it.each(["INVALID_EXECUTION_CANDLE", "PERSISTENCE_FAILURE"] as const)(
+    "bloque sans retry marché sur %s", (code) => {
+      const actor = fetching();
+      actor.send({ type: "MARKET_DATA_FAILED", error: error("market-data", code, true) });
+      expect(actor.getSnapshot().value).toBe("persisting");
+      expect(actor.getSnapshot().context.terminalFailure).toBe(true);
+      actor.send({ type: "PERSIST_SUCCEEDED" });
+      expect(actor.getSnapshot().value).toBe("failed");
+    },
+  );
+});

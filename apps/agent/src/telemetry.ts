@@ -2,6 +2,7 @@ import type { CandleCloseMarkSource, WorkflowError } from "@dodash/models";
 
 export type TradingTelemetryEventType =
   | "cycle.completed"
+  | "passive.settled"
   | "control.completed"
   | "preflight.completed"
   /** models/trading-telemetry.md, amendement 2026-09-28 : bougie de décision manquée. */
@@ -35,6 +36,7 @@ export interface TradingTelemetryEvent {
   readonly valuationAgeMs: number | null;
   readonly consolidatedExposureNotional: number | null;
   readonly exposureQuality: "fresh" | "stale" | "unavailable" | "not_applicable";
+  readonly passiveExecution?: "IMMEDIATE" | "NEXT_PRIMARY_CLOSE";
   readonly executionObserved: boolean;
   readonly openOrderCount: number | null;
   readonly cycleId?: string | null;
@@ -91,9 +93,12 @@ const finiteOrZero = (value: number | null): number =>
 
 export const emitTradingTelemetry = (
   sink: TradingTelemetrySink | undefined,
-  event: TradingTelemetryEvent,
+  input: TradingTelemetryEvent,
   logger: TradingTelemetryLogger = console,
 ): void => {
+  const noFill = input.outcome === "ORDER_PENDING" || input.outcome === "ORDER_EXPIRED" ||
+    (input.outcome === "CANCELLED" && input.passiveExecution === "NEXT_PRIMARY_CLOSE");
+  const event = noFill ? { ...input, executionObserved: false } : input;
   logger.log(JSON.stringify(event));
   if (sink === undefined) return;
   try {
@@ -117,6 +122,8 @@ export const emitTradingTelemetry = (
           event.cycleId ?? "NONE",
           event.triggeredAt === null || event.triggeredAt === undefined ? "NONE" : String(event.triggeredAt),
           event.decisionAdmissionStatus ?? "UNOBSERVED",
+          // blob14 facultatif : aucun décalage des positions historiques.
+          ...(event.passiveExecution === undefined ? [] : [event.passiveExecution]),
         ] : []),
       ],
       doubles: [

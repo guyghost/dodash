@@ -52,6 +52,8 @@ export interface CycleSummary {
 }
 
 export interface TradingAgentState {
+  /** Dernière révision du livre absolu appliquée en mémoire (privée). */
+  readonly paperRevision?: number;
   readonly version: 1;
   readonly configuration: AgentConfiguration | null;
   readonly machine: PersistedTradingMachine | null;
@@ -116,7 +118,10 @@ export type { PortfolioProductRuntime, PortfolioSessionState };
  * supplémentaire (ST6). Sur échec local fermé, `portfolioSummary` vaut
  * `{ ok: false, error: { code } }` (ST4), jamais une hiérarchie partielle.
  */
-export interface AgentStateSnapshot extends TradingAgentState {
+export interface AgentStateSnapshot extends Omit<TradingAgentState, "paperRevision" | "portfolioSession"> {
+  readonly portfolioSession: (Omit<PortfolioSessionState, "products"> & {
+    readonly products: Readonly<Record<string, Omit<PortfolioProductRuntime, "paperRevision">>>;
+  }) | null;
   readonly portfolioSummary: DashboardPortfolioSummaryResult;
   /** Current read-time paper mark projection; null outside paper mode. */
   readonly paperValuation: PaperValuationResult | null;
@@ -131,7 +136,17 @@ export const toAgentStateSnapshot = (
     state.configuration?.executionMode === "paper"
       ? resolvePaperValuation(state, asOf)
       : null;
-  return Object.freeze({ ...state, portfolioSummary, paperValuation });
+  const { paperRevision: _revision, portfolioSession, ...visible } = state;
+  let session = portfolioSession;
+  if (session?.products && Object.values(session.products).some((p) => p?.paperRevision !== undefined)) {
+    const products = Object.fromEntries(Object.entries(session.products).map(([id, product]) => {
+      if (product?.paperRevision === undefined) return [id, product];
+      const { paperRevision: _productRevision, ...runtime } = product;
+      return [id, Object.freeze(runtime)];
+    }));
+    session = Object.freeze({ ...session, products: Object.freeze(products) });
+  }
+  return Object.freeze({ ...visible, portfolioSession: session, portfolioSummary, paperValuation });
 };
 
 const resolvePaperValuation = (

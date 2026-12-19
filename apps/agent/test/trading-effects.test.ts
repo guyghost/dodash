@@ -222,6 +222,37 @@ describe("createTradingCycleEffects", () => {
     }
   });
 
+  it("transmet les preuves d'admission et attend l'annulation durable avant de déprogrammer", async () => {
+    const configuration = { ...paperConfiguration, passiveExecution: "NEXT_PRIMARY_CLOSE" as const };
+    const deps = makeDependencies({
+      configuration,
+      submitPaperOrder: vi.fn(async () => ({ status: "LIMIT_ACCEPTED" as const })),
+      cancelPassiveOrder: vi.fn(async () => ok(undefined)),
+      settlePassiveBeforeDecision: async () => ok({ kind: "WAIT" }),
+    });
+    const effects = createTradingCycleEffects(deps);
+    const artifacts = { cycleId: "test", triggeredAt: 7, passiveExecution: "NEXT_PRIMARY_CLOSE" as const };
+    const portfolio = { cash: 0, positionQuantity: 1, averagePrice: 100 };
+    const intent = { side: "SELL", quantity: 1, type: "LIMIT", limitPrice: 101 } as never;
+    expect(await effects.settlePassiveBeforeDecision?.(artifacts, 8)).toEqual(ok({ kind: "WAIT" }));
+    expect(await effects.submitOrder(intent, { status: "APPROVED" } as never, { issuedAt: 1, expiresAt: 9 }, 100, portfolio, 7, artifacts))
+      .toEqual({ status: "LIMIT_ACCEPTED" });
+    expect(deps.submitPaperOrder).toHaveBeenCalledWith(intent, 100, portfolio, 7, configuration, artifacts);
+    expect(await effects.cancelCurrentEffect("permission-revoked")).toEqual(ok(undefined));
+    expect(deps.cancelPassiveOrder).toHaveBeenCalledWith("permission-revoked");
+    expect(deps.cancelPassiveOrder).toHaveBeenCalledBefore(vi.mocked(deps.removeIntervalSchedule));
+  });
+
+  it("ne retire pas l'alarme après une annulation passive incertaine", async () => {
+    const failure = { ok: false as const, error: { phase: "persistence" as const, code: "PERSISTENCE_FAILURE" as const, retryable: false } };
+    const deps = makeDependencies({
+      configuration: { ...paperConfiguration, passiveExecution: "NEXT_PRIMARY_CLOSE" },
+      cancelPassiveOrder: async () => failure,
+    });
+    expect(await createTradingCycleEffects(deps).cancelCurrentEffect("stop")).toEqual(failure);
+    expect(deps.removeIntervalSchedule).not.toHaveBeenCalled();
+  });
+
   it("routes order submission to the paper executor", async () => {
     const deps = makeDependencies();
     const effects = createTradingCycleEffects(deps);

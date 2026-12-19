@@ -101,6 +101,7 @@ const shell = (
     name: "btc-usd-paper",
     state,
     queries: [] as string[],
+    ctx: { storage: { transactionSync: <T>(run: () => T) => run() } },
     env: {},
     setState(next: TradingAgentState) {
       this.state = next;
@@ -248,6 +249,7 @@ describe("paper book survives deploy and restart", () => {
       });
       expect(projectPortfolioSessionSummary(agent.state.portfolioSession).ok).toBe(true);
       expect(agent.state.paperBookUnlocked).toBe(true);
+      expect(agent.queries.filter((q) => q.includes("INSERT INTO dodash_paper_sessions"))).toHaveLength(1);
       const line = log.mock.calls.map((call) => String(call[0])).find((entry) => entry.includes("portfolio.reset"));
       expect(line).toBeDefined();
       const audit = JSON.parse(line ?? "{}") as {
@@ -288,6 +290,7 @@ describe("paper book survives deploy and restart", () => {
       const result = await agent.resetPortfolioAgent(permissions);
       expect(result).toEqual({ ok: false, error: { code: "INVALID_STATE" } });
       expect(agent.state.portfolioSession?.products["BTC-USD"]?.portfolio.positionQuantity).toBe(0.1288);
+      expect(agent.queries.some((q) => q.includes("INSERT INTO dodash_paper_sessions"))).toBe(false);
       expect(log).not.toHaveBeenCalled();
     } finally {
       log.mockRestore();

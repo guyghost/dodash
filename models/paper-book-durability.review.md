@@ -41,3 +41,10 @@ du book, et réserve la remise à zéro à une commande explicite auditée.
 L'épinglage de version n'est pas nié : il explique le recyclage
 opérationnel ; il n'est pas, à lui seul, la réécriture à 10 000 $. Le
 start l'était. Modèle approuvé pour implémentation.
+
+## Revue de l’amendement du 2026-12-19 — P0.4
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** (avis technique subordonné à la validation humaine du [lot P0.4](paper-passive-order.review.md)).
+
+- INV-B2 : vérifier les engagements durables avant toute mutation, pas seulement la quantité courante. Un livre à plat peut porter une limite en attente.
+- PR4 : test de panne avant application mémoire et remise à zéro refusée sans rotation. La récupération seule ne vaut jamais commande de reset.

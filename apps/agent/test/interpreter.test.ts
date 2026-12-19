@@ -168,6 +168,194 @@ const effectsFor = (
   };
 };
 
+describe("runTradingCycle — NEXT_PRIMARY_CLOSE", () => {
+  const now = 1_800_000;
+  const long = { cash: 9_000, positionQuantity: 10, averagePrice: 100 };
+  const flat = { cash: 10_000, positionQuantity: 0, averagePrice: 0 };
+  const ready = {
+    kind: "READY" as const, portfolio: long, lastTradeAt: 0, revision: 3,
+    dailyRiskWindow: null, dailyPnl: -42,
+    paperProtection: {
+      side: "LONG" as const, averagePrice: 100, enteredAt: 0,
+      extremePrice: 100, stopLossPrice: 99.5, takeProfitPrice: 101.5,
+    },
+  };
+  const fixture = () => {
+    const base = configuration();
+    const config = {
+      ...base, timeframe: "FIVE_MINUTE" as const, intervalSeconds: 300,
+      strategyOptions: { positionAware: true }, executionStyle: "LIMIT_PASSIVE" as const,
+      passiveExecution: "NEXT_PRIMARY_CLOSE" as const,
+      risk: { ...base.risk, stopLossBps: 50, takeProfitBps: 150 },
+    };
+    const market: MarketSnapshot = {
+      productId: config.productId, timeframe: config.timeframe, source: "coinbase", cached: false,
+      candles: [100, 100.4, 100.8, 101.2, 101.6, 102].map((close, i) => ({
+        start: i * 300_000, open: close, high: close + 0.05, low: close - 0.05, close, volume: 10,
+      })),
+    };
+    const { effects, intents } = effectsFor(market, flat);
+    effects.settlePassiveBeforeDecision = async () => ok(ready);
+    const input = {
+      configuration: config, agentId: "passive", machine: readyMachine("passive", config.strategyIds),
+      artifacts: null, previousIndicators: null, portfolio: flat, dailyPnl: 0, lastTradeAt: null,
+      triggeredAt: now + 1_000, cycleId: "wake", now: () => now + 1_000, triggerAlarm: true, effects,
+    };
+    const reduction: OrderIntent = {
+      clientOrderId: "stop:parent", decisionId: "decision:wake", strategyIds: config.strategyIds,
+      productId: config.productId, type: "MARKET", side: "SELL", quantity: 10, limitPrice: null,
+    };
+    return { input, effects, intents, market, reduction };
+  };
+
+  it.each([false, true])("persiste ORDER_PENDING sans fill ni seconde soumission (réponse perdue : %s)", async (lost) => {
+    const { input, effects, intents } = fixture();
+    effects.fetchOrderBook = async () => ({ bestBid: 101, bestAsk: 104, spreadBps: 0 });
+    const propose = vi.fn(async () => ({ approved: true, reasonCode: null }));
+    effects.proposePortfolioRisk = propose;
+    const submit = vi.fn<TradingCycleEffects["submitOrder"]>(async () => lost
+      ? { status: "UNKNOWN", error: { phase: "execution", code: "ORDER_OUTCOME_UNKNOWN", retryable: true } }
+      : { status: "LIMIT_ACCEPTED" });
+    effects.submitOrder = submit;
+    effects.reconcileOrder = async () => ok({ status: "LIMIT_ACCEPTED" });
+    const result = await runTradingCycle(input);
+    expect(result.machine.context).toMatchObject({ outcome: "ORDER_PENDING", orderMayBeInFlight: false });
+    expect(result.artifacts?.execution).toBeUndefined();
+    expect(result.portfolio).toEqual(long);
+    expect(result.dailyPnl).toBe(-42);
+    expect(intents).toHaveLength(1);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0]?.[6]).toMatchObject({ passiveExecution: "NEXT_PRIMARY_CLOSE", order: intents[0] });
+    expect(result.artifacts?.risk).toMatchObject({ status: "APPROVED", stopLossPrice: 104 * 1.005 });
+    expect(propose).toHaveBeenCalledWith("BTC-USD", 1020, { currentQuantity: 10, projectedQuantity: 0 });
+  });
+
+  it("n'applique pas une fausse confirmation immédiate de LIMIT, même au rapprochement", async () => {
+    const { input, effects } = fixture();
+    const confirmation = { status: "CONFIRMED" as const, exchangeOrderId: "invalid", portfolio: flat, fill: null };
+    effects.submitOrder = async () => confirmation;
+    effects.reconcileOrder = async () => ok(confirmation);
+    const result = await runTradingCycle(input);
+    expect(result.machine.value).toBe("failed");
+    expect(result.machine.context.lastError?.code).toBe("RECONCILIATION_FAILURE");
+    expect(result.portfolio).toEqual(long);
+    expect(result.artifacts?.execution).toBeUndefined();
+  });
+
+  it("plafonne défensivement un achat spot avant risque au prix limite avec frais maker seuls", async () => {
+    const { input, effects, market, intents } = fixture();
+    const portfolio = { ...flat, cash: 25 };
+    effects.settlePassiveBeforeDecision = async () => ok({ ...ready, portfolio, paperProtection: null, lastTradeAt: null });
+    effects.fetchMarketData = async () => ok({ ...market, candles: candlesFromCloses([10, 9, 8, 7, 6, 5])
+      .map((c, i) => ({ ...c, start: i * 300_000 })) });
+    effects.fetchOrderBook = async () => ({ bestBid: 5, bestAsk: 5, spreadBps: 0 });
+    effects.submitOrder = async () => ({ status: "LIMIT_ACCEPTED" });
+    // Le parseur P0.4 n'active pas encore cette configuration sans shorts.
+    const result = await runTradingCycle({ ...input, configuration: {
+      ...input.configuration, strategyOptions: { positionAware: false },
+      broker: { feeBps: 50, makerFeeBps: 10, slippageBps: 20 },
+    } });
+    const quantity = portfolio.cash / (5 * 1.001);
+    expect(intents[0]?.quantity).toBeCloseTo(quantity);
+    expect(result.artifacts?.risk).toMatchObject({ projectedPositionNotional: quantity * 5 });
+    expect(result.artifacts?.allocation?.orders[0]).toEqual(intents[0]);
+  });
+
+  it("refuse le repli MARKET d'un carnet invalide", async () => {
+    const { input, effects, intents } = fixture();
+    effects.fetchOrderBook = async () => ({ bestBid: 0, bestAsk: 0, spreadBps: 0 });
+    const result = await runTradingCycle(input);
+    expect(result.machine.context.lastError?.code).toBe("ALLOCATION_FAILURE");
+    expect(intents).toHaveLength(0);
+  });
+
+  it("WAIT replanifie sans avancer la clôture ni calculer d'indicateurs", async () => {
+    const { input, effects } = fixture();
+    effects.settlePassiveBeforeDecision = async () => ok({ kind: "WAIT" });
+    const result = await runTradingCycle(input);
+    expect(result.machine.value).toBe("waiting");
+    expect(result.machine.context.lastDecisionCandleClosedAt).toBeNull();
+    expect(result.artifacts?.indicators).toBeUndefined();
+    expect(result.artifacts?.passiveExecution).toBe("NEXT_PRIMARY_CLOSE");
+  });
+
+  it("réhydrate avant déduplication, sans réclamer les mèches précédant le fill", async () => {
+    const { input, effects } = fixture();
+    const protection = { ...ready.paperProtection, enteredAt: now };
+    effects.settlePassiveBeforeDecision = async () => ok({ ...ready, lastTradeAt: now, paperProtection: protection });
+    const result = await runTradingCycle({ ...input, machine: {
+      ...input.machine, context: { ...input.machine.context, lastDecisionCandleClosedAt: now },
+    } });
+    expect(result.portfolio).toEqual(long);
+    expect(result.machine.context.paperProtection).toEqual(protection);
+    expect(result.artifacts?.indicators).toBeUndefined();
+  });
+
+  it("ignore les mèches antérieures à T+D mais évalue la clôture après ouverture", async () => {
+    const { input, effects, market, intents } = fixture();
+    effects.fetchMarketData = async () => ok({
+      ...market,
+      candles: market.candles.map((c, i) => i !== 5 ? c : { ...c, low: 90, high: 110, close: 100 }),
+    });
+    effects.settlePassiveBeforeDecision = async () => ok({ ...ready, lastTradeAt: now,
+      paperProtection: { ...ready.paperProtection, enteredAt: now },
+    });
+    const result = await runTradingCycle(input);
+    expect(result.artifacts?.indicators).toBeDefined();
+    expect(result.machine.context.paperProtection).toMatchObject({ enteredAt: now, extremePrice: 100 });
+    expect(intents).toHaveLength(0);
+  });
+
+  it("conserve l'ancre du stop après réduction partielle à T+D", async () => {
+    const { input, effects } = fixture();
+    effects.settlePassiveBeforeDecision = async () => ok({ ...ready, lastTradeAt: now });
+    effects.submitOrder = async () => ({ status: "LIMIT_ACCEPTED" });
+    const result = await runTradingCycle(input);
+    expect(result.machine.context.paperProtection?.enteredAt).toBe(0);
+    expect(result.artifacts?.paperProtection?.enteredAt).toBe(0);
+  });
+
+  it("interdit une réduction au prix périmé d'une clôture historique", async () => {
+    const { input, effects, reduction, intents } = fixture();
+    effects.settlePassiveBeforeDecision = async () => ok({ ...ready, reduction });
+    const late = now + 900_000;
+    const result = await runTradingCycle({ ...input, now: () => late, triggeredAt: late });
+    expect(result.machine.context.lastError?.code).toBe("STALE_MARKET_DATA");
+    expect(result.artifacts?.indicators).toBeUndefined();
+    expect(intents).toHaveLength(0);
+  });
+
+  it.each([true, false])("PRIOR_STOP traite la réduction unique avant toute stratégie (approuvée : %s)", async (approved) => {
+    const { input, effects, reduction, intents } = fixture();
+    effects.settlePassiveBeforeDecision = async () => ok({ ...ready, reduction });
+    effects.proposePortfolioRisk = async () => ({ approved, reasonCode: null });
+    const result = await runTradingCycle(input);
+    expect(result.artifacts?.indicators).toBeUndefined();
+    expect(result.artifacts?.order).toEqual(reduction);
+    expect(intents).toEqual(approved ? [reduction] : []);
+    expect(result.machine.context.outcome).toBe(approved ? "ORDER_CONFIRMED" : "RISK_REJECTED");
+    expect(result.portfolio.positionQuantity).toBe(approved ? 0 : 10);
+  });
+
+  it("PRIOR_STOP refuse une inversion", async () => {
+    const { input, effects, reduction, intents } = fixture();
+    effects.settlePassiveBeforeDecision = async () => ok({ ...ready, reduction: { ...reduction, quantity: 11 } });
+    const result = await runTradingCycle(input);
+    expect(result.machine.context.lastError?.code).toBe("ORDER_INTENT_FAILURE");
+    expect(intents).toHaveLength(0);
+  });
+
+  it.each(["MISSING_EXECUTION_CANDLE", "INVALID_EXECUTION_CANDLE"] as const)("%s bloque la décision", async (code) => {
+    const { input, effects, intents } = fixture();
+    effects.settlePassiveBeforeDecision = async () => err({ phase: "market-data", code, retryable: code === "MISSING_EXECUTION_CANDLE" });
+    const result = await runTradingCycle(input);
+    expect(result.machine.value).toBe(code === "MISSING_EXECUTION_CANDLE" ? "retryingMarketData" : "failed");
+    expect(result.machine.context.lastError?.code).toBe(code);
+    expect(result.artifacts?.indicators).toBeUndefined();
+    expect(intents).toHaveLength(0);
+  });
+});
+
 describe("runTradingCycle", () => {
   it("persists a terminal cancellation failure before entering failed", async () => {
     const config = configuration();

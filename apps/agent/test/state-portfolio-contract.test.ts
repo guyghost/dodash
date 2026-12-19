@@ -233,6 +233,17 @@ describe("contrat /state — hiérarchie portefeuille (dao #34)", () => {
     });
   });
 
+  it("ne publie pas les révisions comptables mono ou par produit", () => {
+    const session = structuredClone(sessionFixture());
+    for (const product of Object.values(session.products)) Reflect.set(product, "paperRevision", 8);
+    const state = { ...agentWithSession(session), paperRevision: 9 };
+    const snapshot = toAgentStateSnapshot(state, projectPortfolioSessionSummary(session));
+    expect(JSON.stringify(snapshot)).not.toContain("paperRevision");
+    expect(state.paperRevision).toBe(9);
+    expect(session.products["AAA-USD"]?.paperRevision).toBe(8);
+    expect(snapshot.portfolioSession).toEqual(sessionFixture());
+  });
+
   it("reflète une session restaurée fail-closed dans /state (ST6)", () => {
     const session = sessionFixture();
     // Persistance simulée : rond-trip JSON, puis restauration du même

@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
 			env: {
 				...(isPaper
 					? {
+							CF_VERSION_METADATA: bindings.versionMetadata(),
 							LIVE_TRADING_ENABLED: bindings.text("false"),
 							HYPERLIQUID_PERP_TRADING_ENABLED: bindings.text("false"),
 							AI_TREND_TIMEFRAME: bindings.text("ONE_DAY"),

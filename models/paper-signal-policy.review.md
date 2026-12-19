@@ -34,3 +34,10 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**
 - **Garde d'adoption** : l'activation éventuelle de `atrAdaptiveMode` dans une configuration d'agent reste soumise à la porte OOS figée de `models/paper-optimization-campaign.md` (`closedTrades >= 30`, `pnl > 0`, `PF > 1.15`, `sharpeCalendar365 > 0`, `maxDrawdown <= 0.25`).
 - **Orthogonalité budget de risque / permission short (`INV-PSP14`)** : découpler `riskBudgetSizing` de `allowPaperShort` dans `computePaperRiskBasedAllocationBounds` (tout en conservant `allowPaperShort` comme valeur par défaut) corrige le couplage accidentel lors des ablations long-only (`A2_1H_SPOT_NO_BRK`, `ATR_1H_SPOT_NO_BRK`, sensibilité `riskBudgetEquityRatio` en spot) sans altérer les scénarios historiques sans budget de risque explicite.
 
+
+## Revue de l’amendement du 2026-12-19 — P0.4
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** (avis technique subordonné à la validation humaine du [lot P0.4](paper-passive-order.review.md)).
+
+- INV-PSP8/9 restent des calculs purs partagés. Le moment du réveil ne remplace ni T ni T+D ; pas de changement du mode historique.
+- PR2–PR3 : tester notamment la mèche antérieure à une entrée, le gap favorable et la réduction partielle.

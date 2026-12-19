@@ -266,3 +266,9 @@ Règles lorsque `atrAdaptiveMode === true` (ou `atrAdaptiveTrailing === true` po
 - `packages/backtest` : avec `atrAdaptiveMode: true`, augmenter `riskBudgetEquityRatio` de `6 bps` à `30 bps` fait effectivement croître le notionnel exécuté au-delà du plafond historique de `~600–800 $`.
 - `packages/backtest` : avec `allowShort: false` et `riskBudgetSizing: true` (ou `policy.riskBudgetEquityRatio` renseigné), les ouvertures à plat sont bornées par le budget de risque sans déduire de collatéral short.
 
+
+## Amendement 2026-12-19 — P0.4, extension de INV-PSP8/9
+
+Sous NEXT_PRIMARY_CLOSE explicitement admis en paper 5 min, appliquer au runtime la même bougie primaire complète, les mêmes inégalités de contact, prix limite et priorité du stop que dans le rejeu. T+D est la date effective et la nouvelle ancre de protection, sauf réduction partielle qui conserve la protection antérieure. La clôture à T+D est éligible, pas les mèches précédant une ouverture. IMMEDIATE demeure inchangé.
+
+Vérification requise : tests PR1–PR3, dont les deux gaps et le cas BTC du 11 décembre. Voir [contrat et essais PR1–PR5](paper-passive-order.md).

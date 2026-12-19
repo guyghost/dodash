@@ -83,6 +83,7 @@ export interface AgentConfiguration {
   readonly strategyIds: readonly StrategyId[];
   readonly strategyOptions?: AgentStrategyOptions;
   readonly executionStyle?: ExecutionStyle;
+  readonly passiveExecution?: "IMMEDIATE" | "NEXT_PRIMARY_CLOSE";
   readonly maxSpreadBps?: number;
   readonly intervalSeconds: number;
   readonly maxMarketStalenessMs: number;
@@ -131,6 +132,7 @@ export interface MultiProductAgentConfiguration {
   readonly strategyIds: readonly StrategyId[];
   readonly strategyOptions?: AgentStrategyOptions;
   readonly executionStyle?: ExecutionStyle;
+  readonly passiveExecution?: "IMMEDIATE" | "NEXT_PRIMARY_CLOSE";
   readonly maxSpreadBps?: number;
   readonly intervalSeconds: number;
   readonly maxMarketStalenessMs: number;
@@ -296,6 +298,8 @@ const riskSchema = z
   );
 
 const productSlotSchema = z.object({
+  // Convention unique pour toute la campagne, jamais par produit.
+  passiveExecution: z.never().optional(),
   productId: z.string(),
   risk: riskSchema.default(RISK_DEFAULTS),
 });
@@ -447,6 +451,7 @@ const inputSchema = z.object({
     .default([...DEFAULT_STRATEGY_IDS]),
   strategyOptions: strategyOptionsSchema.optional(),
   executionStyle: z.enum(["MARKET", "LIMIT_PASSIVE"]).optional(),
+  passiveExecution: z.enum(["IMMEDIATE", "NEXT_PRIMARY_CLOSE"]).optional(),
   maxSpreadBps: z.number().nonnegative().finite().optional(),
   intervalSeconds: z.number().int().min(10).max(86_400).default(60),
   maxMarketStalenessMs: z.number().int().positive().default(90_000),
@@ -469,6 +474,19 @@ const inputSchema = z.object({
   broker: brokerSchema.default({ feeBps: 6, slippageBps: 2 }),
 });
 
+// P0.4 : l’interpréteur applique la politique de signaux en paper avec
+// positionAware, hors de la branche dédiée à l’exposition cible.
+const compatiblePassiveExecution = (input: Omit<z.output<typeof inputSchema>, "productId">): boolean =>
+  input.passiveExecution !== "NEXT_PRIMARY_CLOSE" ||
+  (input.executionMode === "paper" &&
+    input.executionStyle === "LIMIT_PASSIVE" &&
+    input.timeframe === "FIVE_MINUTE" &&
+    input.strategyOptions?.positionAware === true &&
+    input.sizingPolicy.type !== "TARGET_EXPOSURE" &&
+    !input.strategyIds.includes("target-exposure"));
+
+const singleProductInputSchema = inputSchema.refine(compatiblePassiveExecution);
+
 // Schéma multi-produits (models/multi-product-portfolio.md §7, §12 dao #49) :
 // les créneaux remplacent le `productId` unique ; les plafonds consolidés
 // sont requis ; seul le paper est admis (INV-P7). Le sizing hérite du défaut
@@ -482,10 +500,19 @@ const multiProductInputSchema = inputSchema
       .min(1)
       .max(MAX_AGENT_PRODUCTS),
     portfolioRisk: portfolioRiskSchema.optional(),
-  });
+  })
+  .refine(compatiblePassiveExecution);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+// Les options de rejeu ne sont pas des champs de l’agent. Ne pas laisser
+// Zod effacer silencieusement une politique concurrente avant l’admission.
+const hasCompetingPassivePolicy = (input: unknown): boolean =>
+  isRecord(input) && input.passiveExecution === "NEXT_PRIMARY_CLOSE" &&
+  (input.fundingRates !== undefined || input.paperSignalPolicy !== undefined ||
+    (input.protectiveExit !== undefined &&
+      (!isRecord(input.protectiveExit) || input.protectiveExit.mode !== "NONE")));
 
 const withPerpPolicyDefaults = (input: unknown): unknown => {
   if (!isRecord(input) || input.executionMode !== "perp") return input;
@@ -539,11 +566,12 @@ const withLivePolicyDefaults = (input: unknown): unknown => {
 const parseSingleAgentConfiguration = (
   input: unknown,
 ): Result<AgentConfiguration, AgentConfigurationError> => {
+  if (hasCompetingPassivePolicy(input)) return err({ code: "INVALID_CONFIGURATION" });
   const defaulted =
     isRecord(input) && input.executionMode === "perp"
       ? withPerpPolicyDefaults(input)
       : withLivePolicyDefaults(input);
-  const parsed = inputSchema.safeParse(defaulted);
+  const parsed = singleProductInputSchema.safeParse(defaulted);
   if (!parsed.success) return err({ code: "INVALID_CONFIGURATION" });
 
   const product = createProductId(parsed.data.productId);
@@ -568,7 +596,7 @@ const parseSingleAgentConfiguration = (
     return err({ code: "INSUFFICIENT_CANDLE_LIMIT" });
   }
 
-  const { strategyOptions, executionStyle, maxSpreadBps, ...baseData } = parsed.data;
+  const { strategyOptions, executionStyle, passiveExecution, maxSpreadBps, ...baseData } = parsed.data;
   return ok(
     Object.freeze({
       ...baseData,
@@ -576,6 +604,7 @@ const parseSingleAgentConfiguration = (
       strategyIds: Object.freeze([...new Set(baseData.strategyIds)].sort()) as readonly StrategyId[],
       ...(strategyOptions === undefined ? {} : { strategyOptions }),
       ...(executionStyle === undefined ? {} : { executionStyle }),
+      ...(passiveExecution === undefined ? {} : { passiveExecution }),
       ...(maxSpreadBps === undefined ? {} : { maxSpreadBps }),
       indicators: Object.freeze({
         ...baseData.indicators,
@@ -602,6 +631,7 @@ const projectedLegacyInput = (
   strategyIds: [...multi.strategyIds],
   ...(multi.strategyOptions === undefined ? {} : { strategyOptions: multi.strategyOptions }),
   ...(multi.executionStyle === undefined ? {} : { executionStyle: multi.executionStyle }),
+  ...(multi.passiveExecution === undefined ? {} : { passiveExecution: multi.passiveExecution }),
   ...(multi.maxSpreadBps === undefined ? {} : { maxSpreadBps: multi.maxSpreadBps }),
   intervalSeconds: multi.intervalSeconds,
   maxMarketStalenessMs: multi.maxMarketStalenessMs,
@@ -620,10 +650,13 @@ const projectedLegacyInput = (
 export const parseMultiProductAgentConfiguration = (
   input: unknown,
 ): Result<MultiProductAgentConfiguration, AgentConfigurationError> => {
-  if (!isRecord(input)) return err({ code: "INVALID_CONFIGURATION" });
+  if (!isRecord(input) || hasCompetingPassivePolicy(input)) return err({ code: "INVALID_CONFIGURATION" });
   // INV-P7 : extension au-delà du paper interdite tant que le branchement
   // runtime et ses admissions par produit (C4) n'existent pas.
   if (input.executionMode !== undefined && input.executionMode !== "paper") {
+    if (input.passiveExecution !== undefined && input.passiveExecution !== "IMMEDIATE") {
+      return err({ code: "INVALID_CONFIGURATION" });
+    }
     return err({ code: "MULTI_PRODUCT_LIVE_UNSUPPORTED" });
   }
   if (input.productId !== undefined) {
@@ -713,6 +746,9 @@ export const parseMultiProductAgentConfiguration = (
       ...(parsed.data.executionStyle === undefined
         ? {}
         : { executionStyle: parsed.data.executionStyle }),
+      ...(parsed.data.passiveExecution === undefined
+        ? {}
+        : { passiveExecution: parsed.data.passiveExecution }),
       ...(parsed.data.maxSpreadBps === undefined
         ? {}
         : { maxSpreadBps: parsed.data.maxSpreadBps }),
@@ -748,12 +784,6 @@ export const parseAgentConfiguration = (
 ): Result<AgentConfiguration, AgentConfigurationError> => {
   if (!(isRecord(input) && Array.isArray(input.products))) {
     return parseSingleAgentConfiguration(input);
-  }
-  if (input.executionMode !== undefined && input.executionMode !== "paper") {
-    return err({ code: "MULTI_PRODUCT_LIVE_UNSUPPORTED" });
-  }
-  if (input.productId !== undefined) {
-    return err({ code: "INVALID_CONFIGURATION" });
   }
   const multi = parseMultiProductAgentConfiguration(input);
   if (!multi.ok) return err(multi.error);

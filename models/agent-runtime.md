@@ -573,3 +573,9 @@ En `!isOneMinute` (`>= 5m`), lorsque `candles.length >= 60` :
 
 - `runTradingCycle` en `5m` (`>= 65` bougies) : bloque un `BUY` `breakout` au-dessus de `EMA 60 * 1,0015` lorsque `trendEma < lag6TrendEma` (pente `30 min` encore baissière sous `ADX < 36`), mais l'autorise dès que la pente `30 min` est positive (ou en cascade `ADX >= 36, DI > 1,7×`).
 - `runTradingCycle` en `5m` (`>= 65` bougies) sous `ADX < 32` : bloque une ouverture momentum étirée à `> 60 bps` de `EMA 60`, tout en autorisant une cassure proche de `EMA 60` (`<= 60 bps`).
+
+## Amendement 2026-12-19 — P0.4, rétention INV-AR10 et horloges
+
+Le parent ORDER_PENDING reste durable, non achevé et exclu des purges avec son ordre, sa réservation et ses preuves, y compris en rapprochement ou en échec non résolu. Le réveil règle ce parent avant la nouvelle décision, même sur doublon de clôture. À la confirmation NEXT_PRIMARY_CLOSE, vérifier executedAt = T+D et appliquer lastTradeAt à cette date, jamais à la date de réveil. Conserver la garde existante pour IMMEDIATE et MARKET. Une écriture de reprise ne remplace pas une issue terminale. Ne purger ensemble que les faits résolus selon les règles de rétention.
+
+Vérification requise : PR2, PR4 et PR5, dont reprise avant sauvegarde du livre, lecture des anciennes lignes et purge sous pression. Voir [contrat et essais PR1–PR5](paper-passive-order.md).

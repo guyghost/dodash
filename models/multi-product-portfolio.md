@@ -403,3 +403,9 @@ désarme sans effacer la session. Le mode live et les flags
 
 ### Vérification requise
 - Test unitaire sur `multiProductPortfolioMachine` : une proposition `RISK_PROPOSED` avec `currentQuantity = 0.3` et `projectedQuantity = -5.55e-17` (clôture IEEE-754) est approuvée même lorsque `dailyPnl` consolidé dépasse `maxDailyLoss`, tandis qu'une inversion réelle (`projectedQuantity = -0.01`) reste rejetée `CONSOLIDATED_DAILY_LOSS_LIMIT`.
+
+## Amendement 2026-12-19 — P0.4, réservation INV-P1
+
+Pour chaque produit sans limite ou en réduction validée sans inversion, contribution au plafond = exposition brute marquée courante. Sinon, contribution = maximum entre cette exposition et l’exposition absolue projetée si la limite est exécutée, au prix de risque max(mark, limite). Réservation additionnelle = contribution − courante ; une réduction sans inversion ne réserve rien de plus et ne libère rien avant confirmation. Recalculer sur marque fraîche à chaque admission et remplacer, sans addition, la contribution du produit candidat. Jamais deux réservations pour une même clé. Inclure tous les produits encore engagés, même désarmés. Si marque manquante, bloquer les augmentations. Les exceptions de réduction validée et les contrôles prioritaires de sécurité restent applicables. Reconstituer les engagements depuis SQLite avant le premier arbitrage au réveil.
+
+Vérification requise : PR4 : deux produits à la limite du plafond, réévaluation après hausse du mark, réduction, inversion, expiration, reprise et relivraison. Voir [contrat et essais PR1–PR5](paper-passive-order.md).

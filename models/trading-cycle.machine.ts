@@ -56,7 +56,7 @@ export const tradingCycleMachine = setup({
       context.lastDecisionCandleClosedAt !== null &&
       event.candleClosedAt <= context.lastDecisionCandleClosedAt,
     isFreshMarketData: ({ context, event }) =>
-      event.type === "MARKET_DATA_READY" &&
+      (event.type === "MARKET_DATA_READY" || event.type === "PRIOR_STOP_REQUIRED") &&
       context.triggeredAt !== null &&
       Number.isSafeInteger(context.triggeredAt) &&
       context.triggeredAt >= 0 &&
@@ -80,6 +80,16 @@ export const tradingCycleMachine = setup({
       event.type === "SCHEDULE_FAILED" &&
       event.error.retryable &&
       context.attempts.schedule < context.retryLimits.schedule,
+    matchesLimitIntent: ({ context, event }) =>
+      event.type === "LIMIT_ACCEPTED" && event.clientOrderId === context.clientOrderId,
+    mustCancelPending: ({ context }) =>
+      context.outcome === "ORDER_PENDING" && context.shutdownMode !== "none",
+    settlementFailed: ({ event }) =>
+      event.type === "MARKET_DATA_FAILED" &&
+      (event.error.code === "INVALID_EXECUTION_CANDLE" ||
+        event.error.code === "PERSISTENCE_FAILURE"),
+    missingExecutionCandle: ({ event }) =>
+      event.type === "MARKET_DATA_FAILED" && event.error.code === "MISSING_EXECUTION_CANDLE",
     shouldRetryMarketData: ({ context, event }) =>
       event.type === "MARKET_DATA_FAILED" &&
       event.error.retryable &&
@@ -193,7 +203,7 @@ export const tradingCycleMachine = setup({
       }),
     }),
     recordMarketData: assign(({ context, event }) =>
-      event.type === "MARKET_DATA_READY"
+      event.type === "MARKET_DATA_READY" || event.type === "PRIOR_STOP_REQUIRED"
         ? {
             marketSnapshotId: event.snapshotId,
             marketAdmission: {
@@ -201,7 +211,10 @@ export const tradingCycleMachine = setup({
               candleClosedAt: event.candleClosedAt,
               evaluatedAt: event.evaluatedAt,
             },
-            lastDecisionCandleClosedAt: event.candleClosedAt,
+            lastDecisionCandleClosedAt: Math.max(
+              context.lastDecisionCandleClosedAt ?? event.candleClosedAt,
+              event.candleClosedAt,
+            ),
             attempts: { ...context.attempts, marketData: 0 },
           }
         : {},
@@ -244,7 +257,7 @@ export const tradingCycleMachine = setup({
         : {},
     ),
     recordDecision: assign(({ event }) =>
-      event.type === "ALLOCATION_COMPLETED"
+      event.type === "ALLOCATION_COMPLETED" || event.type === "PRIOR_STOP_REQUIRED"
         ? { decisionId: event.decisionId }
         : {},
     ),
@@ -269,6 +282,12 @@ export const tradingCycleMachine = setup({
       },
     }),
     markOrderSubmissionStarted: assign({ orderMayBeInFlight: true }),
+    recordLimitAccepted: assign({
+      outcome: "ORDER_PENDING",
+      orderMayBeInFlight: false,
+      exchangeOrderId: null,
+      authorizationExpiresAt: null,
+    }),
     recordOrderConfirmed: assign(({ event }) =>
       event.type === "ORDER_CONFIRMED"
         ? {
@@ -550,6 +569,25 @@ export const tradingCycleMachine = setup({
         target: "cancelling",
       },
       on: {
+        PAPER_PROTECTION_UPDATED: { actions: "recordPaperProtection" },
+        PASSIVE_WAIT: { target: "persisting", actions: "markNoAction" },
+        // Une réduction durable précède la déduplication des décisions ordinaires.
+        PRIOR_STOP_REQUIRED: [
+          {
+            guard: "isFreshMarketData",
+            target: "checkingRisk",
+            actions: ["recordMarketData", "recordDecision"],
+          },
+          {
+            guard: "canRetryStaleMarketData",
+            target: "retryingMarketData",
+            actions: "recordStaleMarketData",
+          },
+          {
+            target: "persisting",
+            actions: ["recordStaleMarketData", "markNoAction"],
+          },
+        ],
         MARKET_DATA_READY: [
           {
             guard: "isDuplicateDecisionCandle",
@@ -573,9 +611,19 @@ export const tradingCycleMachine = setup({
         ],
         MARKET_DATA_FAILED: [
           {
+            guard: "settlementFailed",
+            target: "persisting",
+            actions: ["recordError", "markTerminalFailure"],
+          },
+          {
             guard: "shouldRetryMarketData",
             target: "retryingMarketData",
             actions: ["recordError", "incrementMarketDataAttempt"],
+          },
+          {
+            guard: "missingExecutionCandle",
+            target: "persisting",
+            actions: ["recordError", "markTerminalFailure"],
           },
           {
             target: "persisting",
@@ -739,6 +787,11 @@ export const tradingCycleMachine = setup({
       },
       on: {
         PAPER_PROTECTION_UPDATED: { actions: "recordPaperProtection" },
+        LIMIT_ACCEPTED: {
+          guard: "matchesLimitIntent",
+          target: "persisting",
+          actions: "recordLimitAccepted",
+        },
         ORDER_CONFIRMED: {
           target: "persisting",
           actions: "recordOrderConfirmed",
@@ -784,6 +837,11 @@ export const tradingCycleMachine = setup({
     reconcilingOrder: {
       on: {
         PAPER_PROTECTION_UPDATED: { actions: "recordPaperProtection" },
+        LIMIT_ACCEPTED: {
+          guard: "matchesLimitIntent",
+          target: "persisting",
+          actions: "recordLimitAccepted",
+        },
         ORDER_RECONCILED: {
           target: "persisting",
           actions: "recordReconciliation",
@@ -827,6 +885,7 @@ export const tradingCycleMachine = setup({
       on: {
         PERSIST_SUCCEEDED: [
           { guard: "shouldFailAfterPersistence", target: "failed" },
+          { guard: "mustCancelPending", target: "cancelling" },
           { guard: "shouldStopAfterPersistence", target: "stopped" },
           {
             guard: "shouldExecuteKillAfterPersistence",

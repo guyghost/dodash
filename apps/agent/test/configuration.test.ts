@@ -21,6 +21,68 @@ const admit = (input: unknown) => {
   )(parsed.value);
 };
 
+describe("P0.4 — convention passive de campagne", () => {
+  const mono = { productId: "BTC-USD" };
+  const products = [mono, { productId: "ETH-USD" }];
+  const multi = { products, portfolioRisk: { maxGrossExposure: 20_000, maxDailyLoss: 1_000 } };
+  const deferred = {
+    passiveExecution: "NEXT_PRIMARY_CLOSE",
+    executionStyle: "LIMIT_PASSIVE",
+    strategyOptions: { positionAware: true },
+    timeframe: "FIVE_MINUTE",
+  };
+  const { parseMultiProductAgentConfiguration, projectProductSlotConfiguration } = configurationModule;
+
+  it.each([{}, { passiveExecution: "IMMEDIATE" }, deferred])(
+    "préserve la forme mono, N=1, chaque projection et le round-trip JSON : %j",
+    (options) => {
+      const single = parseAgentConfiguration({ ...mono, ...options });
+      const portfolio = parseMultiProductAgentConfiguration({ ...multi, ...options });
+      if (!single.ok || !portfolio.ok) throw new Error("configuration refusée");
+      for (const config of [single.value, portfolio.value]) {
+        expect(Object.hasOwn(config, "passiveExecution")).toBe("passiveExecution" in options);
+        if ("passiveExecution" in options) expect(config.passiveExecution).toBe(options.passiveExecution);
+      }
+      expect(parseAgentConfiguration({ products: [mono], ...options })).toStrictEqual(single);
+      expect(parseAgentConfiguration(JSON.parse(JSON.stringify(single.value)))).toStrictEqual(single);
+      expect(parseMultiProductAgentConfiguration(JSON.parse(JSON.stringify(portfolio.value)))).toStrictEqual(portfolio);
+      for (const { productId } of portfolio.value.products) {
+        expect(projectProductSlotConfiguration(portfolio.value, productId)).toStrictEqual(
+          parseAgentConfiguration({ productId, ...options }),
+        );
+      }
+    },
+  );
+
+  it.each([
+    { passiveExecution: null },
+    { passiveExecution: "UNKNOWN" },
+    { executionMode: "live" },
+    { executionMode: "perp" },
+    { executionStyle: "MARKET" },
+    { executionStyle: undefined },
+    { timeframe: "ONE_MINUTE" },
+    { strategyOptions: undefined },
+    { strategyOptions: { positionAware: false } },
+    { strategyIds: ["target-exposure"] },
+    { protectiveExit: { mode: "BRACKET" } },
+    { fundingRates: [] },
+    { paperSignalPolicy: { enabled: false } },
+  ])("refuse sans repli mono et multi : %j", (invalid) => {
+    const expected = { ok: false, error: { code: "INVALID_CONFIGURATION" } };
+    const options = { ...deferred, ...invalid };
+    expect(parseAgentConfiguration({ ...mono, ...options })).toEqual(expected);
+    expect(parseAgentConfiguration({ products: [mono], ...options })).toEqual(expected);
+    expect(parseMultiProductAgentConfiguration({ ...multi, ...options })).toEqual(expected);
+  });
+
+  it("refuse une convention concurrente portée par un créneau", () => {
+    expect(parseMultiProductAgentConfiguration({
+      ...multi, ...deferred, products: [{ ...mono, passiveExecution: "IMMEDIATE" }, products[1]],
+    })).toEqual({ ok: false, error: { code: "INVALID_CONFIGURATION" } });
+  });
+});
+
 describe("parseAgentConfiguration", () => {
   it("defaults to the legacy strategy set without funding-trend (dao #27, opt-in)", () => {
     const result = parseAgentConfiguration({ productId: "BTC-USD" });

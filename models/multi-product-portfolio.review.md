@@ -137,3 +137,10 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**.
 
 - [x] La tolérance `1e-12` sur `projectedQuantity` dans `admissible` préserve strictement INV-P1 et INV-P2 : seule une poussière numérique d'annulation flottante (`<= 1e-12`) est assimilée à `0` ; toute inversion économique réelle (`> 1e-12`) demeure bloquée sous plafond dépassé.
 - [x] La remise à l'heure UTC des `dailyPnl` par créneau avant l'itération `runPortfolio` garantit que la somme consolidée `Σ_p dailyPnl_p` reflète exclusivement la journée UTC courante dès `00:00 UTC`.
+
+## Revue de l’amendement du 2026-12-19 — P0.4
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** (avis technique subordonné à la validation humaine du [lot P0.4](paper-passive-order.review.md)).
+
+- INV-P1 : le maximum évite de compter deux fois le produit ; une réduction en attente ne finance pas une entrée concurrente.
+- PR4 : exiger la reconstruction avant la première proposition de risque. Une observation périmée ne peut justifier de capacité supplémentaire.

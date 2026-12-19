@@ -6,6 +6,7 @@ import {
 } from "../src/configuration.js";
 import { createTradingMachineSession } from "../src/machine-session.js";
 import {
+  carryPaperProductRuntime,
   createPortfolioMachineSession,
   initialProductRuntime,
   proposePortfolioRisk,
@@ -303,6 +304,33 @@ describe("portfolioIsEnabled (INV-P3)", () => {
 });
 
 describe("resolveRestoredPortfolioSession", () => {
+  it("restaure la convention et la révision durable sans les perdre à la reprise", () => {
+    const session = validSession();
+    const configuration = {
+      ...session.configuration,
+      timeframe: "FIVE_MINUTE",
+      strategyOptions: { positionAware: true },
+      executionStyle: "LIMIT_PASSIVE",
+      passiveExecution: "NEXT_PRIMARY_CLOSE",
+    };
+    const snapshot = JSON.parse(JSON.stringify({ ...session, configuration }));
+    snapshot.products["AAA-USD"].paperRevision = 7;
+    const restored = resolveRestoredPortfolioSession(snapshot);
+    if (!restored.ok) throw new Error("session refusée");
+    expect(restored.session.configuration.passiveExecution).toBe("NEXT_PRIMARY_CLOSE");
+    const runtime = restored.session.products["AAA-USD"]!;
+    expect(carryPaperProductRuntime(runtime, startedProductMachine()).paperRevision).toBe(7);
+    expect(restored.session.products["BBB-USD"]).not.toHaveProperty("paperRevision");
+    for (const invalid of [{ passiveExecution: "INVALID" }, { executionStyle: "MARKET" }]) {
+      expect(resolveRestoredPortfolioSession({ ...snapshot, configuration: { ...configuration, ...invalid } }))
+        .toEqual({ ok: false, reason: "INVALID_PORTFOLIO_SNAPSHOT" });
+    }
+    for (const revision of [-1, 1.5, null, Number.MAX_SAFE_INTEGER + 1]) {
+      snapshot.products["AAA-USD"].paperRevision = revision;
+      expect(resolveRestoredPortfolioSession(snapshot).ok).toBe(false);
+    }
+  });
+
   it("normalise les admissions legacy/incohérentes sans inventer de décision", () => {
     const session = structuredClone(validSession());
     Reflect.deleteProperty(session.products["AAA-USD"]!.machine.context, "marketAdmission");

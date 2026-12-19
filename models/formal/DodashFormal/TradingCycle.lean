@@ -45,6 +45,8 @@ inductive CycleOutcome where
   | RUNNING
   | NO_ACTION
   | RISK_REJECTED
+  | ORDER_PENDING
+  | ORDER_EXPIRED
   | ORDER_CONFIRMED
   | ORDER_REJECTED
   | CANCELLED
@@ -72,6 +74,8 @@ inductive WorkflowErrorCode where
   | PERMISSION_REVOKED
   | DUPLICATE_ALARM
   | STALE_MARKET_DATA
+  | MISSING_EXECUTION_CANDLE
+  | INVALID_EXECUTION_CANDLE
   | RATE_LIMITED
   | MARKET_SOURCES_EXHAUSTED
   | NETWORK_UNAVAILABLE
@@ -180,6 +184,9 @@ inductive Event where
   | ALARM_FIRED (cycleId : String) (triggeredAt : Int)
   | ACCOUNT_RECONCILED (snapshotId : String)
   | ACCOUNT_RECONCILIATION_FAILED (error : WorkflowError)
+  | LIMIT_ACCEPTED (clientOrderId : String)
+  | PASSIVE_WAIT
+  | PRIOR_STOP_REQUIRED (decisionId snapshotId : String) (candleClosedAt evaluatedAt : Int)
   | MARKET_DATA_READY (snapshotId : String) (candleClosedAt : Int) (evaluatedAt : Int)
   | MARKET_DATA_FAILED (error : WorkflowError)
   | INDICATORS_COMPUTED (indicatorsId : String)
@@ -485,6 +492,41 @@ def stepReconcilingAccount (ctx : Context) (ev : Event) : Machine :=
       { state := .persisting, ctx := { ctx with lastError := some err, outcome := .FAILED } }
   | _ => rootFallback .reconcilingAccount ctx ev
 
+def stepMarketAdmission (ctx : Context) (snapshotId : String) (candleClosedAt evaluatedAt : Int)
+    (stopId : Option String) : Machine :=
+  if isFreshMarketData ctx candleClosedAt evaluatedAt then
+    { state := if stopId.isSome then .checkingRisk else .computingIndicators
+      ctx := {
+        ctx with
+        decisionId := stopId.orElse (fun _ => ctx.decisionId)
+        marketSnapshotId := some snapshotId
+        marketAdmission := some {
+          cycleId := ctx.cycleId.getD ""
+          candleClosedAt := candleClosedAt
+          evaluatedAt := evaluatedAt
+        }
+        lastDecisionCandleClosedAt := some (max candleClosedAt (ctx.lastDecisionCandleClosedAt.getD candleClosedAt))
+        attempts := { ctx.attempts with marketData := 0 }
+      } }
+  else if decide (ctx.attempts.marketData < ctx.retryLimits.marketData) then
+    { state := .retryingMarketData
+      ctx := {
+        ctx with
+        lastError := some staleMarketError
+        attempts := { ctx.attempts with marketData := ctx.attempts.marketData + 1 }
+      } }
+  else
+    { state := .persisting
+      ctx := {
+        ctx with
+        lastError := some staleMarketError
+        attempts := { ctx.attempts with marketData := ctx.attempts.marketData + 1 }
+        outcome := .NO_ACTION
+      } }
+
+def settlementFailed (err : WorkflowError) : Bool :=
+  err.code == .INVALID_EXECUTION_CANDLE || err.code == .PERSISTENCE_FAILURE
+
 def stepFetchingMarketData (ctx : Context) (ev : Event) : Machine :=
   match ev with
   | .MARKET_DATA_READY snapshotId candleClosedAt evaluatedAt =>
@@ -496,36 +538,13 @@ def stepFetchingMarketData (ctx : Context) (ev : Event) : Machine :=
           attempts := { ctx.attempts with marketData := 0 }
           outcome := .NO_ACTION
         } }
-    else if isFreshMarketData ctx candleClosedAt evaluatedAt then
-      { state := .computingIndicators
-        ctx := {
-          ctx with
-          marketSnapshotId := some snapshotId
-          marketAdmission := some {
-            cycleId := ctx.cycleId.getD ""
-            candleClosedAt := candleClosedAt
-            evaluatedAt := evaluatedAt
-          }
-          lastDecisionCandleClosedAt := some candleClosedAt
-          attempts := { ctx.attempts with marketData := 0 }
-        } }
-    else if decide (ctx.attempts.marketData < ctx.retryLimits.marketData) then
-      { state := .retryingMarketData
-        ctx := {
-          ctx with
-          lastError := some staleMarketError
-          attempts := { ctx.attempts with marketData := ctx.attempts.marketData + 1 }
-        } }
-    else
-      { state := .persisting
-        ctx := {
-          ctx with
-          lastError := some staleMarketError
-          attempts := { ctx.attempts with marketData := ctx.attempts.marketData + 1 }
-          outcome := .NO_ACTION
-        } }
+    else stepMarketAdmission ctx snapshotId candleClosedAt evaluatedAt none
+  | .PRIOR_STOP_REQUIRED did sid candle evalAt =>
+    stepMarketAdmission ctx sid candle evalAt (some did)
+  | .PASSIVE_WAIT => { state := .persisting, ctx := { ctx with outcome := .NO_ACTION } }
+  | .PAPER_PROTECTION_UPDATED => { state := .fetchingMarketData, ctx := ctx }
   | .MARKET_DATA_FAILED err =>
-    if err.retryable && decide (ctx.attempts.marketData < ctx.retryLimits.marketData) then
+    if !settlementFailed err && err.retryable && decide (ctx.attempts.marketData < ctx.retryLimits.marketData) then
       { state := .retryingMarketData
         ctx := {
           ctx with
@@ -533,7 +552,13 @@ def stepFetchingMarketData (ctx : Context) (ev : Event) : Machine :=
           attempts := { ctx.attempts with marketData := ctx.attempts.marketData + 1 }
         } }
     else
-      { state := .persisting, ctx := { ctx with lastError := some err, outcome := .FAILED } }
+      let terminal := settlementFailed err || err.code == .MISSING_EXECUTION_CANDLE
+      { state := .persisting
+        ctx := { ctx with
+          lastError := some err
+          outcome := .FAILED
+          terminalFailure := terminal || ctx.terminalFailure
+          orderMayBeInFlight := !terminal && ctx.orderMayBeInFlight } }
   | _ => rootFallback .fetchingMarketData ctx ev
 
 def stepComputingIndicators (ctx : Context) (ev : Event) : Machine :=
@@ -623,8 +648,19 @@ def stepAuthorizing (ctx : Context) (ev : Event) : Machine :=
       { state := .persisting, ctx := { ctx with lastError := some err, outcome := .FAILED } }
   | _ => rootFallback .authorizing ctx ev
 
+def acceptLimit (state : State) (ctx : Context) (cid : String) : Machine :=
+  if ctx.clientOrderId == some cid then
+    { state := .persisting
+      ctx := { ctx with
+        outcome := .ORDER_PENDING
+        orderMayBeInFlight := false
+        exchangeOrderId := none
+        authorizationExpiresAt := none } }
+  else { state, ctx }
+
 def stepSubmittingOrder (ctx : Context) (ev : Event) : Machine :=
   match ev with
+  | .LIMIT_ACCEPTED cid => acceptLimit .submittingOrder ctx cid
   | .PAPER_PROTECTION_UPDATED => { state := .submittingOrder, ctx := ctx }
   | .ORDER_CONFIRMED exchangeOrderId =>
     { state := .persisting
@@ -671,6 +707,7 @@ def stepSubmittingOrder (ctx : Context) (ev : Event) : Machine :=
 
 def stepReconcilingOrder (ctx : Context) (ev : Event) : Machine :=
   match ev with
+  | .LIMIT_ACCEPTED cid => acceptLimit .reconcilingOrder ctx cid
   | .PAPER_PROTECTION_UPDATED => { state := .reconcilingOrder, ctx := ctx }
   | .ORDER_RECONCILED exchangeOrderId =>
     let outcome : CycleOutcome :=
@@ -735,6 +772,8 @@ def stepPersisting (ctx : Context) (ev : Event) : Machine :=
   | .PERSIST_SUCCEEDED =>
     if ctx.terminalFailure then
       { state := .failed, ctx := ctx }
+    else if ctx.outcome == .ORDER_PENDING && ctx.shutdownMode != .none then
+      { state := .cancelling, ctx := ctx }
     else if ctx.shutdownMode == .stop then
       { state := .stopped, ctx := ctx }
     else if ctx.shutdownMode == .killSwitch && !ctx.killCompleted then
@@ -955,6 +994,32 @@ theorem initMachine_safe (input : MachineInput) : SafeMachine (initMachine input
   simp [initMachine, initContext, SafeMachine, SafeCore,
     isPostMarketState, isPostRiskState, isPostIntentState, hasAlwaysCancelGuard]
 
+private theorem stepMarketAdmission_safe (ctx : Context) (snap : String) (candle evalAt : Int)
+    (stopId : Option String) :
+    let m := stepMarketAdmission ctx snap candle evalAt stopId
+    m.ctx.shutdownMode = .none → SafeCore m := by
+  dsimp only [stepMarketAdmission]
+  by_cases hfresh : isFreshMarketData ctx candle evalAt = true
+  · simp only [hfresh, ↓reduceIte]
+    intro _
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · intro _
+      unfold isFreshMarketData at hfresh
+      cases htrig : ctx.triggeredAt with
+      | none => simp [htrig] at hfresh
+      | some trig =>
+        simp only [htrig, Bool.and_eq_true, decide_eq_true_eq] at hfresh
+        rcases hfresh with ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩
+        dsimp only [ValidAdmissionInContext]
+        refine ⟨trig, { cycleId := ctx.cycleId.getD "", candleClosedAt := candle, evaluatedAt := evalAt },
+          rfl, rfl, h1, h2, h3, h4, h5⟩
+    · cases stopId <;> simp [isPostRiskState]
+    · cases stopId <;> simp [isPostIntentState]
+    · cases stopId <;> simp
+  · simp only [hfresh, Bool.false_eq_true, ↓reduceIte]
+    by_cases hret : decide (ctx.attempts.marketData < ctx.retryLimits.marketData) = true <;>
+      simp [hret, SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
+
 /-- Toute transition `step` préserve `SafeMachine`. -/
 theorem step_preserves_safe (m : Machine) (ev : Event) (hsafe : SafeMachine m) :
     SafeMachine (step m ev) := by
@@ -1023,28 +1088,13 @@ theorem step_preserves_safe (m : Machine) (ev : Event) (hsafe : SafeMachine m) :
       by_cases hdup : isDuplicateDecisionCandle ctx candle = true
       · simp [hdup, SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
       · simp only [hdup, Bool.false_eq_true, ↓reduceIte]
-        by_cases hfresh : isFreshMarketData ctx candle evalAt = true
-        · simp only [hfresh, ↓reduceIte]
-          intro _
-          refine ⟨?_, ?_, ?_, ?_⟩
-          · intro _
-            unfold isFreshMarketData at hfresh
-            cases htrig : ctx.triggeredAt with
-            | none => simp [htrig] at hfresh
-            | some trig =>
-              simp only [htrig, Bool.and_eq_true, decide_eq_true_eq] at hfresh
-              rcases hfresh with ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩
-              dsimp only [ValidAdmissionInContext]
-              refine ⟨trig, { cycleId := ctx.cycleId.getD "", candleClosedAt := candle, evaluatedAt := evalAt },
-                rfl, rfl, h1, h2, h3, h4, h5⟩
-          · simp [isPostRiskState]
-          · simp [isPostIntentState]
-          · simp
-        · simp only [hfresh, Bool.false_eq_true, ↓reduceIte]
-          by_cases hret : decide (ctx.attempts.marketData < ctx.retryLimits.marketData) = true <;>
-            simp [hret, SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
+        exact stepMarketAdmission_safe ctx snap candle evalAt none
+    | PRIOR_STOP_REQUIRED did snap candle evalAt =>
+      exact stepMarketAdmission_safe ctx snap candle evalAt (some did)
+    | PASSIVE_WAIT | PAPER_PROTECTION_UPDATED =>
+      simp [SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
     | MARKET_DATA_FAILED err =>
-      by_cases h : (err.retryable && decide (ctx.attempts.marketData < ctx.retryLimits.marketData)) = true <;>
+      by_cases h : (!settlementFailed err && err.retryable && decide (ctx.attempts.marketData < ctx.retryLimits.marketData)) = true <;>
         simp [h, SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
     | _ =>
       exact rootFallback_safeCore_when_no_shutdown .fetchingMarketData ctx _ hcore
@@ -1180,6 +1230,11 @@ theorem step_preserves_safe (m : Machine) (ev : Event) (hsafe : SafeMachine m) :
   | submittingOrder =>
     dsimp only [rawStep, stepSubmittingOrder]
     cases ev with
+    | LIMIT_ACCEPTED cid =>
+      by_cases h : (ctx.clientOrderId == some cid) = true
+      · simp [acceptLimit, h, SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
+      · simp only [acceptLimit, h, Bool.false_eq_true, ↓reduceIte]
+        exact fun _ => hcore
     | PAPER_PROTECTION_UPDATED =>
       intro _
       exact hcore
@@ -1218,6 +1273,11 @@ theorem step_preserves_safe (m : Machine) (ev : Event) (hsafe : SafeMachine m) :
   | reconcilingOrder =>
     dsimp only [rawStep, stepReconcilingOrder]
     cases ev with
+    | LIMIT_ACCEPTED cid =>
+      by_cases h : (ctx.clientOrderId == some cid) = true
+      · simp [acceptLimit, h, SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
+      · simp only [acceptLimit, h, Bool.false_eq_true, ↓reduceIte]
+        exact fun _ => hcore
     | PAPER_PROTECTION_UPDATED =>
       simp [SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
     | ORDER_RECONCILED exId =>
@@ -1252,19 +1312,8 @@ theorem step_preserves_safe (m : Machine) (ev : Event) (hsafe : SafeMachine m) :
     dsimp only [rawStep, stepPersisting]
     cases ev with
     | PERSIST_SUCCEEDED =>
-      by_cases htf : ctx.terminalFailure = true
-      · simp [htf, SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
-      · simp only [htf, Bool.false_eq_true, ↓reduceIte]
-        by_cases hstop : (ctx.shutdownMode == .stop) = true
-        · simp [hstop, SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
-        · simp only [hstop, Bool.false_eq_true, ↓reduceIte]
-          by_cases hkill : (ctx.shutdownMode == .killSwitch && !ctx.killCompleted) = true
-          · simp [hkill, SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
-          · simp only [hkill, Bool.false_eq_true, ↓reduceIte]
-            by_cases hhalt : ((ctx.shutdownMode == .killSwitch && ctx.killCompleted) ||
-                ctx.shutdownMode == .permissionRevoked) = true
-            · simp [hhalt, SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
-            · simp [hhalt, SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
+      repeat' split
+      all_goals simp [SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]
     | PERSIST_FAILED err =>
       by_cases h : (err.retryable && decide (ctx.attempts.persistence < ctx.retryLimits.persistence)) = true <;>
         simp [h, SafeCore, isPostMarketState, isPostRiskState, isPostIntentState]

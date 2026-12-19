@@ -3,6 +3,3252 @@
   "toolchain": "leanprover/lean4:v4.36.0",
   "tradingCycleVectors": [
     {
+      "id": "passive-accept-then-wait",
+      "input": {
+        "agentId": "agent-formal",
+        "maxMarketStalenessMs": 90000,
+        "lastDecisionCandleClosedAt": null,
+        "retryLimits": {
+          "schedule": 3,
+          "marketData": 3,
+          "authorization": 2,
+          "execution": 1,
+          "reconciliation": 4,
+          "persistence": 5
+        }
+      },
+      "steps": [
+        {
+          "event": {
+            "type": "START_REQUESTED",
+            "permissions": {
+              "canControl": true,
+              "canTrade": true
+            }
+          },
+          "expected": {
+            "state": "scheduling",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "SCHEDULE_SUCCEEDED",
+            "nextWakeAt": 1000
+          },
+          "expected": {
+            "state": "waiting",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ALARM_FIRED",
+            "cycleId": "cycle-1",
+            "triggeredAt": 1000
+          },
+          "expected": {
+            "state": "reconcilingAccount",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ACCOUNT_RECONCILED",
+            "snapshotId": "acc-1"
+          },
+          "expected": {
+            "state": "fetchingMarketData",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "MARKET_DATA_READY",
+            "snapshotId": "mkt-1",
+            "candleClosedAt": 990,
+            "evaluatedAt": 1010
+          },
+          "expected": {
+            "state": "computingIndicators",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "INDICATORS_COMPUTED",
+            "indicatorsId": "ind-1"
+          },
+          "expected": {
+            "state": "evaluatingStrategies",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "STRATEGIES_EVALUATED",
+            "signalsId": "sig-1"
+          },
+          "expected": {
+            "state": "allocating",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ALLOCATION_COMPLETED",
+            "decisionId": "dec-1",
+            "orderCount": 1
+          },
+          "expected": {
+            "state": "checkingRisk",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "RISK_APPROVED"
+          },
+          "expected": {
+            "state": "persistingOrderIntent",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ORDER_INTENT_PERSISTED",
+            "clientOrderId": "cid-1"
+          },
+          "expected": {
+            "state": "authorizing",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "AUTHORIZATION_READY",
+            "expiresAt": 121010,
+            "issuedAt": 1010
+          },
+          "expected": {
+            "state": "submittingOrder",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": true,
+            "authorizationExpiresAt": 121010,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "LIMIT_ACCEPTED",
+            "clientOrderId": "other"
+          },
+          "expected": {
+            "state": "submittingOrder",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": true,
+            "authorizationExpiresAt": 121010,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "LIMIT_ACCEPTED",
+            "clientOrderId": "cid-1"
+          },
+          "expected": {
+            "state": "persisting",
+            "outcome": "ORDER_PENDING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PERSIST_SUCCEEDED"
+          },
+          "expected": {
+            "state": "scheduling",
+            "outcome": "ORDER_PENDING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "SCHEDULE_SUCCEEDED",
+            "nextWakeAt": 2000
+          },
+          "expected": {
+            "state": "waiting",
+            "outcome": "ORDER_PENDING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ALARM_FIRED",
+            "cycleId": "cycle-2",
+            "triggeredAt": 2000
+          },
+          "expected": {
+            "state": "reconcilingAccount",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-2",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ACCOUNT_RECONCILED",
+            "snapshotId": "acc-2"
+          },
+          "expected": {
+            "state": "fetchingMarketData",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-2",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PASSIVE_WAIT"
+          },
+          "expected": {
+            "state": "persisting",
+            "outcome": "NO_ACTION",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-2",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PERSIST_SUCCEEDED"
+          },
+          "expected": {
+            "state": "scheduling",
+            "outcome": "NO_ACTION",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-2",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "passive-reconcile-lost-response-stop",
+      "input": {
+        "agentId": "agent-formal",
+        "maxMarketStalenessMs": 90000,
+        "lastDecisionCandleClosedAt": null,
+        "retryLimits": {
+          "schedule": 3,
+          "marketData": 3,
+          "authorization": 2,
+          "execution": 1,
+          "reconciliation": 4,
+          "persistence": 5
+        }
+      },
+      "steps": [
+        {
+          "event": {
+            "type": "START_REQUESTED",
+            "permissions": {
+              "canControl": true,
+              "canTrade": true
+            }
+          },
+          "expected": {
+            "state": "scheduling",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "SCHEDULE_SUCCEEDED",
+            "nextWakeAt": 1000
+          },
+          "expected": {
+            "state": "waiting",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ALARM_FIRED",
+            "cycleId": "cycle-1",
+            "triggeredAt": 1000
+          },
+          "expected": {
+            "state": "reconcilingAccount",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ACCOUNT_RECONCILED",
+            "snapshotId": "acc-1"
+          },
+          "expected": {
+            "state": "fetchingMarketData",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "MARKET_DATA_READY",
+            "snapshotId": "mkt-1",
+            "candleClosedAt": 990,
+            "evaluatedAt": 1010
+          },
+          "expected": {
+            "state": "computingIndicators",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "INDICATORS_COMPUTED",
+            "indicatorsId": "ind-1"
+          },
+          "expected": {
+            "state": "evaluatingStrategies",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "STRATEGIES_EVALUATED",
+            "signalsId": "sig-1"
+          },
+          "expected": {
+            "state": "allocating",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ALLOCATION_COMPLETED",
+            "decisionId": "dec-1",
+            "orderCount": 1
+          },
+          "expected": {
+            "state": "checkingRisk",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "RISK_APPROVED"
+          },
+          "expected": {
+            "state": "persistingOrderIntent",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ORDER_INTENT_PERSISTED",
+            "clientOrderId": "cid-1"
+          },
+          "expected": {
+            "state": "authorizing",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "AUTHORIZATION_READY",
+            "expiresAt": 121010,
+            "issuedAt": 1010
+          },
+          "expected": {
+            "state": "submittingOrder",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": true,
+            "authorizationExpiresAt": 121010,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ORDER_OUTCOME_UNKNOWN",
+            "error": {
+              "phase": "execution",
+              "code": "ORDER_OUTCOME_UNKNOWN",
+              "retryable": false
+            }
+          },
+          "expected": {
+            "state": "reconcilingOrder",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": true,
+            "authorizationExpiresAt": 121010,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "execution",
+              "code": "ORDER_OUTCOME_UNKNOWN",
+              "retryable": false
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "LIMIT_ACCEPTED",
+            "clientOrderId": "cid-1"
+          },
+          "expected": {
+            "state": "persisting",
+            "outcome": "ORDER_PENDING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "execution",
+              "code": "ORDER_OUTCOME_UNKNOWN",
+              "retryable": false
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "STOP_REQUESTED",
+            "permissions": {
+              "canControl": true,
+              "canTrade": true
+            }
+          },
+          "expected": {
+            "state": "persisting",
+            "outcome": "ORDER_PENDING",
+            "shutdownMode": "stop",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "execution",
+              "code": "ORDER_OUTCOME_UNKNOWN",
+              "retryable": false
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PERSIST_SUCCEEDED"
+          },
+          "expected": {
+            "state": "cancelling",
+            "outcome": "ORDER_PENDING",
+            "shutdownMode": "stop",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "execution",
+              "code": "ORDER_OUTCOME_UNKNOWN",
+              "retryable": false
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "EFFECT_CANCELLED"
+          },
+          "expected": {
+            "state": "persisting",
+            "outcome": "CANCELLED",
+            "shutdownMode": "stop",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "execution",
+              "code": "ORDER_OUTCOME_UNKNOWN",
+              "retryable": false
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PERSIST_SUCCEEDED"
+          },
+          "expected": {
+            "state": "stopped",
+            "outcome": "CANCELLED",
+            "shutdownMode": "stop",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "execution",
+              "code": "ORDER_OUTCOME_UNKNOWN",
+              "retryable": false
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "passive-revoked-during-submission",
+      "input": {
+        "agentId": "agent-formal",
+        "maxMarketStalenessMs": 90000,
+        "lastDecisionCandleClosedAt": null,
+        "retryLimits": {
+          "schedule": 3,
+          "marketData": 3,
+          "authorization": 2,
+          "execution": 1,
+          "reconciliation": 4,
+          "persistence": 5
+        }
+      },
+      "steps": [
+        {
+          "event": {
+            "type": "START_REQUESTED",
+            "permissions": {
+              "canControl": true,
+              "canTrade": true
+            }
+          },
+          "expected": {
+            "state": "scheduling",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "SCHEDULE_SUCCEEDED",
+            "nextWakeAt": 1000
+          },
+          "expected": {
+            "state": "waiting",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ALARM_FIRED",
+            "cycleId": "cycle-1",
+            "triggeredAt": 1000
+          },
+          "expected": {
+            "state": "reconcilingAccount",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ACCOUNT_RECONCILED",
+            "snapshotId": "acc-1"
+          },
+          "expected": {
+            "state": "fetchingMarketData",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "MARKET_DATA_READY",
+            "snapshotId": "mkt-1",
+            "candleClosedAt": 990,
+            "evaluatedAt": 1010
+          },
+          "expected": {
+            "state": "computingIndicators",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "INDICATORS_COMPUTED",
+            "indicatorsId": "ind-1"
+          },
+          "expected": {
+            "state": "evaluatingStrategies",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "STRATEGIES_EVALUATED",
+            "signalsId": "sig-1"
+          },
+          "expected": {
+            "state": "allocating",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ALLOCATION_COMPLETED",
+            "decisionId": "dec-1",
+            "orderCount": 1
+          },
+          "expected": {
+            "state": "checkingRisk",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "RISK_APPROVED"
+          },
+          "expected": {
+            "state": "persistingOrderIntent",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ORDER_INTENT_PERSISTED",
+            "clientOrderId": "cid-1"
+          },
+          "expected": {
+            "state": "authorizing",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "AUTHORIZATION_READY",
+            "expiresAt": 121010,
+            "issuedAt": 1010
+          },
+          "expected": {
+            "state": "submittingOrder",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": true,
+            "authorizationExpiresAt": 121010,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PERMISSION_REVOKED"
+          },
+          "expected": {
+            "state": "reconcilingOrder",
+            "outcome": "RUNNING",
+            "shutdownMode": "permission-revoked",
+            "canControl": true,
+            "canTrade": false,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": true,
+            "authorizationExpiresAt": 121010,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "execution",
+              "code": "PERMISSION_REVOKED",
+              "retryable": false
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "LIMIT_ACCEPTED",
+            "clientOrderId": "cid-1"
+          },
+          "expected": {
+            "state": "persisting",
+            "outcome": "ORDER_PENDING",
+            "shutdownMode": "permission-revoked",
+            "canControl": true,
+            "canTrade": false,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "execution",
+              "code": "PERMISSION_REVOKED",
+              "retryable": false
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PERSIST_SUCCEEDED"
+          },
+          "expected": {
+            "state": "cancelling",
+            "outcome": "ORDER_PENDING",
+            "shutdownMode": "permission-revoked",
+            "canControl": true,
+            "canTrade": false,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "execution",
+              "code": "PERMISSION_REVOKED",
+              "retryable": false
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "EFFECT_CANCELLED"
+          },
+          "expected": {
+            "state": "persisting",
+            "outcome": "CANCELLED",
+            "shutdownMode": "permission-revoked",
+            "canControl": true,
+            "canTrade": false,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "execution",
+              "code": "PERMISSION_REVOKED",
+              "retryable": false
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PERSIST_SUCCEEDED"
+          },
+          "expected": {
+            "state": "halted",
+            "outcome": "CANCELLED",
+            "shutdownMode": "permission-revoked",
+            "canControl": true,
+            "canTrade": false,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": "cid-1",
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "execution",
+              "code": "PERMISSION_REVOKED",
+              "retryable": false
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "passive-prior-stop-after-retry",
+      "input": {
+        "agentId": "agent-formal",
+        "maxMarketStalenessMs": 90000,
+        "lastDecisionCandleClosedAt": 990,
+        "retryLimits": {
+          "schedule": 3,
+          "marketData": 3,
+          "authorization": 2,
+          "execution": 1,
+          "reconciliation": 4,
+          "persistence": 5
+        }
+      },
+      "steps": [
+        {
+          "event": {
+            "type": "START_REQUESTED",
+            "permissions": {
+              "canControl": true,
+              "canTrade": true
+            }
+          },
+          "expected": {
+            "state": "scheduling",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "SCHEDULE_SUCCEEDED",
+            "nextWakeAt": 1000
+          },
+          "expected": {
+            "state": "waiting",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ALARM_FIRED",
+            "cycleId": "cycle-1",
+            "triggeredAt": 1000
+          },
+          "expected": {
+            "state": "reconcilingAccount",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ACCOUNT_RECONCILED",
+            "snapshotId": "acc-1"
+          },
+          "expected": {
+            "state": "fetchingMarketData",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "MARKET_DATA_FAILED",
+            "error": {
+              "phase": "market-data",
+              "code": "MISSING_EXECUTION_CANDLE",
+              "retryable": true
+            }
+          },
+          "expected": {
+            "state": "retryingMarketData",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "market-data",
+              "code": "MISSING_EXECUTION_CANDLE",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 1,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "RETRY_TIMER_ELAPSED"
+          },
+          "expected": {
+            "state": "fetchingMarketData",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "market-data",
+              "code": "MISSING_EXECUTION_CANDLE",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 1,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PAPER_PROTECTION_UPDATED",
+            "protection": null
+          },
+          "expected": {
+            "state": "fetchingMarketData",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "market-data",
+              "code": "MISSING_EXECUTION_CANDLE",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 1,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PRIOR_STOP_REQUIRED",
+            "decisionId": "reduce-1",
+            "snapshotId": "market",
+            "candleClosedAt": 990,
+            "evaluatedAt": 1010
+          },
+          "expected": {
+            "state": "checkingRisk",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "market-data",
+              "code": "MISSING_EXECUTION_CANDLE",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "RISK_REJECTED"
+          },
+          "expected": {
+            "state": "persisting",
+            "outcome": "RISK_REJECTED",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "market-data",
+              "code": "MISSING_EXECUTION_CANDLE",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PERSIST_SUCCEEDED"
+          },
+          "expected": {
+            "state": "scheduling",
+            "outcome": "RISK_REJECTED",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": {
+              "cycleId": "cycle-1",
+              "candleClosedAt": 990,
+              "evaluatedAt": 1010
+            },
+            "lastDecisionCandleClosedAt": 990,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "market-data",
+              "code": "MISSING_EXECUTION_CANDLE",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "passive-prior-stop-stale",
+      "input": {
+        "agentId": "agent-formal",
+        "maxMarketStalenessMs": 90000,
+        "lastDecisionCandleClosedAt": null,
+        "retryLimits": {
+          "schedule": 3,
+          "marketData": 0,
+          "authorization": 2,
+          "execution": 1,
+          "reconciliation": 4,
+          "persistence": 5
+        }
+      },
+      "steps": [
+        {
+          "event": {
+            "type": "START_REQUESTED",
+            "permissions": {
+              "canControl": true,
+              "canTrade": true
+            }
+          },
+          "expected": {
+            "state": "scheduling",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "SCHEDULE_SUCCEEDED",
+            "nextWakeAt": 1000
+          },
+          "expected": {
+            "state": "waiting",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ALARM_FIRED",
+            "cycleId": "cycle-1",
+            "triggeredAt": 1000
+          },
+          "expected": {
+            "state": "reconcilingAccount",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ACCOUNT_RECONCILED",
+            "snapshotId": "acc-1"
+          },
+          "expected": {
+            "state": "fetchingMarketData",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PRIOR_STOP_REQUIRED",
+            "decisionId": "reduce-1",
+            "snapshotId": "market",
+            "candleClosedAt": 990,
+            "evaluatedAt": 999999
+          },
+          "expected": {
+            "state": "persisting",
+            "outcome": "NO_ACTION",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "market-data",
+              "code": "STALE_MARKET_DATA",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 1,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "passive-missing-candle-terminal",
+      "input": {
+        "agentId": "agent-formal",
+        "maxMarketStalenessMs": 90000,
+        "lastDecisionCandleClosedAt": null,
+        "retryLimits": {
+          "schedule": 3,
+          "marketData": 1,
+          "authorization": 2,
+          "execution": 1,
+          "reconciliation": 4,
+          "persistence": 5
+        }
+      },
+      "steps": [
+        {
+          "event": {
+            "type": "START_REQUESTED",
+            "permissions": {
+              "canControl": true,
+              "canTrade": true
+            }
+          },
+          "expected": {
+            "state": "scheduling",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "SCHEDULE_SUCCEEDED",
+            "nextWakeAt": 1000
+          },
+          "expected": {
+            "state": "waiting",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ALARM_FIRED",
+            "cycleId": "cycle-1",
+            "triggeredAt": 1000
+          },
+          "expected": {
+            "state": "reconcilingAccount",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ACCOUNT_RECONCILED",
+            "snapshotId": "acc-1"
+          },
+          "expected": {
+            "state": "fetchingMarketData",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "MARKET_DATA_FAILED",
+            "error": {
+              "phase": "market-data",
+              "code": "MISSING_EXECUTION_CANDLE",
+              "retryable": true
+            }
+          },
+          "expected": {
+            "state": "retryingMarketData",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "market-data",
+              "code": "MISSING_EXECUTION_CANDLE",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 1,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "RETRY_TIMER_ELAPSED"
+          },
+          "expected": {
+            "state": "fetchingMarketData",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": {
+              "phase": "market-data",
+              "code": "MISSING_EXECUTION_CANDLE",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 1,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "MARKET_DATA_FAILED",
+            "error": {
+              "phase": "market-data",
+              "code": "MISSING_EXECUTION_CANDLE",
+              "retryable": true
+            }
+          },
+          "expected": {
+            "state": "persisting",
+            "outcome": "FAILED",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": true,
+            "lastError": {
+              "phase": "market-data",
+              "code": "MISSING_EXECUTION_CANDLE",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 1,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PERSIST_SUCCEEDED"
+          },
+          "expected": {
+            "state": "failed",
+            "outcome": "FAILED",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": true,
+            "lastError": {
+              "phase": "market-data",
+              "code": "MISSING_EXECUTION_CANDLE",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 1,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "passive-invalid-candle-terminal",
+      "input": {
+        "agentId": "agent-formal",
+        "maxMarketStalenessMs": 90000,
+        "lastDecisionCandleClosedAt": null,
+        "retryLimits": {
+          "schedule": 3,
+          "marketData": 3,
+          "authorization": 2,
+          "execution": 1,
+          "reconciliation": 4,
+          "persistence": 5
+        }
+      },
+      "steps": [
+        {
+          "event": {
+            "type": "START_REQUESTED",
+            "permissions": {
+              "canControl": true,
+              "canTrade": true
+            }
+          },
+          "expected": {
+            "state": "scheduling",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "SCHEDULE_SUCCEEDED",
+            "nextWakeAt": 1000
+          },
+          "expected": {
+            "state": "waiting",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ALARM_FIRED",
+            "cycleId": "cycle-1",
+            "triggeredAt": 1000
+          },
+          "expected": {
+            "state": "reconcilingAccount",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ACCOUNT_RECONCILED",
+            "snapshotId": "acc-1"
+          },
+          "expected": {
+            "state": "fetchingMarketData",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "MARKET_DATA_FAILED",
+            "error": {
+              "phase": "market-data",
+              "code": "INVALID_EXECUTION_CANDLE",
+              "retryable": true
+            }
+          },
+          "expected": {
+            "state": "persisting",
+            "outcome": "FAILED",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": true,
+            "lastError": {
+              "phase": "market-data",
+              "code": "INVALID_EXECUTION_CANDLE",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PERSIST_SUCCEEDED"
+          },
+          "expected": {
+            "state": "failed",
+            "outcome": "FAILED",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": true,
+            "lastError": {
+              "phase": "market-data",
+              "code": "INVALID_EXECUTION_CANDLE",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "passive-settlement-storage-terminal",
+      "input": {
+        "agentId": "agent-formal",
+        "maxMarketStalenessMs": 90000,
+        "lastDecisionCandleClosedAt": null,
+        "retryLimits": {
+          "schedule": 3,
+          "marketData": 3,
+          "authorization": 2,
+          "execution": 1,
+          "reconciliation": 4,
+          "persistence": 5
+        }
+      },
+      "steps": [
+        {
+          "event": {
+            "type": "START_REQUESTED",
+            "permissions": {
+              "canControl": true,
+              "canTrade": true
+            }
+          },
+          "expected": {
+            "state": "scheduling",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "SCHEDULE_SUCCEEDED",
+            "nextWakeAt": 1000
+          },
+          "expected": {
+            "state": "waiting",
+            "outcome": "IDLE",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": null,
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ALARM_FIRED",
+            "cycleId": "cycle-1",
+            "triggeredAt": 1000
+          },
+          "expected": {
+            "state": "reconcilingAccount",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "ACCOUNT_RECONCILED",
+            "snapshotId": "acc-1"
+          },
+          "expected": {
+            "state": "fetchingMarketData",
+            "outcome": "RUNNING",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": false,
+            "lastError": null,
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "MARKET_DATA_FAILED",
+            "error": {
+              "phase": "persistence",
+              "code": "PERSISTENCE_FAILURE",
+              "retryable": true
+            }
+          },
+          "expected": {
+            "state": "persisting",
+            "outcome": "FAILED",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": true,
+            "lastError": {
+              "phase": "persistence",
+              "code": "PERSISTENCE_FAILURE",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "PERSIST_SUCCEEDED"
+          },
+          "expected": {
+            "state": "failed",
+            "outcome": "FAILED",
+            "shutdownMode": "none",
+            "canControl": true,
+            "canTrade": true,
+            "cycleId": "cycle-1",
+            "marketAdmission": null,
+            "lastDecisionCandleClosedAt": null,
+            "clientOrderId": null,
+            "exchangeOrderId": null,
+            "orderMayBeInFlight": false,
+            "authorizationExpiresAt": null,
+            "killRequestId": null,
+            "killCompleted": false,
+            "terminalFailure": true,
+            "lastError": {
+              "phase": "persistence",
+              "code": "PERSISTENCE_FAILURE",
+              "retryable": true
+            },
+            "attempts": {
+              "schedule": 0,
+              "marketData": 0,
+              "authorization": 0,
+              "execution": 0,
+              "reconciliation": 0,
+              "persistence": 0
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": "nominal-order-confirmed-and-duplicate-candle-skipped",
       "input": {
         "agentId": "agent-formal",

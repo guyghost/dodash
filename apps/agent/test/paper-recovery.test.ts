@@ -30,7 +30,7 @@ interface RecoveryOptions {
 	readonly interruptAfterCommit?: boolean;
 	readonly newOrder?: boolean;
 	readonly reject?: "quote unavailable" | "no fill";
-	readonly fault?: "unreadable" | "wrong cycle" | "wrong date" | "wrong price" | "wrong fee" | "write failure" | "ignored write" | "stale checkpoint" | "wrong order";
+	readonly fault?: "unreadable" | "wrong cycle" | "wrong date" | "wrong price" | "wrong fee" | "write failure" | "fill evidence failure" | "ignored write" | "stale checkpoint" | "wrong order";
 }
 
 const checkpoint = (order: OrderIntent, exchangeOrderId: string, { retry, path = "direct" }: RecoveryOptions) => {
@@ -208,6 +208,7 @@ const resume = async (multi: boolean, scenario: RecoveryOptions) => {
 	}) as {
 		state: TradingAgentState;
 		ensureTradingPersistenceSchema(): void;
+		checkpoint(artifacts: CycleArtifacts, productId?: ProductId): Promise<unknown>;
 		reconcilePaperOrder(): Promise<unknown>;
 		submitPaperOrder(): Promise<unknown>;
 		runPortfolio(alarm: boolean, id: ProductId): Promise<void>;
@@ -222,9 +223,16 @@ const resume = async (multi: boolean, scenario: RecoveryOptions) => {
 		${order.clientOrderId}, ${journalCycle}, ${JSON.stringify(order)}, ${intentOnly ? "INTENT_PERSISTED" : "CONFIRMED"},
 		${intentOnly ? null : exchangeOrderId}, ${stored}, ${slot}, ${triggeredAt}, ${triggeredAt}
 	)`;
-	sql`INSERT INTO dodash_cycles (cycle_id, triggered_at, phase, outcome, artifacts_json, product_id, updated_at)
-		VALUES (${cycleId}, ${triggeredAt}, ${path === "authorizing" ? "checkingRisk" : path === "direct" ? "submittingOrder" : "reconcilingOrder"},
-				'RUNNING', ${JSON.stringify(artifacts)}, ${slot}, ${triggeredAt})`;
+	if (scenario.newOrder) {
+		expect(await agent.checkpoint(artifacts, slot ?? undefined)).toMatchObject({ ok: true });
+		if (fault === "fill evidence failure") db.exec(`CREATE TRIGGER fail_fill AFTER UPDATE ON dodash_paper_evidence
+			WHEN json_extract(NEW.evidence_json, '$.fill') IS NOT NULL
+			BEGIN SELECT RAISE(FAIL, 'fill evidence unavailable'); END;`);
+	} else {
+		sql`INSERT INTO dodash_cycles (cycle_id, triggered_at, phase, outcome, artifacts_json, product_id, updated_at)
+			VALUES (${cycleId}, ${triggeredAt}, ${path === "authorizing" ? "checkingRisk" : path === "direct" ? "submittingOrder" : "reconcilingOrder"},
+					'RUNNING', ${JSON.stringify(artifacts)}, ${slot}, ${triggeredAt})`;
+	}
 	if (fault === "write failure" || fault === "ignored write") {
 		const failure = fault === "write failure" ? "FAIL, 'persistence failed'" : "IGNORE";
 		db.exec(`CREATE TRIGGER fail_write BEFORE UPDATE ON dodash_cycles
@@ -251,7 +259,14 @@ const resume = async (multi: boolean, scenario: RecoveryOptions) => {
 	else if (path === "pending") expect(reconcile).toHaveBeenCalled();
 	else if (path !== "authorizing") expect(reconcile).not.toHaveBeenCalled();
 	if (!fault) expect(sql`SELECT outcome FROM dodash_cycles`).toEqual([{ outcome: reject ? "ORDER_REJECTED" : "ORDER_CONFIRMED" }]);
-	if (scenario.newOrder) {
+	if (fault === "fill evidence failure") {
+		expect(reconcile).toHaveBeenCalledTimes(1);
+		expect(sql`SELECT json_extract(evidence_json, '$.fill') AS fill FROM dodash_paper_evidence`)
+			.toEqual([{ fill: null }]);
+	} else if (scenario.newOrder) {
+		expect(sql`SELECT json_extract(evidence_json, '$.state') AS state,
+			json_extract(evidence_json, '$.fill.fillId') AS id FROM dodash_paper_evidence`)
+			.toEqual([{ state: "sealed", id: fill.fillId }]);
 		expect(sql`SELECT status, exchange_order_id, json_extract(execution_json, '$.fill.fillId') AS id FROM dodash_orders`)
 			.toEqual([{ status: "CONFIRMED", exchange_order_id: exchangeOrderId, id: fill.fillId }]);
 	} else {
@@ -326,6 +341,21 @@ describe.each([false, true])("paper recovery from the SQLite journal (multi=%s)"
 		expect(cycle).toMatchObject({ outcome: "RUNNING", completed_at: null });
 		expect(journal).toEqual({ status: "INTENT_PERSISTED", exchange_order_id: null, execution_json: null });
 		expect(final).toMatchObject({ portfolio: before, lastTradeAt: previousTradeAt, machine: { value: "failed" } });
+	});
+
+	it("rolls back a failed fill proof and reconciles without broker rejection or resubmission", async () => {
+		const { final, journal, cycle, runtimes, schedule } = await resume(multi, {
+			path: "authorizing", newOrder: true, fault: "fill evidence failure",
+		});
+		expect(schedule).not.toHaveBeenCalled();
+		expect(journal).toEqual({ status: "INTENT_PERSISTED", exchange_order_id: null, execution_json: null });
+		expect(cycle).toMatchObject({ outcome: "RUNNING", completed_at: null });
+		const reconciling = runtimes.find((r) => r?.machine?.value === "reconcilingOrder");
+		expect(reconciling?.machine?.context.lastError).toEqual(storageWorkflowError());
+		expect(final).toMatchObject({
+			portfolio: before, lastTradeAt: previousTradeAt,
+			machine: { value: "failed", context: { outcome: "FAILED", lastError: storageWorkflowError(false) } },
+		});
 	});
 
 	it("reconciles the matching SQLite fill and restores its protection", async () => {
