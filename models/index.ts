@@ -224,6 +224,8 @@ export { resolveDailyRiskWindow, resolvePaperDailyRisk } from "./daily-risk.js";
 export { resolvePaperBreakoutRegime, type BreakoutDiagnostic } from "./paper-breakout-regime.js";
 export { BREAKOUT_HOLDOUT, BREAKOUT_CONFIGS, resolvePaperBreakoutHoldout, type BreakoutHoldoutArm } from "./paper-breakout-holdout.js";
 export { ABC_HOLDOUT, ABC_PROTOCOL, resolvePaperAbcHoldout, type AbcHoldoutArm } from "./paper-abc-holdout.js";
+export * from "./paper-holdout-schedule.js";
+export * from "./paper-holdout-schedule.machine.js";
 export { resolvePaperReplayPriorStop, type ReplayPriorStopMode } from "./paper-replay-prior-stop.js";
 export { resolvePaperReplayDailyRisk, type ReplayDailyRiskMode, type ReplayDailyRiskPhase } from "./paper-replay-daily-risk.js";
 export type {
