@@ -1,135 +1,20 @@
 // P1.5c/d — sandbox confined to this Vitest module, no runtime switch.
+
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createOrderIntent } from "@dodash/domain";
-import { resolvePaperShortEntry } from "@dodash/models";
 import { executePaperOrder } from "@dodash/paper-execution";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { loadParityInput } from "../../../packages/backtest/scripts/parity-input.ts";
-import {
-	compareTraces,
-	fingerprint,
-	replayMirror,
-	summarizeArm,
-} from "./breakout-arms.mjs";
 import { breakoutVersions } from "./breakout-versions.mjs";
-import { runAgent } from "./parity-agent.ts";
+import { runSandbox } from "./paper-abc-sandbox.mjs";
 
-vi.mock("agents", () => ({ Agent: class {} }));
-const sandbox = vi.hoisted(() => ({ current: null }));
-// Every passive intent in A0 settles on the next primary close before policy.
-// Verify that invariant independently on the resulting rows of both engines.
-vi.mock("@dodash/models", async (importOriginal) => {
-	const models = await importOriginal();
-	const { allocateSignals } = await vi.importActual("@dodash/allocator");
-	return {
-		...models,
-		// Switch only the already-modelled trailing option, not atrAdaptiveMode
-		// (which would also alter entry confidence and ordinary signal exits).
-		resolveEffectivePaperProtectionOptions(policy, options) {
-			return models.resolveEffectivePaperProtectionOptions(
-				policy,
-				sandbox.current?.atr
-					? { ...options, atrAdaptiveTrailing: true }
-					: options,
-			);
-		},
-		evaluatePaperOpenPositionExit(input) {
-			const ordinary = models.evaluatePaperOpenPositionExit(input);
-			const run = sandbox.current;
-			if (!run?.timed || ordinary.kind === "EXIT") return ordinary;
-			const {
-				productId,
-				positionQuantity,
-				averagePrice,
-				enteredAt,
-				timeframeMs: intervalMs,
-				lastCandle,
-			} = input;
-			const closeAt = lastCandle.start + intervalMs;
-			const side = positionQuantity > 0 ? "SELL" : "BUY";
-			// Identify an ordinary reduction using the real MAX netting. Closing size is
-			// independent of free collateral, spread and execution style in this profile.
-			let existingExit = false;
-			if (ordinary.signals.some((s) => s.side === side)) {
-				const preview = allocateSignals({
-					agentId: "preview",
-					cycleId: "preview",
-					decisionId: "preview",
-					signals: ordinary.signals,
-					marketPrices: { [productId]: lastCandle.close },
-					positionQuantities: { [productId]: positionQuantity },
-					allowShort: true,
-					combineMode: "MAX",
-					closeFullPositionOnSell: true,
-					minNetQuantity: run.arm.minNetQuantity,
-					capitalAvailable: 0,
-					maxDecisionNotional: run.arm.maxDecisionNotional,
-				});
-				if (!preview.ok) throw Error(preview.error.code);
-				existingExit = preview.value.orders.length > 0;
-			}
-			const decision = models.resolvePaperTimeExit({
-				mode: "LOSS_AT_15M",
-				intervalMs,
-				closeAt,
-				enteredAt,
-				positionQuantity,
-				averagePrice,
-				close: lastCandle.close,
-				...run.arm.broker,
-				pending: false,
-				existingExit,
-			});
-			if (decision === "INVALID_TIME_EXIT") throw Error(decision);
-			if (decision === "KEEP") return ordinary;
-			run.proposals.push({
-				productId,
-				enteredAt,
-				closeAt,
-				side,
-				quantity: Math.abs(positionQuantity),
-			});
-			return {
-				kind: "EXIT",
-				reasonCode: decision,
-				quantity: Math.abs(positionQuantity),
-				side,
-				forceMarketExecution: true,
-				wickTakeProfitPrice: null,
-			};
-		},
-	};
-});
-vi.mock("@dodash/allocator", async (importOriginal) => {
-	const original = await importOriginal();
-	return {
-		...original,
-		allocateSignals(input) {
-			const result = original.allocateSignals(input);
-			const run = sandbox.current;
-			if (!run || !result.ok || !result.value.orders.length) return result;
-			const [order] = result.value.orders;
-			const { productId, clientOrderId, strategyIds, side, quantity } = order;
-			const position = input.positionQuantities?.[productId];
-			if (
-				!Number.isFinite(position) ||
-				result.value.orders.length !== 1 ||
-				input.combineMode !== "MAX" ||
-				!input.allowShort
-			)
-				throw Error("NOT_A0");
-			if (resolvePaperShortEntry(run.mode, position, order) === "OMIT_SHORT") {
-				run.omitted.push({ productId, strategyIds, quantity });
-				// Return the real allocator's NO_ACTION shape; never re-net opposing signals.
-				return original.allocateSignals({ ...input, signals: [] });
-			}
-			if (position === 0)
-				run.entries.set(`${productId}:${clientOrderId}`, { side, strategyIds });
-			return result;
-		},
-	};
-});
+// Load both engines only after Vitest has installed the shared sandbox.
+const { runAgent } = await import("./parity-agent.ts");
+const { compareTraces, fingerprint, replayMirror, summarizeArm } = await import(
+	"./breakout-arms.mjs"
+);
+
 function verifyTimed(rows, proposals) {
 	const grid = new Map(rows.map((r) => [`${r.productId}:${r.closeAt}`, r]));
 	const keys = new Set();
@@ -192,70 +77,60 @@ async function execute(engine, arm, mode, variant) {
 	const events = [];
 	const record = (productId, closeAt, close, prior, stopLossPrice) =>
 		events.push({ productId, closeAt, close, prior, stopLossPrice });
-	const run = {
+	const { rows, run } = await runSandbox(
+		engine,
+		protect
+			? { ...arm, breakEvenDiagnostic: { mode: "NET_AT_CLOSE", record } }
+			: arm,
 		mode,
-		arm,
-		timed,
 		atr,
-		proposals: [],
-		omitted: [],
-		entries: new Map(),
-	};
-	sandbox.current = run;
-	try {
-		const rows = await engine(
-			protect
-				? { ...arm, breakEvenDiagnostic: { mode: "NET_AT_CLOSE", record } }
-				: arm,
-		);
-		const trades = [],
-			open = new Map();
-		for (const row of rows) {
-			const { productId, positionQuantity, realizedPnl } = row;
-			const fill = row.settlements.find((s) => s.outcome === "FILLED");
-			if (!fill) continue;
-			if (positionQuantity) {
-				const order = run.entries.get(`${productId}:${fill.clientOrderId}`);
-				expect(order?.side).toBe(positionQuantity > 0 ? "BUY" : "SELL");
-				const strategy = order.strategyIds.join("+");
-				if (positionQuantity < 0) {
-					expect(mode).not.toBe("LONG_ONLY");
-					if (mode === "NO_SOLO_BREAKOUT_SHORT")
-						expect(strategy).not.toBe("breakout");
-				}
-				open.set(productId, {
-					key: `${productId}:${fill.executedAt}`,
-					productId,
-					entryAt: fill.executedAt,
-					entryPrice: fill.price,
-					side: positionQuantity > 0 ? "LONG" : "SHORT",
-					strategy,
-					positionQuantity,
-					base: realizedPnl,
-				});
-			} else {
-				const entry = open.get(productId);
-				expect(entry).toBeDefined();
-				trades.push({
-					...entry,
-					exitAt: fill.executedAt,
-					exitPrice: fill.price,
-					net: realizedPnl - entry.base,
-				});
-				open.delete(productId);
+		timed,
+	);
+	const trades = [],
+		open = new Map();
+	for (const row of rows) {
+		const { productId, positionQuantity, realizedPnl } = row;
+		const fill = row.settlements.find((s) => s.outcome === "FILLED");
+		if (!fill) continue;
+		if (positionQuantity) {
+			const order = run.entries.get(`${productId}:${fill.clientOrderId}`);
+			expect(order?.side).toBe(positionQuantity > 0 ? "BUY" : "SELL");
+			const strategy = order.strategyIds.join("+");
+			if (positionQuantity < 0) {
+				expect(mode).not.toBe("LONG_ONLY");
+				if (mode === "NO_SOLO_BREAKOUT_SHORT")
+					expect(strategy).not.toBe("breakout");
 			}
+			open.set(productId, {
+				key: `${productId}:${fill.executedAt}`,
+				productId,
+				entryAt: fill.executedAt,
+				entryPrice: fill.price,
+				side: positionQuantity > 0 ? "LONG" : "SHORT",
+				strategy,
+				positionQuantity,
+				base: realizedPnl,
+			});
+		} else {
+			const entry = open.get(productId);
+			expect(entry).toBeDefined();
+			trades.push({
+				...entry,
+				exitAt: fill.executedAt,
+				exitPrice: fill.price,
+				net: realizedPnl - entry.base,
+			});
+			open.delete(productId);
 		}
-		expect(open.size).toBe(0);
-		return {
-			rows,
-			trades,
-			events,
-			timedExits: timed ? verifyTimed(rows, run.proposals) : [],
-			omitted: run.omitted,
-		};
-	} finally {
-		sandbox.current = null;
 	}
+	expect(open.size).toBe(0);
+	return {
+		rows,
+		trades,
+		events,
+		timedExits: timed ? verifyTimed(rows, run.proposals) : [],
+		omitted: run.omitted,
+	};
 }
 function totals(trades) {
 	return { count: trades.length, net: trades.reduce((s, t) => s + t.net, 0) };
@@ -393,6 +268,10 @@ const atrMode = "NO_SOLO_BREAKOUT_SHORT_ATR_TRAILING";
 const timeMode = "NO_SOLO_BREAKOUT_SHORT_LOSS_AT_15M";
 function versionsFor(timed) {
 	const v = breakoutVersions("short");
+	v.analysis = createHash("sha256")
+		.update(v.analysis)
+		.update(readFileSync(new URL("./paper-abc-sandbox.mjs", import.meta.url)))
+		.digest("hex");
 	if (timed)
 		v.analysis = createHash("sha256")
 			.update(v.analysis)

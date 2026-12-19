@@ -33,5 +33,12 @@ V1 et V2 : [tests du modèle](../../models/paper-time-exit.test.ts) pour échéa
 ```sh
 d=$(mktemp -d)
 PAPER_TIME_REPORT="$d/result.json" pnpm --filter @dodash/agent test scripts/paper-breakout-short.test.mjs
-cmp "$d/result.json" docs/analysis/evidence-paper-time-exit-2026-12-19.json
+# P1.6 mutualise le banc : seule son empreinte d’analyse change.
+node - "$d/result.json" <<'JS'
+const assert = require('node:assert/strict');
+const current = require(process.argv[2]);
+const frozen = require('./docs/analysis/evidence-paper-time-exit-2026-12-19.json');
+for (const r of [current, frozen]) delete r.versions.analysis;
+assert.deepEqual(current, frozen);
+JS
 ```
