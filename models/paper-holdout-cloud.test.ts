@@ -11,6 +11,7 @@ it.each([
 		const tick = (scheduled: number, now = scheduled) =>
 			resolveCloudHoldoutTick(scheduled, now);
 		expect(tick(end)).toBe(study);
+		expect(tick(end + 59_999)).toBe(study);
 		expect(tick(end + 300_000, end + 302_000)).toBe(study);
 		expect(
 			tick(Date.UTC(2027, 0, day, 15, 55), Date.UTC(2027, 0, day, 16)),
@@ -23,7 +24,7 @@ it.each([
 			Date.UTC(2028, 0, day),
 			Date.UTC(2027, 1, day),
 			end - 300_000,
-			end + 1,
+			end + 299_999,
 			end + 60_000,
 		])
 			expect(tick(other)).toBe("SKIP");

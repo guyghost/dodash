@@ -21,7 +21,8 @@ export function resolveCloudHoldoutTick(
 		if (
 			elapsed >= 0 &&
 			elapsed < 17 * hour &&
-			elapsed % 300_000 === 0 &&
+			// A cron expression selects a UTC minute, not a specific millisecond.
+			Math.floor(elapsed / 60_000) % 5 === 0 &&
 			now < grid.endAt + 24 * hour
 		)
 			// À partir de 16 h, P1.6a peut encore constater l'expiration hors ligne.
