@@ -2,6 +2,7 @@ import type { PaperMarketMode } from "./paper-market-execution.js";
 import type { PassiveProtectionMode } from "./paper-passive-protection.js";
 import type { PaperPositionProtection } from "./paper-position-protection.js";
 import type { ReplayDailyRiskMode } from "./paper-replay-daily-risk.js";
+import type { ReplayPriorStopMode } from "./paper-replay-prior-stop.js";
 export type ParitySignal = {
 	strategyId: string;
 	side: string;
@@ -62,6 +63,7 @@ export type ParityRow = {
 	grossExposure: number | null;
 };
 export type ParityManifest = {
+	priorStop?: { agent: "STOP_FIRST"; replay: ReplayPriorStopMode };
 	dailyRisk?: { agent: "PREVIOUS_MARK"; replay: ReplayDailyRiskMode };
 	passiveAnchor?: { agent: "SETTLEMENT_CLOSE"; replay: PassiveProtectionMode };
 	market?: { agent: "PAPER_WAKE"; replay: PaperMarketMode; wakeOffsetMs: 1 };

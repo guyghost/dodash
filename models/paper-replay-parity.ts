@@ -39,6 +39,11 @@ const positive = (n: number) => Number.isFinite(n) && n > 0;
 function validManifest(m: ParityManifest) {
 	return (
 		(m.scope === "PRODUCT" || m.scope === "PORTFOLIO") &&
+		(m.priorStop === undefined ||
+			(m.priorStop?.agent === "STOP_FIRST" &&
+				(m.priorStop.replay === "EVALUATE_ALWAYS" ||
+					(m.priorStop.replay === "STOP_FIRST" &&
+						m.dailyRisk?.replay === "PREVIOUS_MARK")))) &&
 		(m.dailyRisk === undefined ||
 			(m.dailyRisk?.agent === "PREVIOUS_MARK" &&
 				(m.dailyRisk.replay === "CURRENT_CLOSE" ||
@@ -72,6 +77,8 @@ function validManifest(m: ParityManifest) {
 }
 function sameManifest(m: ParityManifest, t: ParityManifest) {
 	return (
+		t.priorStop?.agent === m.priorStop?.agent &&
+		t.priorStop?.replay === m.priorStop?.replay &&
 		t.dailyRisk?.agent === m.dailyRisk?.agent &&
 		t.dailyRisk?.replay === m.dailyRisk?.replay &&
 		t.passiveAnchor?.agent === m.passiveAnchor?.agent &&

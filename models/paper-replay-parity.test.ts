@@ -204,6 +204,30 @@ it("V3: MARKET, prix, frais et horloge indépendants sans déplacer le règlemen
 		},
 	];
 	expect(compare(journal, {}, left, daily).status).toBe("MATCH");
+	const priorStop = { agent: "STOP_FIRST", replay: "STOP_FIRST" } as const;
+	const stop = { ...daily, priorStop };
+	expect(compare(journal, {}, left, stop).status).toBe("MATCH");
+	expect(compare(journal, { manifest: daily }, left, stop).issues.INPUT).toBe(
+		1,
+	);
+	expect(compare(left, {}, left, { ...anchored, priorStop }).status).toBe(
+		"INCOMPLETE",
+	);
+	const parasite = {
+		strategyId: "test",
+		side: "HOLD",
+		confidence: 0,
+		suggestedSize: 0,
+		reasonCode: "TEST",
+	} as const;
+	expect(
+		compare(
+			journal.map((r) => ({ ...r, signals: [parasite] })),
+			{},
+			left,
+			stop,
+		).counts.SIGNAL,
+	).toBe(2);
 	expect(compare(left, {}, left, daily).status).toBe("INCOMPLETE");
 	expect(
 		compare(journal, {}, left, {

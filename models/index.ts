@@ -221,6 +221,7 @@ export type {
 	PaperDailyRiskState,
 } from "./daily-risk.js";
 export { resolveDailyRiskWindow, resolvePaperDailyRisk } from "./daily-risk.js";
+export { resolvePaperReplayPriorStop, type ReplayPriorStopMode } from "./paper-replay-prior-stop.js";
 export { resolvePaperReplayDailyRisk, type ReplayDailyRiskMode, type ReplayDailyRiskPhase } from "./paper-replay-daily-risk.js";
 export type {
 	DashboardPnlCycleHistory,
