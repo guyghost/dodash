@@ -10,6 +10,7 @@ export function holdoutVersions(study) {
 	const sources = [
 		"apps/agent/scripts/holdout-versions.mjs",
 		"packages/backtest/scripts/holdout-archive.ts",
+		"packages/backtest/scripts/holdout-proof.ts",
 		...(abc
 			? [
 					"packages/backtest/scripts/abc-holdout-input.ts",

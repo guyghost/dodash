@@ -15,7 +15,6 @@ import {
 	type PaperHoldoutScheduleInput,
 	type PaperHoldoutScheduleResult,
 	type PaperHoldoutStudy,
-	resolvePaperHoldoutSchedule,
 	runPaperHoldoutSchedule,
 } from "@dodash/models";
 import {
@@ -25,6 +24,8 @@ import {
 } from "./abc-holdout-input.js";
 import { captureHoldout, loadHoldoutInput } from "./breakout-holdout-input.js";
 import { CaptureConflict, SourceUnavailable } from "./holdout-archive.js";
+
+import { isAutomaticWindow } from "./holdout-proof.js";
 
 const initial = { state: "WAITING", sha256: null } as const;
 const names = {
@@ -73,13 +74,8 @@ function effects(
 				: loadAbcHoldoutInput;
 	const capture = study === "BREAKOUT" ? captureHoldout : captureAbcHoldout;
 	function beforeRequest() {
-		const code = resolvePaperHoldoutSchedule({
-			study,
-			now: Date.now(),
-			control: initial,
-			archive: { type: "ARCHIVE_ABSENT" },
-		});
-		if (code !== "CAPTURE") throw new SourceUnavailable("WINDOW");
+		if (!isAutomaticWindow(study, Date.now()))
+			throw new SourceUnavailable("WINDOW");
 	}
 	return {
 		now: Date.now,
