@@ -1,15 +1,22 @@
 import { DurableObject } from "cloudflare:workers";
 import { authorized } from "./access.js";
+import { verifyEconomic } from "./economic.js";
+import { verifyR2 } from "./holdout-probe.js";
 import { calendars, verifySqlite } from "./probes.js";
 
 interface LabEnv {
+	ARCHIVE: R2Bucket;
 	LAB: DurableObjectNamespace<PaperLab>;
 	VERSION: { id: string };
 	LAB_ACCESS?: string;
 }
 export class PaperLab extends DurableObject<LabEnv> {
-	verify() {
-		return verifySqlite(this.ctx.storage);
+	async verify() {
+		const version = this.env.VERSION.id;
+		if (!this.ctx.id.equals(this.env.LAB.idFromName(version)))
+			throw Error("VERSION");
+		const r2 = await verifyR2(this.env.ARCHIVE, version);
+		return { r2, sqlite: verifySqlite(this.ctx.storage) };
 	}
 }
 export default {
@@ -19,9 +26,10 @@ export default {
 		try {
 			const version = env.VERSION.id;
 			const studies = await calendars();
-			const sqlite = await env.LAB.getByName(version).verify();
+			const economic = verifyEconomic();
+			const { r2, sqlite } = await env.LAB.getByName(version).verify();
 			return Response.json(
-				{ status: "SIMULATION_ONLY", version, studies, sqlite },
+				{ status: "SIMULATION_ONLY", version, studies, sqlite, economic, r2 },
 				{ headers: { "cache-control": "no-store" } },
 			);
 		} catch {

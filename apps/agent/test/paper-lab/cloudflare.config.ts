@@ -12,6 +12,7 @@ export default defineConfig({
 		previewUrls: false,
 		env: {
 			VERSION: bindings.versionMetadata(),
+			ARCHIVE: bindings.r2({ name: "dodash-paper-holdouts-2027" }),
 			LAB: bindings.durableObject({ worker: name, exportName: "PaperLab" }),
 		},
 		exports: { PaperLab: exports.durableObject({ storage: "sqlite" }) },
