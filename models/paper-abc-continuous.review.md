@@ -1,0 +1,9 @@
+# Revue — Pilote paper A/B/C continu et récupérable sur Cloudflare (2026-12-19)
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** de C1 du [modèle P1.7c](paper-abc-continuous.md), sous réserve de validation humaine. Aucun déploiement ni armement par cette revue.
+
+- **Séparation temporelle.** Même les 200 bougies initiales sont postérieures à janvier. La fenêtre est définie avant les résultats. Le pilote observe des prix à cinq minutes, pas un carnet d’ordres ; sa fidélité au simulateur ne prouve ni exécution réelle ni rendement futur.
+- **Pureté.** Une machine indépendante garde les contrôles d’exploitation hors de la logique économique. Ne pas rendre le [coordinateur synthétique](paper-abc-parallel.md) permissif. Le [rejeu](paper-abc-economic.md) reste l’oracle externe ; l’extraction du pas doit conserver le comportement par défaut de tous les appelants.
+- **Reprise.** Une base par bras empêcherait le commit atomique des douze décisions. Une base commune par run accepte un point unique de panne pour éviter les publications partielles. Le contrôle STOP doit pouvoir invalider les calculs en vol, même avec un verrou de réveil. Une panne de stockage n’autorise pas à présumer le rollback.
+- **Retard.** Une clôture par réveil évite un rattrapage massif et peut conserver un décalage après panne. La limite de quinze minutes privilégie l’arrêt à une reconstruction opportuniste. Un arrêt peut donc invalider le pilote ; ne pas décaler sa fenêtre.
+- **Freins à l’activation.** Le banc actuel n’a pas démontré l’équivalence des indicateurs sur Worker avec les références SWI-Prolog ni la restauration des livres économiques. C2 exige une autorisation de déploiement isolé ; C3 exige V1–V4, un budget accepté, une surveillance indépendante, un canal privé d’arrêt vérifié, un manifeste signé par décision humaine et une autorisation de lancement séparée. Ni les tests ni les collectes de janvier ne valent autorisation.
