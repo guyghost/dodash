@@ -1,3 +1,4 @@
+import { paperDirectionalRegimes } from "./paper-breakout-regime.js";
 import type {
 	PaperPositionProtection,
 	PaperPositionProtectionOptions,
@@ -663,18 +664,7 @@ export const filterPaperEntrySignals = <TSignal extends PaperPolicySignal>(
 		? cfg.cascadeClimaxAtrMult
 		: baseClimaxAtrMult;
 
-	const isBearishRegime =
-		ind.minusDi !== undefined &&
-		ind.plusDi !== undefined &&
-		ind.minusDi > ind.plusDi * 1.2 &&
-		ind.trendStrength >= 15 &&
-		ind.emaFast < ind.emaSlow;
-	const isBullishRegime =
-		ind.plusDi !== undefined &&
-		ind.minusDi !== undefined &&
-		ind.plusDi > ind.minusDi * 1.25 &&
-		ind.trendStrength >= 20 &&
-		ind.emaFast >= ind.emaSlow;
+	const { isBearishRegime, isBullishRegime } = paperDirectionalRegimes(ind);
 
 	const hasBullishRsiHook =
 		input.previousIndicators !== null &&
