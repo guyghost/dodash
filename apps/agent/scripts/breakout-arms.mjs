@@ -7,7 +7,7 @@ import { runReplay } from "../../../packages/backtest/scripts/parity-replay.ts";
 import { stats } from "./breakout-stats.mjs";
 import { runAgent } from "./parity-agent.ts";
 
-function fingerprint(rows) {
+export function fingerprint(rows) {
 	const hash = createHash("sha256");
 	for (const row of rows) hash.update(JSON.stringify(row)).update("\n");
 	return hash.digest("hex");
@@ -36,7 +36,7 @@ function variants(input) {
 		A0_5M_NO_BRK: { ...input, strategies: subset.value, configHash },
 	};
 }
-const replayMirror = (arm) =>
+export const replayMirror = (arm) =>
 	runReplay(
 		arm,
 		"PAPER_WAKE",
@@ -51,25 +51,16 @@ export async function compareBreakoutArms(
 ) {
 	const arms = {};
 	for (const [name, arm] of Object.entries(variants(input))) {
-		const { strategies, configHash, products } = arm;
+		const { strategies, configHash } = arm;
 		const manifest = { ...protocol.manifest, configHash };
 		const agent = await runAgent(arm);
 		const replay = await replayMirror(arm);
-		const trace = (rows, version) => ({
-			rows,
+		const { result, traceHashes } = compareTraces(
 			manifest,
-			orchestration: "SYNCHRONIZED",
-			version,
-		});
-		const result = comparePaperReplayParity({
-			manifest,
-			agent: trace(agent, protocol.versions.agent),
-			replay: trace(replay, protocol.versions.replay),
-		});
-		const traceHashes = {
-			agent: fingerprint(agent),
-			replay: fingerprint(replay),
-		};
+			protocol.versions,
+			agent,
+			replay,
+		);
 		if (!prospective) {
 			expect(result.status, JSON.stringify(result.first)).toBe("MATCH");
 			expect(result.compared).toBe(19196);
@@ -81,36 +72,7 @@ export async function compareBreakoutArms(
 					...new Set(rows.flatMap((r) => r.signals.map((s) => s.strategyId))),
 				].sort(),
 			).toEqual(strategies.ids);
-		const portfolio = stats(arm, replay, products, prospective);
-		if (result.status === "MATCH") {
-			expect(portfolio.pnl).toBeCloseTo(result.agent.pnl, 7);
-			expect(portfolio.fees).toBeCloseTo(result.agent.fees, 7);
-			if (!prospective) expect(portfolio.closed * 2).toBe(result.agent.filled);
-		}
-		const byProduct = Object.fromEntries(
-			products.map((id) => [
-				id,
-				stats(
-					arm,
-					replay.filter((r) => r.productId === id),
-					[id],
-					prospective,
-				),
-			]),
-		);
-		expect(
-			Object.values(byProduct).reduce((total, x) => total + x.pnl, 0),
-		).toBeCloseTo(portfolio.pnl, 7);
-		arms[name] = {
-			ids: strategies.ids,
-			configHash,
-			traceHashes,
-			parity: result.status,
-			compared: result.compared,
-			orders: result.agent,
-			portfolio,
-			byProduct,
-		};
+		arms[name] = summarizeArm(arm, replay, result, traceHashes, prospective);
 		if (prospective)
 			Object.assign(arms[name], {
 				datasetHash: arm.datasetHash,
@@ -123,4 +85,63 @@ export async function compareBreakoutArms(
 			});
 	}
 	return arms;
+}
+
+export function summarizeArm(
+	arm,
+	replay,
+	result,
+	traceHashes,
+	prospective = false,
+) {
+	const { strategies, configHash, products } = arm;
+	const portfolio = stats(arm, replay, products, prospective);
+	if (result.status === "MATCH") {
+		expect(portfolio.pnl).toBeCloseTo(result.agent.pnl, 7);
+		expect(portfolio.fees).toBeCloseTo(result.agent.fees, 7);
+		if (!prospective) expect(portfolio.closed * 2).toBe(result.agent.filled);
+	}
+	const byProduct = Object.fromEntries(
+		products.map((id) => [
+			id,
+			stats(
+				arm,
+				replay.filter((r) => r.productId === id),
+				[id],
+				prospective,
+			),
+		]),
+	);
+	expect(
+		Object.values(byProduct).reduce((total, x) => total + x.pnl, 0),
+	).toBeCloseTo(portfolio.pnl, 7);
+	return {
+		ids: strategies.ids,
+		configHash,
+		traceHashes,
+		parity: result.status,
+		compared: result.compared,
+		orders: result.agent,
+		portfolio,
+		byProduct,
+	};
+}
+
+export function compareTraces(manifest, versions, agent, replay) {
+	const trace = (rows, version) => ({
+		rows,
+		manifest,
+		orchestration: "SYNCHRONIZED",
+		version,
+	});
+	const result = comparePaperReplayParity({
+		manifest,
+		agent: trace(agent, versions.agent),
+		replay: trace(replay, versions.replay),
+	});
+	const traceHashes = {
+		agent: fingerprint(agent),
+		replay: fingerprint(replay),
+	};
+	return { result, traceHashes };
 }
