@@ -17,7 +17,7 @@ import { expect, test, vi } from "vitest";
 import { loadHoldoutInput } from "../../../packages/backtest/scripts/breakout-holdout-input.ts";
 import { captureHoldout } from "../../../packages/backtest/scripts/collect-breakout-holdout.ts";
 import { compareBreakoutArms } from "./breakout-arms.mjs";
-import { breakoutVersions } from "./breakout-versions.mjs";
+import { holdoutVersions as breakoutVersions } from "./holdout-versions.mjs";
 
 vi.mock("agents", () => ({ Agent: class {} }));
 const root = new URL("../../../", import.meta.url);
