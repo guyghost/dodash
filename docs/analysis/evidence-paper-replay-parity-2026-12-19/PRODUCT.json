@@ -1,0 +1,823 @@
+{
+  "compared": 19196,
+  "divergentRows": 18129,
+  "counts": {
+    "SETTLEMENT": 293,
+    "EXECUTION_TIME": 12374,
+    "PROTECTION": 195,
+    "BOOK": 18027,
+    "SIGNAL": 23,
+    "ORDER": 84,
+    "RESERVATION": 40,
+    "COST": 48,
+    "RISK": 2
+  },
+  "first": {
+    "productId": "SOL-USD",
+    "closeAt": 1795950300000,
+    "phase": "SETTLEMENT",
+    "code": "SETTLEMENT",
+    "field": "settlements.length",
+    "agent": 1,
+    "replay": 0,
+    "delta": 1
+  },
+  "firstByCode": {
+    "SETTLEMENT": {
+      "productId": "SOL-USD",
+      "closeAt": 1795950300000,
+      "phase": "SETTLEMENT",
+      "code": "SETTLEMENT",
+      "field": "settlements.length",
+      "agent": 1,
+      "replay": 0,
+      "delta": 1
+    },
+    "EXECUTION_TIME": {
+      "productId": "SOL-USD",
+      "closeAt": 1795950300000,
+      "phase": "BOOK",
+      "code": "EXECUTION_TIME",
+      "field": "lastTradeAt",
+      "agent": 1795950300001,
+      "replay": 1795947900000,
+      "delta": 2400001
+    },
+    "PROTECTION": {
+      "productId": "SOL-USD",
+      "closeAt": 1795950300000,
+      "phase": "BOOK",
+      "code": "PROTECTION",
+      "field": "protection",
+      "agent": null,
+      "replay": {
+        "side": "SHORT",
+        "averagePrice": 69.1720821,
+        "enteredAt": 1795947900000,
+        "extremePrice": 69.1720821,
+        "stopLossPrice": 69.52262512709027,
+        "takeProfitPrice": 68.44577523795
+      },
+      "delta": null
+    },
+    "BOOK": {
+      "productId": "SOL-USD",
+      "closeAt": 1795950300000,
+      "phase": "BOOK",
+      "code": "BOOK",
+      "field": "cash",
+      "agent": 9994.768271750954,
+      "replay": 10780.372781521699,
+      "delta": -785.6045097707447
+    },
+    "SIGNAL": {
+      "productId": "ETH-USD",
+      "closeAt": 1796009100000,
+      "phase": "DECISION",
+      "code": "SIGNAL",
+      "field": "signals.length",
+      "agent": 0,
+      "replay": 3,
+      "delta": -3
+    },
+    "ORDER": {
+      "productId": "BTC-USD",
+      "closeAt": 1796289900000,
+      "phase": "DECISION",
+      "code": "ORDER",
+      "field": "order.quantity",
+      "agent": 0.011509336531520432,
+      "replay": 0.01150933881928045,
+      "delta": -2.287760017885554e-9
+    },
+    "RESERVATION": {
+      "productId": "BTC-USD",
+      "closeAt": 1796289900000,
+      "phase": "ADMISSION",
+      "code": "RESERVATION",
+      "field": "reservation",
+      "agent": 636.2821608085756,
+      "replay": 636.2822872851004,
+      "delta": -0.000126476524883401
+    },
+    "COST": {
+      "productId": "BTC-USD",
+      "closeAt": 1796290200000,
+      "phase": "SETTLEMENT",
+      "code": "COST",
+      "field": "settlements[0].fee",
+      "agent": 0.06362821608085756,
+      "replay": 0.06362822872851005,
+      "delta": -1.2647652494757189e-8
+    },
+    "RISK": {
+      "productId": "ETH-USD",
+      "closeAt": 1796620200000,
+      "phase": "ADMISSION",
+      "code": "RISK",
+      "field": "admission",
+      "agent": "NO_ACTION",
+      "replay": "APPROVED",
+      "delta": null
+    }
+  },
+  "agent": {
+    "orders": 359,
+    "rejected": 0,
+    "filled": 324,
+    "expired": 13,
+    "cancelled": 22,
+    "marketFills": 121,
+    "fees": 56.12567067695959,
+    "cash": 40068.2096656432,
+    "equity": 40068.2096656432,
+    "pnl": 68.20966564320042,
+    "realizedPnl": 68.20966564319485
+  },
+  "replay": {
+    "orders": 361,
+    "rejected": 0,
+    "filled": 326,
+    "expired": 13,
+    "cancelled": 22,
+    "marketFills": 121,
+    "fees": 56.27433584734441,
+    "cash": 40071.92713009732,
+    "equity": 40071.92713009732,
+    "pnl": 71.92713009732506,
+    "realizedPnl": 71.92713009732827
+  },
+  "manifest": {
+    "scope": "PRODUCT",
+    "products": [
+      "BTC-USD",
+      "ETH-USD",
+      "SOL-USD",
+      "XRP-USD"
+    ],
+    "firstClose": 1795901700000,
+    "count": 4799,
+    "intervalMs": 300000,
+    "initialCapital": 10000,
+    "datasetHash": "f6cf5d65d563e21c216b51777fd36173b0bfc10ad8b2ddda7af23286f34e18cc",
+    "configHash": "dc0f58c0e6fd8ab2f9589ab64a985a71735850fe83554a5eb7b272e87155b20a",
+    "convention": "NEXT_PRIMARY_CLOSE",
+    "portfolioRisk": {
+      "maxGrossExposure": 20000,
+      "maxDailyLoss": 1000
+    }
+  },
+  "versions": {
+    "agent": "13f08250c5be525b9679f4427693124db98f52ac8b915334b080824304f895b4",
+    "replay": "047bd3e48bd03aed0a2065fb35106c9a0bcbfd2c94633f0aef3dbdbaa7e5020c"
+  },
+  "expected": 19196,
+  "status": "DIVERGENT",
+  "byProduct": {
+    "BTC-USD": {
+      "compared": 4799,
+      "divergentRows": 4311,
+      "counts": {
+        "SETTLEMENT": 89,
+        "SIGNAL": 7,
+        "EXECUTION_TIME": 3252,
+        "PROTECTION": 54,
+        "BOOK": 4311,
+        "ORDER": 22,
+        "RESERVATION": 10,
+        "COST": 12
+      },
+      "first": {
+        "productId": "BTC-USD",
+        "closeAt": 1796048100000,
+        "phase": "SETTLEMENT",
+        "code": "SETTLEMENT",
+        "field": "settlements.length",
+        "agent": 2,
+        "replay": 1,
+        "delta": 1
+      },
+      "firstByCode": {
+        "SETTLEMENT": {
+          "productId": "BTC-USD",
+          "closeAt": 1796048100000,
+          "phase": "SETTLEMENT",
+          "code": "SETTLEMENT",
+          "field": "settlements.length",
+          "agent": 2,
+          "replay": 1,
+          "delta": 1
+        },
+        "SIGNAL": {
+          "productId": "BTC-USD",
+          "closeAt": 1796048100000,
+          "phase": "DECISION",
+          "code": "SIGNAL",
+          "field": "signals.length",
+          "agent": 0,
+          "replay": 3,
+          "delta": -3
+        },
+        "EXECUTION_TIME": {
+          "productId": "BTC-USD",
+          "closeAt": 1796048100000,
+          "phase": "BOOK",
+          "code": "EXECUTION_TIME",
+          "field": "lastTradeAt",
+          "agent": 1796048100001,
+          "replay": 1796046300000,
+          "delta": 1800001
+        },
+        "PROTECTION": {
+          "productId": "BTC-USD",
+          "closeAt": 1796048100000,
+          "phase": "BOOK",
+          "code": "PROTECTION",
+          "field": "protection",
+          "agent": null,
+          "replay": {
+            "side": "SHORT",
+            "averagePrice": 59265.0729,
+            "enteredAt": 1796046300000,
+            "extremePrice": 58868,
+            "stopLossPrice": 59056.3776,
+            "takeProfitPrice": 58642.78963455
+          },
+          "delta": null
+        },
+        "BOOK": {
+          "productId": "BTC-USD",
+          "closeAt": 1796048100000,
+          "phase": "BOOK",
+          "code": "BOOK",
+          "field": "cash",
+          "agent": 10005.114283074337,
+          "replay": 10462.167857706978,
+          "delta": -457.05357463264045
+        },
+        "ORDER": {
+          "productId": "BTC-USD",
+          "closeAt": 1796289900000,
+          "phase": "DECISION",
+          "code": "ORDER",
+          "field": "order.quantity",
+          "agent": 0.011509336531520432,
+          "replay": 0.01150933881928045,
+          "delta": -2.287760017885554e-9
+        },
+        "RESERVATION": {
+          "productId": "BTC-USD",
+          "closeAt": 1796289900000,
+          "phase": "ADMISSION",
+          "code": "RESERVATION",
+          "field": "reservation",
+          "agent": 636.2821608085756,
+          "replay": 636.2822872851004,
+          "delta": -0.000126476524883401
+        },
+        "COST": {
+          "productId": "BTC-USD",
+          "closeAt": 1796290200000,
+          "phase": "SETTLEMENT",
+          "code": "COST",
+          "field": "settlements[0].fee",
+          "agent": 0.06362821608085756,
+          "replay": 0.06362822872851005,
+          "delta": -1.2647652494757189e-8
+        }
+      },
+      "agent": {
+        "orders": 103,
+        "rejected": 0,
+        "filled": 94,
+        "expired": 2,
+        "cancelled": 7,
+        "marketFills": 38,
+        "fees": 16.943882813782125,
+        "cash": 10009.203792087206,
+        "equity": 10009.203792087206,
+        "pnl": 9.203792087206239,
+        "realizedPnl": 9.203792087201355
+      },
+      "replay": {
+        "orders": 103,
+        "rejected": 0,
+        "filled": 94,
+        "expired": 2,
+        "cancelled": 7,
+        "marketFills": 38,
+        "fees": 16.944051535663775,
+        "cash": 10009.270898354793,
+        "equity": 10009.270898354793,
+        "pnl": 9.270898354792735,
+        "realizedPnl": 9.270898354791651
+      }
+    },
+    "ETH-USD": {
+      "compared": 4799,
+      "divergentRows": 4544,
+      "counts": {
+        "SETTLEMENT": 84,
+        "EXECUTION_TIME": 3138,
+        "PROTECTION": 61,
+        "BOOK": 4442,
+        "SIGNAL": 8,
+        "ORDER": 19,
+        "RESERVATION": 10,
+        "COST": 10,
+        "RISK": 2
+      },
+      "first": {
+        "productId": "ETH-USD",
+        "closeAt": 1795972800000,
+        "phase": "SETTLEMENT",
+        "code": "SETTLEMENT",
+        "field": "settlements.length",
+        "agent": 1,
+        "replay": 0,
+        "delta": 1
+      },
+      "firstByCode": {
+        "SETTLEMENT": {
+          "productId": "ETH-USD",
+          "closeAt": 1795972800000,
+          "phase": "SETTLEMENT",
+          "code": "SETTLEMENT",
+          "field": "settlements.length",
+          "agent": 1,
+          "replay": 0,
+          "delta": 1
+        },
+        "EXECUTION_TIME": {
+          "productId": "ETH-USD",
+          "closeAt": 1795972800000,
+          "phase": "BOOK",
+          "code": "EXECUTION_TIME",
+          "field": "lastTradeAt",
+          "agent": 1795972800001,
+          "replay": 1795970100000,
+          "delta": 2700001
+        },
+        "PROTECTION": {
+          "productId": "ETH-USD",
+          "closeAt": 1795972800000,
+          "phase": "BOOK",
+          "code": "PROTECTION",
+          "field": "protection",
+          "agent": null,
+          "replay": {
+            "side": "LONG",
+            "averagePrice": 1664.36642,
+            "enteredAt": 1795970100000,
+            "extremePrice": 1665.9,
+            "stopLossPrice": 1656.0445879000001,
+            "takeProfitPrice": 1681.84226741
+          },
+          "delta": null
+        },
+        "BOOK": {
+          "productId": "ETH-USD",
+          "closeAt": 1795972800000,
+          "phase": "BOOK",
+          "code": "BOOK",
+          "field": "cash",
+          "agent": 9995.378748192603,
+          "replay": 9318.721660219298,
+          "delta": 676.6570879733044
+        },
+        "SIGNAL": {
+          "productId": "ETH-USD",
+          "closeAt": 1796009100000,
+          "phase": "DECISION",
+          "code": "SIGNAL",
+          "field": "signals.length",
+          "agent": 0,
+          "replay": 3,
+          "delta": -3
+        },
+        "ORDER": {
+          "productId": "ETH-USD",
+          "closeAt": 1796311200000,
+          "phase": "DECISION",
+          "code": "ORDER",
+          "field": "order.quantity",
+          "agent": 0.26131356458909305,
+          "replay": 0.26132216152959364,
+          "delta": -0.000008596940500593675
+        },
+        "RESERVATION": {
+          "productId": "ETH-USD",
+          "closeAt": 1796311200000,
+          "phase": "ADMISSION",
+          "code": "RESERVATION",
+          "field": "reservation",
+          "agent": 417.9187838473365,
+          "replay": 417.9325329342791,
+          "delta": -0.013749086942596023
+        },
+        "COST": {
+          "productId": "ETH-USD",
+          "closeAt": 1796311500000,
+          "phase": "SETTLEMENT",
+          "code": "COST",
+          "field": "settlements[0].fee",
+          "agent": 0.04179187838473365,
+          "replay": 0.04179325329342791,
+          "delta": -0.0000013749086942571598
+        },
+        "RISK": {
+          "productId": "ETH-USD",
+          "closeAt": 1796620200000,
+          "phase": "ADMISSION",
+          "code": "RISK",
+          "field": "admission",
+          "agent": "NO_ACTION",
+          "replay": "APPROVED",
+          "delta": null
+        }
+      },
+      "agent": {
+        "orders": 106,
+        "rejected": 0,
+        "filled": 96,
+        "expired": 3,
+        "cancelled": 7,
+        "marketFills": 36,
+        "fees": 17.046690611174473,
+        "cash": 10013.333130431736,
+        "equity": 10013.333130431736,
+        "pnl": 13.333130431736208,
+        "realizedPnl": 13.333130431733395
+      },
+      "replay": {
+        "orders": 108,
+        "rejected": 0,
+        "filled": 98,
+        "expired": 3,
+        "cancelled": 7,
+        "marketFills": 36,
+        "fees": 17.194794959058015,
+        "cash": 10015.1120401304,
+        "equity": 10015.1120401304,
+        "pnl": 15.112040130399691,
+        "realizedPnl": 15.11204013040119
+      }
+    },
+    "SOL-USD": {
+      "compared": 4799,
+      "divergentRows": 4637,
+      "counts": {
+        "SETTLEMENT": 69,
+        "EXECUTION_TIME": 3382,
+        "PROTECTION": 42,
+        "BOOK": 4637,
+        "ORDER": 29,
+        "RESERVATION": 14,
+        "COST": 19,
+        "SIGNAL": 3
+      },
+      "first": {
+        "productId": "SOL-USD",
+        "closeAt": 1795950300000,
+        "phase": "SETTLEMENT",
+        "code": "SETTLEMENT",
+        "field": "settlements.length",
+        "agent": 1,
+        "replay": 0,
+        "delta": 1
+      },
+      "firstByCode": {
+        "SETTLEMENT": {
+          "productId": "SOL-USD",
+          "closeAt": 1795950300000,
+          "phase": "SETTLEMENT",
+          "code": "SETTLEMENT",
+          "field": "settlements.length",
+          "agent": 1,
+          "replay": 0,
+          "delta": 1
+        },
+        "EXECUTION_TIME": {
+          "productId": "SOL-USD",
+          "closeAt": 1795950300000,
+          "phase": "BOOK",
+          "code": "EXECUTION_TIME",
+          "field": "lastTradeAt",
+          "agent": 1795950300001,
+          "replay": 1795947900000,
+          "delta": 2400001
+        },
+        "PROTECTION": {
+          "productId": "SOL-USD",
+          "closeAt": 1795950300000,
+          "phase": "BOOK",
+          "code": "PROTECTION",
+          "field": "protection",
+          "agent": null,
+          "replay": {
+            "side": "SHORT",
+            "averagePrice": 69.1720821,
+            "enteredAt": 1795947900000,
+            "extremePrice": 69.1720821,
+            "stopLossPrice": 69.52262512709027,
+            "takeProfitPrice": 68.44577523795
+          },
+          "delta": null
+        },
+        "BOOK": {
+          "productId": "SOL-USD",
+          "closeAt": 1795950300000,
+          "phase": "BOOK",
+          "code": "BOOK",
+          "field": "cash",
+          "agent": 9994.768271750954,
+          "replay": 10780.372781521699,
+          "delta": -785.6045097707447
+        },
+        "ORDER": {
+          "productId": "SOL-USD",
+          "closeAt": 1796312100000,
+          "phase": "DECISION",
+          "code": "ORDER",
+          "field": "order.quantity",
+          "agent": 5.554310683060106,
+          "replay": 5.554279627855359,
+          "delta": 0.000031055204747332255
+        },
+        "RESERVATION": {
+          "productId": "SOL-USD",
+          "closeAt": 1796312100000,
+          "phase": "ADMISSION",
+          "code": "RESERVATION",
+          "field": "reservation",
+          "agent": 375.92685565087413,
+          "replay": 375.9247537725064,
+          "delta": 0.0021018783677391184
+        },
+        "COST": {
+          "productId": "SOL-USD",
+          "closeAt": 1796312400000,
+          "phase": "SETTLEMENT",
+          "code": "COST",
+          "field": "settlements[0].fee",
+          "agent": 0.037592685565087415,
+          "replay": 0.03759247537725064,
+          "delta": 2.1018783677440034e-7
+        },
+        "SIGNAL": {
+          "productId": "SOL-USD",
+          "closeAt": 1796313900000,
+          "phase": "DECISION",
+          "code": "SIGNAL",
+          "field": "signals.length",
+          "agent": 0,
+          "replay": 3,
+          "delta": -3
+        }
+      },
+      "agent": {
+        "orders": 77,
+        "rejected": 0,
+        "filled": 72,
+        "expired": 2,
+        "cancelled": 3,
+        "marketFills": 25,
+        "fees": 11.414133920450762,
+        "cash": 10023.445300877553,
+        "equity": 10023.445300877553,
+        "pnl": 23.445300877552654,
+        "realizedPnl": 23.445300877552015
+      },
+      "replay": {
+        "orders": 77,
+        "rejected": 0,
+        "filled": 72,
+        "expired": 2,
+        "cancelled": 3,
+        "marketFills": 25,
+        "fees": 11.414769874120863,
+        "cash": 10024.960098743622,
+        "equity": 10024.960098743622,
+        "pnl": 24.96009874362244,
+        "realizedPnl": 24.960098743625824
+      }
+    },
+    "XRP-USD": {
+      "compared": 4799,
+      "divergentRows": 4637,
+      "counts": {
+        "SETTLEMENT": 51,
+        "EXECUTION_TIME": 2602,
+        "PROTECTION": 38,
+        "BOOK": 4637,
+        "SIGNAL": 5,
+        "ORDER": 14,
+        "RESERVATION": 6,
+        "COST": 7
+      },
+      "first": {
+        "productId": "XRP-USD",
+        "closeAt": 1795950300000,
+        "phase": "SETTLEMENT",
+        "code": "SETTLEMENT",
+        "field": "settlements.length",
+        "agent": 1,
+        "replay": 0,
+        "delta": 1
+      },
+      "firstByCode": {
+        "SETTLEMENT": {
+          "productId": "XRP-USD",
+          "closeAt": 1795950300000,
+          "phase": "SETTLEMENT",
+          "code": "SETTLEMENT",
+          "field": "settlements.length",
+          "agent": 1,
+          "replay": 0,
+          "delta": 1
+        },
+        "EXECUTION_TIME": {
+          "productId": "XRP-USD",
+          "closeAt": 1795950300000,
+          "phase": "BOOK",
+          "code": "EXECUTION_TIME",
+          "field": "lastTradeAt",
+          "agent": 1795950300001,
+          "replay": 1795947900000,
+          "delta": 2400001
+        },
+        "PROTECTION": {
+          "productId": "XRP-USD",
+          "closeAt": 1795950300000,
+          "phase": "BOOK",
+          "code": "PROTECTION",
+          "field": "protection",
+          "agent": null,
+          "replay": {
+            "side": "SHORT",
+            "averagePrice": 0.9152684639999998,
+            "enteredAt": 1795947900000,
+            "extremePrice": 0.9147,
+            "stopLossPrice": 0.9198448063199999,
+            "takeProfitPrice": 0.9056581451279998
+          },
+          "delta": null
+        },
+        "BOOK": {
+          "productId": "XRP-USD",
+          "closeAt": 1795950300000,
+          "phase": "BOOK",
+          "code": "BOOK",
+          "field": "cash",
+          "agent": 9993.81828130972,
+          "replay": 10865.325377784642,
+          "delta": -871.507096474923
+        },
+        "SIGNAL": {
+          "productId": "XRP-USD",
+          "closeAt": 1796073000000,
+          "phase": "DECISION",
+          "code": "SIGNAL",
+          "field": "signals.length",
+          "agent": 0,
+          "replay": 3,
+          "delta": -3
+        },
+        "ORDER": {
+          "productId": "XRP-USD",
+          "closeAt": 1796298000000,
+          "phase": "DECISION",
+          "code": "ORDER",
+          "field": "order.quantity",
+          "agent": 759.4947946117201,
+          "replay": 759.5162874125947,
+          "delta": -0.021492800874625573
+        },
+        "RESERVATION": {
+          "productId": "XRP-USD",
+          "closeAt": 1796298000000,
+          "phase": "ADMISSION",
+          "code": "RESERVATION",
+          "field": "reservation",
+          "agent": 660.8819904793344,
+          "replay": 660.9006926549434,
+          "delta": -0.018702175609064398
+        },
+        "COST": {
+          "productId": "XRP-USD",
+          "closeAt": 1796298300000,
+          "phase": "SETTLEMENT",
+          "code": "COST",
+          "field": "settlements[0].fee",
+          "agent": 0.06608819904793344,
+          "replay": 0.06609006926549435,
+          "delta": -0.0000018702175609147664
+        }
+      },
+      "agent": {
+        "orders": 73,
+        "rejected": 0,
+        "filled": 62,
+        "expired": 6,
+        "cancelled": 5,
+        "marketFills": 22,
+        "fees": 10.720963331552227,
+        "cash": 10022.227442246705,
+        "equity": 10022.227442246705,
+        "pnl": 22.227442246705323,
+        "realizedPnl": 22.227442246708087
+      },
+      "replay": {
+        "orders": 73,
+        "rejected": 0,
+        "filled": 62,
+        "expired": 6,
+        "cancelled": 5,
+        "marketFills": 22,
+        "fees": 10.720719478501758,
+        "cash": 10022.58409286851,
+        "equity": 10022.58409286851,
+        "pnl": 22.584092868510197,
+        "realizedPnl": 22.58409286850961
+      }
+    }
+  },
+  "issues": {},
+  "examples": [],
+  "pairedMarkets": {
+    "paired": 121,
+    "agentOnly": 0,
+    "replayOnly": 0,
+    "different": 94,
+    "timeDifferences": 121,
+    "p95AbsoluteBps": 4.1573907679104405,
+    "first": {
+      "parent": "SOL-USD:1795950300000:BUY",
+      "agent": 69.825,
+      "replay": 69.83
+    }
+  },
+  "passive": {
+    "paired": 203,
+    "agentOnly": [],
+    "replayOnly": [
+      "ETH-USD:1796620200000:BUY",
+      "ETH-USD:1796620500000:SELL"
+    ],
+    "protectedPairs": 162,
+    "immediateExtreme": 73,
+    "immediateStop": 10,
+    "updatedExtreme": 0,
+    "updatedStop": 4,
+    "first": {
+      "parent": "XRP-USD:1795958400000:BUY",
+      "stage": "immediate",
+      "field": "extremePrice",
+      "agent": {
+        "immediate": {
+          "side": "LONG",
+          "averagePrice": 0.9293029210000001,
+          "enteredAt": 1795958700000,
+          "extremePrice": 0.94203,
+          "stopLossPrice": 0.939674925,
+          "takeProfitPrice": 0.9390606016705001
+        },
+        "updated": {
+          "side": "LONG",
+          "averagePrice": 0.9293029210000001,
+          "enteredAt": 1795958700000,
+          "extremePrice": 0.94203,
+          "stopLossPrice": 0.939674925,
+          "takeProfitPrice": 0.9390606016705001
+        },
+        "price": 0.92921,
+        "quantity": 877.2729866110731
+      },
+      "replay": {
+        "immediate": {
+          "side": "LONG",
+          "averagePrice": 0.9293029210000001,
+          "enteredAt": 1795958700000,
+          "extremePrice": 0.9293029210000001,
+          "stopLossPrice": 0.9246564063950001,
+          "takeProfitPrice": 0.9390606016705001
+        },
+        "updated": {
+          "side": "LONG",
+          "averagePrice": 0.9293029210000001,
+          "enteredAt": 1795958700000,
+          "extremePrice": 0.94203,
+          "stopLossPrice": 0.9388887001920678,
+          "takeProfitPrice": 0.9390606016705001
+        },
+        "price": 0.92921,
+        "quantity": 877.2729866110731
+      }
+    }
+  },
+  "diagnosticVersion": "165d7846bf05adbac0ad1bc403ccc0f08ef451a6c53bdd179ac38dd7a0ca6c05",
+  "traceHashes": {
+    "agent": "1e1eba4679e1ebc7eae916cb0a2de81bf8696f3c50cb0d1ce1a3993dac52d39a",
+    "replay": "9a3c33450e154a1f81bbb5d8a8cc8ca3ddd590cac84859b481a6b8fb0ef66080"
+  }
+}
