@@ -10,6 +10,9 @@ export function breakoutVersions(study) {
 		...(study === "holdout"
 			? ["packages/backtest/scripts/breakout-holdout-input.ts"]
 			: []),
+		...(study === "short"
+			? ["models/paper-short-entry.ts", "packages/allocator/src/allocator.ts"]
+			: []),
 		"packages/paper-execution/src/index.ts",
 		"packages/risk/src/risk.ts",
 		"models/paper-signal-policy.ts",
