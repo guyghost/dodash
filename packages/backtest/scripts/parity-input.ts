@@ -132,7 +132,7 @@ export type ParityRun = Readonly<
 	}
 >;
 
-function gated(strategy: Strategy): Strategy {
+function gated(strategy: Strategy, decisionStart: number): Strategy {
 	const sized = withTargetSignalNotional(
 		strategy,
 		strategyOptions.targetSignalNotional,
@@ -141,7 +141,7 @@ function gated(strategy: Strategy): Strategy {
 		id: sized.id,
 		evaluate(context) {
 			const last = context.candles.at(-1);
-			if (last && last.start >= startAt + warmup * intervalMs)
+			if (last && last.start >= decisionStart)
 				return sized.evaluate(context);
 			const hold = createSignal({
 				strategyId: sized.id,
@@ -162,21 +162,23 @@ function gated(strategy: Strategy): Strategy {
 	};
 }
 
-function strategies(): StrategyRegistry {
+function strategies(decisionStart: number): StrategyRegistry {
 	const { rsi, ema, breakout, emaBreakoutCalibration } = strategyOptions;
 	const registry = createStrategyRegistry([
-		gated(createRsiReversionStrategy(rsi)),
+		gated(createRsiReversionStrategy(rsi), decisionStart),
 		gated(
 			withConfidenceCalibration(
 				createEmaCrossStrategy(ema),
 				emaBreakoutCalibration,
 			),
+			decisionStart,
 		),
 		gated(
 			withConfidenceCalibration(
 				createBreakoutStrategy(breakout),
 				emaBreakoutCalibration,
 			),
+			decisionStart,
 		),
 	]);
 	if (!registry.ok) throw new Error("INPUT");
@@ -298,6 +300,21 @@ export async function loadParityInput(
 		readFile(new URL("candles-5m.json", archive)),
 	]);
 	const candles = parseParityArchive(JSON.parse(manifest), bytes);
+	prepared ??= prepare(candles);
+	return parityRun(scope, candles, datasetHash, prepared);
+}
+
+/** P1.1b : préparation indépendante, sans lire ni alimenter le cache P0. */
+export function preparePortfolioInput(candles: Series, hash: string): ParityRun {
+	return parityRun("PORTFOLIO", candles, hash, prepare(candles));
+}
+
+function parityRun(
+	scope: ParityRun["scope"],
+	candles: Series,
+	hash: string,
+	snapshots: Prepared,
+): ParityRun {
 	const configHash = digest(
 		JSON.stringify({
 			scope,
@@ -309,14 +326,13 @@ export async function loadParityInput(
 			history: "ROLLING",
 		}),
 	);
-	prepared ??= prepare(candles);
 	return Object.freeze({
 		...config,
-		...prepared,
+		...snapshots,
 		scope,
-		datasetHash,
+		datasetHash: hash,
 		configHash,
 		candles,
-		strategies: strategies(),
+		strategies: strategies(candles["BTC-USD"]![warmup]!.start),
 	});
 }
