@@ -730,6 +730,27 @@ export {
 	targetExposureRiskGate,
 } from "./target-exposure.js";
 export { tradingCycleMachine } from "./trading-cycle.machine.js";
+export type {
+	AuditEvidence,
+	DeploymentReport,
+	ExecutionCheck,
+	ExecutionEvidence,
+} from "./paper-execution-audit.js";
+export {
+	comparePaperExecution,
+	summarizePaperDeployments,
+} from "./paper-execution-audit.js";
+export type {
+	PaperAuditExport,
+	PaperCycleEvidence,
+	PaperEvidenceAuthor,
+	PaperEvidenceEvent,
+	PaperEvidenceRow,
+} from "./paper-cycle-evidence.js";
+export {
+	projectPaperAuditExport,
+	reducePaperCycleEvidence,
+} from "./paper-cycle-evidence.js";
 export { resolvePassiveOrder } from "./paper-passive-order.js";
 export type {
 	PassiveObservation,
