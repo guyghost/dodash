@@ -228,6 +228,8 @@ export { resolveCloudHoldoutTick } from "./paper-holdout-cloud.js";
 export * from "./paper-holdout-schedule.js";
 export * from "./paper-holdout-schedule.machine.js";
 export { resolvePaperAbcEconomic } from "./paper-abc-economic.js";
+export * from "./paper-abc-continuous.js";
+export * from "./paper-abc-continuous.machine.js";
 export * from "./paper-abc-parallel.js";
 export type * from "./paper-abc-parallel.types.js";
 export * from "./paper-abc-parallel.machine.js";
