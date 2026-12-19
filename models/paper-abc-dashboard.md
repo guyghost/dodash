@@ -1,0 +1,29 @@
+# P1.7d — Comparateur public des campagnes paper synthétiques
+
+Statut : normatif (2026-12-19). Modèle soumis à validation humaine avant implémentation.
+
+## Constat
+
+Le [cockpit](../apps/dashboard/src/App.tsx) combine lecture et commandes de trading. Son [déploiement](../apps/dashboard/cloudflare.config.ts) lie une API active. Le [banc C2](../docs/operations/paper-abc-continuous-2026-12-19.md) restitue des empreintes et compteurs, pas un historique publiable. Ses trois lots ont produit 36 décisions et 20 opérations, pas 20 trades. Le [journal](../apps/agent/test/abc-lab/journal.ts) ne stocke pas les omissions de l’allocateur. Ne pas en déduire des gains évités ou attribuer un fill au premier signal observé.
+
+## Résolution pure
+
+`resolvePaperAbcDashboard({manifest, batches, cursor}) → READY(view) | EMPTY | UNSYNCHRONIZED | INVALID`. Une entrée de démonstration figée, versionnée et explicitement synthétique, sans lecture du marché. Générer hors navigateur une série causale avec [stepPaperAbcBook](../packages/backtest/scripts/abc-book.ts), incluant les trois clôtures C2 comme cas de régression. Pour la vue principale, prévoir assez de clôtures synthétiques pour lire une trajectoire, sans interpolation ni répétition de blocs de résultats. Conserver les observations par bras, le prix de clôture et les omissions réellement retournées par le pas, avec leur date. Publier uniquement les champs nécessaires, sans livre interne ni données du compte.
+
+- `LOAD_DEMO` valide la source et la version, les paramètres A/B/C, le même run, la même empreinte marché par lot, les clôtures consécutives de cinq minutes, les révisions, les quatre produits dans chaque bras et les montants finis. `EMPTY` si aucun lot ; `UNSYNCHRONIZED` pour un bras en retard ; doublon, mauvaise identité, trou ou comptabilité impossible → `INVALID`. Aucune comparaison partielle. Un historique explicitement arrêté mais cohérent reste lisible et daté.
+- `SELECT_CLOSE` choisit un préfixe entier commun ; courbe et métriques s’arrêtent au même point. `SELECT_PRODUCT` filtre le détail, pas le capital global. `SELECT_ARM` met en évidence une série sans changer l’échelle commune. Les choix ne modifient ni l’exécution, ni la santé, ni les autres visiteurs. [P1.7e](paper-abc-monitor.md) gère les incidents séparément, sans que la sélection historique ne simule un retard.
+
+## Invariants
+
+1. Chaque portefeuille commence à 40 000 USD (quatre poches de 10 000). Capital = somme des quatre équités à la même clôture. PnL net = capital − capital initial ; latent = somme des quantités signées × (clôture − prix de revient) ; réalisé + latent = net avec l’écart absolu < 5e-8 USD du [comparateur](../apps/agent/scripts/breakout-stats.mjs). Frais et glissement déjà incorporés, jamais soustraits deux fois. Cumuler les frais des seuls fills. Glissement adverse signé en USD : sens (+1 achat, −1 vente) × (prix exécuté − référence) × quantité absolue ; publier « indisponible » sans rapprochement fiable au parent. Une réservation n’est ni un fill ni une perte.
+2. Drawdown maximal = maximum de 1 − capital / plus-haut courant, capital initial inclus. Taux de réussite = clôtures de positions positives / positions clôturées, neutres incluses au dénominateur. Profit factor = gains nets / valeur absolue des pertes nettes. Dénominateur nul → « — » avec motif. Respecter la définition des épisodes du comparateur, distinguer position ouverte, ordre en attente, omission et refus de risque. Aucune liquidation artificielle. Présenter les écarts B−A et C−A en USD, pas un classement prédictif.
+3. Détail par actif réconcilié au total. Par stratégie, afficher les signaux et omissions identifiés ; ne publier un PnL par origine que si les contributions de l’entrée sont prouvées, avec catégorie commune ou non attribuée, sans double comptage. Ne jamais assimiler un signal filtré à un trade certain.
+4. Dans `apps/dashboard/src/`, entrée React distincte reprenant le thème et les nombres tabulaires existants. En français, mention persistante « Simulation · données synthétiques », état de synchronisation et clôture UTC en tête, courbes A/B/C sur une échelle commune et tableau chiffré adjacent, puis détail des actifs, positions, coûts et filtres. Si B et C coïncident, l’indiquer sans décaler les valeurs. Navigation clavier et tactile, légende textuelle et styles de tracé distincts, tableau accessible sans survol, défilement contenu sur mobile.
+5. Démo publique autonome `dodash-paper-abc-dashboard` sur workers.dev, uniquement ressources statiques de test. Build distinct, sans démarrer `App`, importer le gateway, le wallet ou la session active ; aucune liaison d’agent, API, base, R2, cron ou secret. Aucun appel externe ni persistance navigateur, aucune action de trading, pas de route de commande ni de repli HTML sur `/api/*`. Ne pas modifier les applications actives ni les artefacts Sites. Pas de promotion ou d’armement de C3.
+
+## Vérification requise
+
+- V1 : rapprocher les trois premiers lots de contrôle avec C2, 12 décisions par lot, cinq entrées puis cinq règlements puis cinq sorties réglées ; quatre omissions SHORT cumulées B/C. Tester conservation, positions, frais, glissement des deux sens, drawdown, ratio sans pertes, zéro trade et séries confondues.
+- V2 : données absentes, non synthétiques, non finies, bras manquant, doublon, trou, révision ou manifeste invalide, clôture désalignée ; aucun chiffre trompeur. Tester préfixes sans données futures et sélection d’actif sans effet global.
+- V3 : vérifier les flux au clavier et au tactile, rendu à 320, 768 et 1 440 px, libellés et équivalent textuel des courbes. Contrôler que la session existante et le build normal restent inchangés.
+- V4 : inspecter les liaisons et les ressources avant publication ; tester sur Cloudflare la démo, les scénarios, le refus des commandes et l’absence de requête vers les agents. Retrait limité à ce Worker de test.
