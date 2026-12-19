@@ -23,3 +23,10 @@ Statut : normatif (2026-12-19). Diagnostic hors ligne exclusivement. [Constat P1
 - V1 : matrice à plat/position, BUY/SELL, breakout, EMA, confluence, témoin.
 - V2 : A0 identique à P1.1, 19 196 observations MATCH par bras, répétition des traces et des omissions, aucune entrée interdite exécutée, rapprochement des positions au net.
 - V3 : identité des sources avant/après, archive et configuration figées, comparaison des occasions LONG et synthèse par actif.
+
+## Amendement 2026-12-19 — P1.5e, composition hors ligne
+
+Le [filtre ciblé](../docs/analysis/paper-short-entry-2026-12-19.md) a rapporté 97,00 USD. Comparer ce seul témoin à la même configuration avec [NET_AT_CLOSE](paper-break-even.md) inchangé. `ALLOCATION_COMPLETED` et `PROTECTION_CARRIED` restent indépendants, sans nouvelle transition. Aucun autre changement. Sur les seules lignes du témoin, observer à 15 minutes exactes depuis le fill les positions encore ouvertes sans ordre en attente : comparer liquidation MARKET théorique au broker et résultat final, sans injecter d’ordre ni modifier la suite. Distinguer les positions alors déficitaires et les récupérations.
+
+- V4 : retrouver les empreintes et comptes P1.5d, vérifier parité, répétition, omissions et resserrements dans chaque moteur ; distinguer sortie modifiée, taille modifiée et occasion différente. Rapprocher les montants nets.
+- V5 : exclure position déjà fermée, ordre en attente et autre échéance ; une observation par entrée, frais et glissement A0, somme des écarts sans assimilation à un rejeu temporel.
