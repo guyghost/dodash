@@ -7,3 +7,7 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation 
 - **Concurrence.** Le verrou protège le contrôle local ; la création exclusive reste indispensable face aux commandes manuelles. Un dossier seul ne prouve pas une capture. Une interruption avec verrou restant peut exiger une intervention. Aucun effacement automatique.
 - **Limites.** Le Mac doit être disponible, avec session utilisateur ouverte, environnement prêt et réseau accessible. Le réveil suivant peut rattraper un retard, pas un arrêt de 16 heures. Prévoir une vérification manuelle au début de chaque fenêtre. La CI existante ne planifie rien ; ne pas y ajouter une tâche nécessitant publication du dépôt ou stockage distant.
 - **Non-régression.** Les fichiers et statuts des deux études restent distincts. Ni le comparateur ni les agents ne sont invoqués. Les tests avec transport substitué ne doivent jamais cibler les emplacements opérationnels, notamment pour P1.1b qui ne porte pas de marqueur de simulation.
+
+## Revue de l’amendement du 2026-12-19 — extension expérimentale
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve d’accord humain. Voir la [revue dédiée](paper-holdout-cloud.review.md).

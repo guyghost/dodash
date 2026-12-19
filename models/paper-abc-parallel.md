@@ -31,3 +31,7 @@ Machine XState coordinatrice et trois acteurs indépendants. Les calculs de trad
 - V2 : mêmes clôtures, barrière à trois, acteur retardé, doublon, trou, bougie révisée, données futures et refus de risque local.
 - V3 : crash avant/après transaction, reprise, curseur incohérent, arrêt en cours de commit, `RESET` et absence de double exécution.
 - V4 : comparer à l’oracle historique A/B/C, y compris règlements, veto, protection ATR, PnL et traces économiques par actif ; rejouer deux fois. Aucun accès réseau ou activation.
+
+## Amendement 2026-12-19 — extension expérimentale
+
+P1.7b désigne désormais le rejeu économique hors ligne ; le lancement continu est reporté en P1.7c, avec toutes les exigences de revue, d’autorisation et de séparation temporelle. Conserver le journal synthétique intact. Voir le [protocole](paper-abc-economic.md).

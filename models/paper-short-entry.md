@@ -30,3 +30,7 @@ Le [filtre ciblé](../docs/analysis/paper-short-entry-2026-12-19.md) a rapporté
 
 - V4 : retrouver les empreintes et comptes P1.5d, vérifier parité, répétition, omissions et resserrements dans chaque moteur ; distinguer sortie modifiée, taille modifiée et occasion différente. Rapprocher les montants nets.
 - V5 : exclure position déjà fermée, ordre en attente et autre échéance ; une observation par entrée, frais et glissement A0, somme des écarts sans assimilation à un rejeu temporel.
+
+## Amendement 2026-12-19 — extension expérimentale
+
+Autoriser le veto dans le seul moteur de simulation A/B/C sans interception Vitest. Aucun changement du runtime actif. Voir le [protocole](paper-abc-economic.md).

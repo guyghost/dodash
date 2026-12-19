@@ -30,3 +30,7 @@ Machine XState par étude ; les acteurs réalisent les E/S. État durable de con
 - V2 : capture puis relecture, répétition sans deuxième appel, capture manuelle préexistante, concurrence, interruption après écriture, archive partielle, altération, cible liée et contrôle corrompu.
 - V3 : transport indisponible puis retour au réveil suivant, erreur disque, arrêt, `RESET`, conservation des preuves. Aucune transition sur texte d’erreur.
 - V4 : deux simulations complètes isolées, régression des chargeurs P1.1b et ABC, validation du plist généré et des chemins avec espaces, sans installation ni requête réelle.
+
+## Amendement 2026-12-19 — extension expérimentale
+
+Autoriser une coquille Cloudflare privée en alternative au Mac, sans changer la grille, les heures ni les décisions du planificateur. Jamais deux automatismes simultanés. Voir le [protocole](paper-holdout-cloud.md).
