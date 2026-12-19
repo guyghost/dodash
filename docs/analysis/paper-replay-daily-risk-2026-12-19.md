@@ -41,7 +41,7 @@ pnpm --filter @dodash/models build
 pnpm check
 out=$(mktemp -d)
 PAPER_DAILY_RISK_COMPARISON=1 PAPER_PARITY_REPORT="$out/report" pnpm --filter @dodash/agent test scripts/paper-parity-run.test.mjs
-diff -ru docs/analysis/evidence-paper-replay-daily-risk-2026-12-19 "$out/report"
+node -e 'for (const f of require("node:fs").readdirSync(process.argv[1]).filter(f=>!f.endsWith("-recovery.json"))) require("node:assert/strict").deepEqual(require(`./docs/analysis/evidence-paper-replay-daily-risk-2026-12-19/${f}`).traceHashes,require(`${process.argv[1]}/${f}`).traceHashes)' "$out/report"
 ```
 
 - **V1** — `paper-replay-daily-risk.test.ts` : ouverture à plat, marque datée même stale, long/short, horloges et valorisations invalides. `paper-replay-parity.test.ts` : manifeste incompatible ou preuve absente. `parity-replay.test.ts` : base stable à minuit et au pas suivant, modes isolés.

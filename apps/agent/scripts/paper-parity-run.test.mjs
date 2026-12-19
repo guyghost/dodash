@@ -24,10 +24,11 @@ function fingerprint(rows) {
 	for (const row of rows) hash.update(JSON.stringify(row)).update("\n");
 	return hash.digest("hex");
 }
-function manifest(input, mode, anchor, dailyMode) {
+function manifest(input, mode, anchor, dailyMode, priorStopMode) {
 	const series = input.candles[input.products[0]];
 	return {
 		scope: input.scope,
+		priorStop: { agent: "STOP_FIRST", replay: priorStopMode },
 		dailyRisk: { agent: "PREVIOUS_MARK", replay: dailyMode },
 		passiveAnchor: { agent: "SETTLEMENT_CLOSE", replay: anchor },
 		market: { agent: "PAPER_WAKE", replay: mode, wakeOffsetMs: 1 },
@@ -277,6 +278,7 @@ test.skipIf(!output)(
 			...common,
 			"models/paper-market-execution.ts",
 			"models/paper-replay-daily-risk.ts",
+			"models/paper-replay-prior-stop.ts",
 			"models/paper-passive-protection.ts",
 			"packages/backtest/scripts/parity-replay.ts",
 			"packages/backtest/src/replay.ts",
@@ -284,7 +286,8 @@ test.skipIf(!output)(
 		]);
 		for (const scope of ["PRODUCT", "PORTFOLIO"]) {
 			const input = await loadParityInput(scope);
-			const daily = process.env.PAPER_DAILY_RISK_COMPARISON === "1";
+			const priority = process.env.PAPER_PRIOR_STOP_COMPARISON === "1";
+			const daily = priority || process.env.PAPER_DAILY_RISK_COMPARISON === "1";
 			const protection =
 				daily || process.env.PAPER_PROTECTION_COMPARISON === "1";
 			const comparison =
@@ -296,33 +299,58 @@ test.skipIf(!output)(
 				variants.push(["PAPER_WAKE", "SETTLEMENT_CLOSE", "CURRENT_CLOSE"]);
 			if (daily)
 				variants.push(["PAPER_WAKE", "SETTLEMENT_CLOSE", "PREVIOUS_MARK"]);
+			if (priority)
+				variants.push([
+					"PAPER_WAKE",
+					"SETTLEMENT_CLOSE",
+					"PREVIOUS_MARK",
+					"STOP_FIRST",
+				]);
 			// Les variantes ne changent que le rejeu. Une paire agent continu/repris, indépendante, par périmètre.
 			console.log(scope, "agent continu et reprise");
 			const agent = await runAgent(input);
 			const resumed = await runAgentRecovery(input);
-			for (const [mode, anchor, dailyMode] of variants) {
+			for (const [
+				mode,
+				anchor,
+				dailyMode,
+				priorStopMode = "EVALUATE_ALWAYS",
+			] of variants) {
 				const control = protection
 					? `${scope}-${mode}-${anchor}`
 					: comparison
 						? `${scope}-${mode}`
 						: scope;
-				const name = daily ? `${control}-${dailyMode}` : control;
-				const expected = manifest(input, mode, anchor, dailyMode);
+				const witness = daily ? `${control}-${dailyMode}` : control;
+				const name = priority ? `${witness}-${priorStopMode}` : witness;
+				const expected = manifest(
+					input,
+					mode,
+					anchor,
+					dailyMode,
+					priorStopMode,
+				);
 				const orchestration =
 					scope === "PRODUCT" ? "INDEPENDENT" : "SYNCHRONIZED";
 				console.log(name, "replay");
-				const replay = await runReplay(input, mode, anchor, dailyMode);
+				const replay = await runReplay(
+					input,
+					mode,
+					anchor,
+					dailyMode,
+					priorStopMode,
+				);
 
 				const report = comparePaperReplayParity({
 					manifest: expected,
 					agent: {
-						manifest: manifest(input, mode, anchor, dailyMode),
+						manifest: manifest(input, mode, anchor, dailyMode, priorStopMode),
 						version: agentVersion,
 						orchestration,
 						rows: agent,
 					},
 					replay: {
-						manifest: manifest(input, mode, anchor, dailyMode),
+						manifest: manifest(input, mode, anchor, dailyMode, priorStopMode),
 						version: replayVersion,
 						orchestration,
 						rows: replay,
@@ -384,7 +412,13 @@ test.skipIf(!output)(
 					report.replay,
 				);
 
-				const repeated = await runReplay(input, mode, anchor, dailyMode);
+				const repeated = await runReplay(
+					input,
+					mode,
+					anchor,
+					dailyMode,
+					priorStopMode,
+				);
 				const recovery = {
 					admissions: resumed.admissions,
 					commits: resumed.commits,
@@ -446,6 +480,37 @@ test.skipIf(!output)(
 					);
 					expect(traceHashes).toEqual(baseline.traceHashes);
 					expect(expected.configHash).toBe(baseline.manifest.configHash);
+				}
+				if (priority && priorStopMode === "EVALUATE_ALWAYS") {
+					const baseline = JSON.parse(
+						readFileSync(
+							new URL(
+								`docs/analysis/evidence-paper-replay-daily-risk-2026-12-19/${witness}.json`,
+								root,
+							),
+							"utf8",
+						),
+					);
+					expect(traceHashes).toEqual(baseline.traceHashes);
+					expect(expected.configHash).toBe(baseline.manifest.configHash);
+				}
+				if (priorStopMode === "STOP_FIRST") {
+					diagnostic.priority = [agent, replay].map((rows) => {
+						const stops = rows.filter((r) =>
+							r.settlements.some((s) => s.reason === "PRIOR_STOP"),
+						);
+						return {
+							count: stops.length,
+							withSignals: stops.filter((r) => r.signals.length).length,
+							market: stops.filter((r) => r.order?.type === "MARKET").length,
+							first: stops[0],
+						};
+					});
+					for (const proof of diagnostic.priority)
+						expect
+							.soft(proof)
+							.toMatchObject({ count: 22, withSignals: 0, market: 22 });
+					expect.soft(diagnostic.status).toBe("MATCH");
 				}
 				save(name, diagnostic);
 				save(`${name}-recovery`, { ...recovery, reproducible });
