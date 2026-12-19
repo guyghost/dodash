@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "build:abc": "vite build abc-demo",
+    "preview:abc": "vite preview abc-demo --host 127.0.0.1 --strictPort --port 4178",
     "build": "vite build && node scripts/prepare-sites-build.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
     "deploy": "pnpm run build && node node_modules/wrangler/bin/cf-wrangler.js build && cf deploy --prebuilt",
