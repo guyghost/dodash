@@ -52,6 +52,7 @@ import {
   type PaperValuationMark,
   type ReplayDailyRiskMode,
   type ReplayDailyRiskPhase,
+  normalizePaperPositionProtection,
   resolvePaperAbcEconomic,
   resolveEffectivePaperProtectionOptions,
   resolveEffectivePaperProtectionRisk,
@@ -399,12 +400,103 @@ export const capSpotOrder = (
     : Object.freeze({ ...order, quantity });
 };
 
-export const replayBacktest = async (
+/** Durable A0 pocket. The rolling candle window belongs to the shared market input.
+ * A pending intent plus this close's protection fully determines its passive machine. */
+export interface PaperAbcProductState {
+  readonly version: 1;
+  readonly runId: string;
+  readonly productId: ProductId;
+  readonly arm: "A" | "B" | "C";
+  readonly configHash: string;
+  readonly closeAt: number;
+  readonly revision: number;
+  readonly portfolio: PaperPortfolio;
+  readonly previousIndicators: IndicatorSnapshot;
+  readonly lastTradeAt: number | null;
+  readonly realizedPnl: number;
+  readonly fees: number;
+  readonly dailyRiskWindow: DailyRiskWindow;
+  readonly lastDailyPnl: number;
+  readonly previousMark: PaperValuationMark;
+  readonly pending: OrderIntent | null;
+  readonly protection: PaperPositionProtection | null;
+  readonly enteredAt: number | null;
+}
+
+type ProductStep = {
+  readonly previous: PaperAbcProductState | null;
+  readonly seed: IndicatorSnapshot;
+  readonly indicators: IndicatorSnapshot;
+};
+
+function coherentPocket(state: PaperAbcProductState, config: BacktestConfig,
+  abc: NonNullable<PaperReplayDiagnostic["abc"]>, prior: Candle): boolean {
+  const { portfolio, closeAt, previousMark, lastTradeAt, enteredAt, protection, dailyRiskWindow } = state;
+  if (state.version !== 1 || state.runId !== config.runId || state.productId !== config.productId ||
+      state.arm !== abc.arm || state.configHash !== abc.configHash ||
+      !Number.isSafeInteger(state.revision + 1) || state.revision < 1 ||
+      closeAt !== prior.start + config.intervalMs || previousMark?.price !== prior.close ||
+      previousMark.candleClosedAt !== closeAt || state.pending === undefined ||
+      !dailyRiskWindow || !portfolio || portfolio.cash < 0 || state.fees < 0 ||
+      ![state.fees, state.realizedPnl, state.lastDailyPnl, portfolio.cash,
+        portfolio.positionQuantity, portfolio.averagePrice].every(Number.isFinite) ||
+      (lastTradeAt !== null && (!Number.isSafeInteger(lastTradeAt) || lastTradeAt < 0 || lastTradeAt > closeAt + 1))) {
+    return false;
+  }
+  if (portfolio.positionQuantity === 0) {
+    return portfolio.averagePrice === 0 && enteredAt === null && protection === null;
+  }
+  return lastTradeAt !== null && enteredAt !== null && Number.isSafeInteger(enteredAt) &&
+    enteredAt <= lastTradeAt && normalizePaperPositionProtection(protection) !== null &&
+    protection?.side === (portfolio.positionQuantity > 0 ? "LONG" : "SHORT") &&
+    protection.averagePrice === portfolio.averagePrice && protection.enteredAt === enteredAt;
+}
+
+/** Advance exactly the last close. Seed once with 200 warmup candles plus the
+ * decision candle, then supply the last 200 candles including the new close. */
+export async function stepPaperAbcProduct(
+  previous: PaperAbcProductState | null,
+  candles: readonly Candle[],
+  config: BacktestConfig,
+  indicators: IndicatorSnapshot,
+  diagnostic: PaperReplayDiagnostic,
+  initialPrevious?: IndicatorSnapshot,
+): Promise<Result<PaperAbcProductState, BacktestReplayError>> {
+  const current = candles.at(-1);
+  const prior = candles.at(-2);
+  const seed = previous === null ? initialPrevious : previous?.previousIndicators;
+  const abc = diagnostic.abc;
+  if (!abc || !current || !prior || !seed || !indicators ||
+      candles.length !== diagnostic.warmup + (previous === null ? 1 : 0) ||
+      indicators.candleClosedAt !== current.start ||
+      // A priority reduction skips evaluation, so its last snapshot is one bar older.
+      (seed.candleClosedAt !== prior.start &&
+        (previous === null || seed.candleClosedAt !== prior.start - config.intervalMs)) ||
+      (previous !== null && (initialPrevious !== undefined || !coherentPocket(previous, config, abc, prior)))) {
+    return err({ code: "INVALID_BACKTEST_CONFIG" });
+  }
+  return replay(candles, config, undefined, { paperDiagnostic: diagnostic }, { previous, seed, indicators });
+}
+
+export const replayBacktest = (
   candles: readonly Candle[],
   config: BacktestConfig,
   preparedIndicators?: PreparedBacktestIndicators,
   options?: BacktestReplayOptions,
-): Promise<Result<BacktestResult, BacktestReplayError>> => {
+): Promise<Result<BacktestResult, BacktestReplayError>> =>
+  replay(candles, config, preparedIndicators, options);
+
+function replay(candles: readonly Candle[], config: BacktestConfig, prepared: PreparedBacktestIndicators | undefined,
+  options: BacktestReplayOptions | undefined): Promise<Result<BacktestResult, BacktestReplayError>>;
+function replay(candles: readonly Candle[], config: BacktestConfig, prepared: undefined,
+  options: BacktestReplayOptions, step: ProductStep): Promise<Result<PaperAbcProductState, BacktestReplayError>>;
+async function replay(
+  candles: readonly Candle[],
+  config: BacktestConfig,
+  preparedIndicators: PreparedBacktestIndicators | undefined,
+  options: BacktestReplayOptions | undefined,
+  step?: ProductStep,
+): Promise<Result<BacktestResult | PaperAbcProductState, BacktestReplayError>> {
   if (!validConfig(config)) return err({ code: "INVALID_BACKTEST_CONFIG" });
   // INV-I7 (models/market-data-integrity.md) : même cœur de validation
   // que le live — structure, continuité, monotonie (ticker null licite
@@ -438,7 +530,7 @@ export const replayBacktest = async (
     });
   }
   const executionSchedule = createExecutionSchedule(
-    validated.value,
+    step ? validated.value.slice(-1) : validated.value,
     validatedExecution?.value,
   );
   if (!executionSchedule.ok) {
@@ -489,7 +581,7 @@ export const replayBacktest = async (
   const required = requiredIndicatorCandles(config.indicators);
   const warmup = diagnostic?.warmup ?? required;
   if (diagnostic && (
-    !Number.isSafeInteger(warmup) || warmup < required || warmup >= candles.length ||
+    !Number.isSafeInteger(warmup) || warmup < required || (!step && warmup >= candles.length) ||
     config.paperSignalPolicy?.passiveExecution !== "NEXT_PRIMARY_CLOSE" ||
     !config.paperSignalPolicy.allowShort || config.paperSignalPolicy.candleLimit !== warmup ||
     options?.executionCandles !== undefined || config.fundingRates !== undefined
@@ -506,19 +598,20 @@ export const replayBacktest = async (
   ) {
     return err({ code: "INVALID_PREPARED_INDICATORS" });
   }
-  let portfolio: PaperPortfolio = {
+  const prior = step?.previous;
+  let portfolio: PaperPortfolio = prior?.portfolio ?? {
     cash: config.initialCapital,
     positionQuantity: 0,
     averagePrice: 0,
   };
   const trades: PaperTrade[] = [];
   const equityCurve: EquityPoint[] = [];
-  let previousIndicators: IndicatorSnapshot | null = null;
-  let lastTradeAt: number | null = null;
-  let realizedPnl = 0;
-  let dailyRiskWindow: DailyRiskWindow | null = null;
-  let lastDailyPnl = 0;
-  let previousMark: PaperValuationMark | null = null;
+  let previousIndicators: IndicatorSnapshot | null = step?.seed ?? null;
+  let lastTradeAt: number | null = prior?.lastTradeAt ?? null;
+  let realizedPnl = prior?.realizedPnl ?? 0;
+  let dailyRiskWindow: DailyRiskWindow | null = prior?.dailyRiskWindow ?? null;
+  let lastDailyPnl = prior?.lastDailyPnl ?? 0;
+  let previousMark: PaperValuationMark | null = prior?.previousMark ?? null;
   const assessDailyRisk = (phase: ReplayDailyRiskPhase, wakeAt: number, mark: PaperValuationMark | null) =>
     resolvePaperReplayDailyRisk({
       phase, currentWindow: dailyRiskWindow, currentDailyPnl: lastDailyPnl, wakeAt,
@@ -528,6 +621,21 @@ export const replayBacktest = async (
     | { readonly at: "OPEN"; readonly intent: OrderIntent }
     | { readonly at: "CLOSE"; readonly passive: PendingPassiveOrder };
   let pendingOrders: PendingOrder[] = [];
+  if (prior && prior.pending !== null) {
+    const intent = prior.pending;
+    const start = prior.closeAt - config.intervalMs;
+    const decisionId = `${config.runId}:decision:${start}`;
+    const key = createClientOrderId(config.agentId, `${config.runId}:${start}`, decisionId, 0);
+    if (!key.ok || intent?.clientOrderId !== key.value || intent.decisionId !== decisionId ||
+        intent.productId !== config.productId || intent.type !== "LIMIT" ||
+        (intent.side !== "BUY" && intent.side !== "SELL") || !Array.isArray(intent.strategyIds) ||
+        !intent.strategyIds.every(id => typeof id === "string") || !createOrderIntent(intent).ok) {
+      return err({ code: "PASSIVE_ORDER_FAILURE", cause: "INVALID_INTENT" });
+    }
+    const restored = acceptPassiveOrder(intent, prior.closeAt, config.intervalMs, prior.protection);
+    if (!restored.ok) return restored;
+    pendingOrders.push({ at: "CLOSE", passive: restored.value });
+  }
   const protectivePolicy = config.protectiveExit ?? ({ mode: "NONE" } as const);
   let activeProtectivePolicy: ActiveProtectiveExitPolicy | null =
     protectivePolicy.mode === "NONE"
@@ -551,8 +659,8 @@ export const replayBacktest = async (
   const effectiveBroker: PaperBrokerConfig = allowPaperShort
     ? { ...config.broker, allowShort: true }
     : config.broker;
-  let paperProtection: PaperPositionProtection | null = null;
-  let paperPositionEnteredAt: number | null = null;
+  let paperProtection: PaperPositionProtection | null = prior?.protection ?? null;
+  let paperPositionEnteredAt: number | null = prior?.enteredAt ?? null;
   const signalDiagnosticObservations: SignalDiagnosticObservation[] = [];
   const allocationDiagnosticObservations: AllocationDiagnosticObservation[] = [];
   const regimePolicy = config.regimeFilter ?? null;
@@ -721,19 +829,21 @@ export const replayBacktest = async (
     return actorFailure() ?? executeTriggeredProtectiveExit(candle);
   };
 
-  for (let index = 0; index < validated.value.length; index += 1) {
+  const firstIndex = step ? validated.value.length - 1 : 0;
+  for (let index = firstIndex; index < validated.value.length; index += 1) {
     const candle = validated.value[index];
     if (candle === undefined) continue;
     const decisionAt = passiveExecution === undefined
       ? candle.start
       : candle.start + config.intervalMs;
     if (!Number.isSafeInteger(decisionAt)) return err({ code: "INVALID_BACKTEST_CONFIG" });
-    if (diagnostic && index >= warmup) await diagnostic.beforeStep(index);
+    const decisionIndex = step ? warmup + (prior?.revision ?? 0) : index;
+    if (diagnostic && decisionIndex >= warmup) await diagnostic.beforeStep(decisionIndex);
     // Open on the published book BEFORE the first settlement of the UTC day.
     const wakeAt = decisionAt + 1;
     let currentMark: PaperValuationMark | null = null;
     let opening: Omit<NonNullable<ParityRow["dailyOpening"]>, "beforeRiskPnl" | "publishedPnl"> | undefined;
-    if (dailyMode === "PREVIOUS_MARK" && index >= warmup) {
+    if (dailyMode === "PREVIOUS_MARK" && decisionIndex >= warmup) {
       const start = assessDailyRisk("OPEN", wakeAt, previousMark);
       if (!start.ok) return err(start.error);
       if (start.value.window.utcDayStart !== dailyRiskWindow?.utcDayStart) {
@@ -750,7 +860,7 @@ export const replayBacktest = async (
     }
     let reduction: OrderIntent | null = null;
     const settlements: ParitySettlement[] | undefined = diagnostic ? [] : undefined;
-    const executionBucket = executionSchedule.value.buckets[index];
+    const executionBucket = executionSchedule.value.buckets[index - firstIndex];
     if (executionBucket === undefined) {
       return err({
         code: "INVALID_EXECUTION_CANDLES",
@@ -995,7 +1105,7 @@ export const replayBacktest = async (
       }
     }
 
-    if (index < warmup - 1) {
+    if (decisionIndex < warmup - 1) {
       applyFundingCost(candle, index);
       equityCurve.push(
         Object.freeze({
@@ -1019,7 +1129,7 @@ export const replayBacktest = async (
       rawNetQuantity = reduction.quantity;
       executionStyle = "MARKET";
     } else {
-      const preparedSnapshot = preparedIndicators?.snapshots[index];
+      const preparedSnapshot = step?.indicators ?? preparedIndicators?.snapshots[index];
       const indicatorResult =
         preparedSnapshot === undefined || preparedSnapshot === null
           ? await computeIndicators(
@@ -1033,7 +1143,7 @@ export const replayBacktest = async (
         return err({ code: "INDICATOR_FAILURE", cause: indicatorResult.error });
       }
 
-      if (diagnostic && index === warmup - 1) {
+      if (diagnostic && decisionIndex === warmup - 1) {
         // Seed the previous snapshot without evaluating or admitting any order.
         previousIndicators = indicatorResult.value;
         equityCurve.push(Object.freeze({ at: decisionAt, equity: portfolio.cash }));
@@ -1622,6 +1732,21 @@ export const replayBacktest = async (
       }, evaluated);
     }
     if (evaluated !== null) previousIndicators = evaluated;
+    if (step) {
+      const pending = pendingOrders[0];
+      if (!abc || !dailyRiskWindow || !previousMark || !previousIndicators ||
+          pendingOrders.length > 1 || pending?.at === "OPEN") {
+        return err({ code: "INVALID_BACKTEST_CONFIG" });
+      }
+      return ok({
+        version: 1 as const, runId: config.runId, productId: config.productId,
+        arm: abc.arm, configHash: abc.configHash, closeAt: decisionAt,
+        revision: (prior?.revision ?? 0) + 1, portfolio, previousIndicators,
+        lastTradeAt, realizedPnl, fees: trades.reduce((sum, trade) => sum + trade.fill.fee, prior?.fees ?? 0),
+        dailyRiskWindow, lastDailyPnl, previousMark, pending: pending?.passive.intent ?? null,
+        protection: paperProtection, enteredAt: paperPositionEnteredAt,
+      });
+    }
   }
 
   for (const pending of pendingOrders) {
@@ -1689,4 +1814,4 @@ export const replayBacktest = async (
       regimeGating,
     }),
   );
-};
+}

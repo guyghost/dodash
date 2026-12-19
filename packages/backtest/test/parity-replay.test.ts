@@ -9,7 +9,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { ParityRun } from "../scripts/parity-input.js";
 import { runReplay } from "../scripts/parity-replay.js";
 import * as passive from "../src/passive-replay.js";
-import { replayBacktest } from "../src/replay.js";
+import {
+	type PaperAbcProductState,
+	type PaperReplayDiagnostic,
+	replayBacktest,
+	stepPaperAbcProduct,
+} from "../src/replay.js";
 
 const step = 300_000;
 const first = Date.UTC(2026, 10, 30, 23, 50);
@@ -147,6 +152,134 @@ function fixture(
 		},
 	};
 }
+
+describe("P1.7c V2 — resumable A0 pocket", () => {
+	function pocket(sign: number) {
+		const input = fixture(
+			sign,
+			4,
+			[btc],
+			20_000,
+			1_000,
+			0,
+			Date.UTC(2026, 11, 1) - 4 * step,
+		);
+		const product = createProductId(btc);
+		if (!product.ok) throw Error("FIXTURE");
+		const rows: Parameters<PaperReplayDiagnostic["commit"]>[0][] = [];
+		const indices: number[] = [];
+		const diagnostic: PaperReplayDiagnostic = {
+			warmup: 200,
+			marketMode: "PAPER_WAKE",
+			passiveAnchor: "SETTLEMENT_CLOSE",
+			dailyRiskMode: "PREVIOUS_MARK",
+			priorStopMode: "STOP_FIRST",
+			abc: {
+				arm: "A",
+				configHash: models.ABC_PROTOCOL.arms.A.configHash,
+				record: vi.fn(),
+			},
+			beforeStep: async (index) => {
+				indices.push(index);
+			},
+			propose: () => null,
+			commit: (row) => rows.push(row),
+		};
+		const config = {
+			...input,
+			productId: product.value,
+			runId: `parity:${btc}`,
+			agentId: "parity",
+			paperSignalPolicy: input.policy,
+		};
+		const snapshots = input.snapshots[btc]!;
+		const stepOnce = (previous: PaperAbcProductState | null, index: number) =>
+			stepPaperAbcProduct(
+				previous,
+				input.candles[btc]!.slice(previous ? index - 199 : 0, index + 1),
+				config,
+				snapshots[index]!,
+				diagnostic,
+				previous ? undefined : snapshots[199]!,
+			);
+		return { input, stepOnce, rows, indices, diagnostic };
+	}
+
+	it.each([1, -1])(
+		"restores passive intents, prior stops and UTC marks without re-evaluating history (sign=%i)",
+		async (sign) => {
+			const { input, stepOnce, rows, indices } = pocket(sign);
+			const reference = await runReplay(
+				input,
+				"PAPER_WAKE",
+				"SETTLEMENT_CLOSE",
+				"PREVIOUS_MARK",
+				"STOP_FIRST",
+			);
+			let state: PaperAbcProductState | null = null;
+			let fees = 0;
+			for (const [i, row] of reference.entries()) {
+				const json = JSON.stringify(state);
+				const result = await stepOnce(state, i + 200);
+				expect(JSON.stringify(state)).toBe(json);
+				if (!result.ok) throw Error(result.error.code);
+				state = JSON.parse(JSON.stringify(result.value));
+				for (const settlement of row.settlements) fees += settlement.fee ?? 0;
+				expect(state).toEqual(result.value);
+				expect(state).toMatchObject({
+					closeAt: row.closeAt,
+					revision: i + 1,
+					fees,
+					protection: row.protection,
+					realizedPnl: row.realizedPnl,
+					lastDailyPnl: row.dailyPnl,
+					lastTradeAt: row.lastTradeAt,
+				});
+				expect(state?.pending?.clientOrderId ?? null).toBe(
+					row.dueAt ? row.order?.clientOrderId : null,
+				);
+				const { grossExposure, reservation, ...expected } = row;
+				expect(rows[i]).toEqual(expected);
+			}
+			expect(indices).toEqual([200, 201, 202, 203]);
+			expect(rows[3]?.settlements[0]?.reason).toBe("PRIOR_STOP");
+			expect(state?.previousIndicators).toEqual(input.snapshots[btc]![202]);
+			expect(state?.dailyRiskWindow.utcDayStart).toBe(Date.UTC(2026, 11, 1));
+		},
+	);
+	it("checkpoints a portfolio refusal as a decision without a pending order", async () => {
+		const { stepOnce, rows, diagnostic } = pocket(1);
+		diagnostic.propose = () => "CONSOLIDATED_GROSS_EXPOSURE_LIMIT";
+		const result = await stepOnce(null, 200);
+		expect(rows[0]).toMatchObject({
+			admission: "REJECTED",
+			rejection: "CONSOLIDATED_GROSS_EXPOSURE_LIMIT",
+		});
+		expect(result).toMatchObject({
+			ok: true,
+			value: { revision: 1, pending: null, fees: 0 },
+		});
+	});
+	it("rejects a stale or foreign checkpoint before invoking callbacks", async () => {
+		const { stepOnce, indices } = pocket(1);
+		const first = await stepOnce(null, 200);
+		if (!first.ok) throw Error(first.error.code);
+		const state = first.value;
+		for (const bad of [
+			{ ...state, runId: "other" },
+			{ ...state, arm: "C" as const },
+			{ ...state, configHash: "other" },
+			{ ...state, revision: 0 },
+			{ ...state, closeAt: state.closeAt + step },
+			{ ...state, fees: NaN },
+			{ ...state, previousMark: { ...state.previousMark, price: 50 } },
+			{ ...state, pending: { ...state.pending!, clientOrderId: "collision" } },
+		]) {
+			expect((await stepOnce(bad, 201)).ok).toBe(false);
+		}
+		expect(indices).toEqual([200]);
+	});
+});
 
 describe("P0.6e prior stop before evaluation", () => {
 	const modes = ["PAPER_WAKE", "SETTLEMENT_CLOSE", "PREVIOUS_MARK"] as const;
