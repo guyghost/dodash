@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 // Only a short-lived, single-purpose test credential. No user-controlled input to either probe.
-export function authorized(
+export async function authorized(
 	request: Request,
 	secret: string | undefined,
 	now: number,
@@ -10,7 +10,8 @@ export function authorized(
 		request.method !== "POST" ||
 		url.pathname !== "/verify" ||
 		url.search ||
-		request.body !== null ||
+		(request.headers.has("content-length") &&
+			request.headers.get("content-length") !== "0") ||
 		!secret ||
 		!Number.isSafeInteger(now)
 	)
@@ -28,8 +29,21 @@ export function authorized(
 		return false;
 	const header = request.headers.get("authorization");
 	if (!header || !/^Bearer [a-f0-9]{64}$/.test(header)) return false;
-	return timingSafeEqual(
-		new TextEncoder().encode(token),
-		new TextEncoder().encode(header.slice(7)),
-	);
+	if (
+		!timingSafeEqual(
+			new TextEncoder().encode(token),
+			new TextEncoder().encode(header.slice(7)),
+		)
+	)
+		return false;
+	// workerd can expose an empty POST as a stream rather than a null body.
+	if (!request.body) return true;
+	const reader = request.body.getReader();
+	try {
+		return (await reader.read()).done === true;
+	} catch {
+		return false;
+	} finally {
+		reader.releaseLock();
+	}
 }

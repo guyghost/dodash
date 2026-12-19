@@ -12,10 +12,13 @@ it("V1 rejects missing, invalid, expired or overlong credentials and external in
 		new Request("https://example.org" + path, {
 			method: "POST",
 			headers: { authorization: `Bearer ${token}` },
-			...(body ? { body } : {}),
+			...(body !== undefined ? { body } : {}),
 		});
 	const good = `${now + 3600000}:${token}`;
 	expect(await authorized(post(), good, now)).toBe(true);
+	const empty = post("/verify", "");
+	expect(empty.body).not.toBeNull();
+	expect(await authorized(empty, good, now)).toBe(true);
 	for (const secret of [
 		undefined,
 		`${now}:${token}`,
