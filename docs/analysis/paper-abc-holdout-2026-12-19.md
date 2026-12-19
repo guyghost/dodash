@@ -4,6 +4,8 @@
 
 Le [protocole](../../models/paper-abc-holdout.md) et les [paramètres figés](../../models/paper-abc-holdout.json) comparent A (référence), B (A sans ouvertures SHORT breakout seul) et C (B avec suivi ATR uniquement). Trois portefeuilles indépendants de 40 000 USD chacun sur BTC, ETH, SOL et XRP. Échauffement le 5 janvier à 07:20 UTC, puis débuts de bougie du 6 janvier à 00:00 inclus au 22 janvier à 00:00 exclu. Par actif : 200 bougies d’échauffement et 4 608 décisions.
 
+Un [planificateur facultatif](../operations/paper-holdout-automation-2026-12-19.md) est disponible mais non installé. Si la capture est déjà `COMPLETE`, conserver l’archive et exécuter seulement le comparateur.
+
 ## Procédure manuelle depuis la racine
 
 Avant la clôture, préparer `pnpm --filter @dodash/models build` puis `pnpm check`. Choisir deux chemins **inexistants**, avec parent existant hors `evidence-paper-*`. À la clôture :

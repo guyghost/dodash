@@ -4,6 +4,8 @@
 
 Le [protocole figé](../../models/paper-breakout-holdout.md) compare les deux configurations de [P1.1](paper-breakout-comparison-2026-12-19.md) sur BTC, ETH, SOL et XRP. Après 200 bougies d’échauffement depuis le 19 décembre à 07:20 UTC, retenir les débuts de bougie du 20 décembre 2026 à 00:00 inclus au 5 janvier 2027 à 00:00 exclu. Soit 4 608 décisions par actif et 18 432 par configuration.
 
+Un [planificateur facultatif](../operations/paper-holdout-automation-2026-12-19.md) est disponible mais non installé. Si la capture est déjà `COMPLETE`, conserver l’archive et exécuter seulement le comparateur.
+
 ## Procédure depuis la racine du dépôt
 
 Préparer l’environnement avant la clôture : `pnpm --filter @dodash/models build` puis `pnpm check`. Utiliser un répertoire parent existant, hors des dossiers `evidence-paper-*`. Les deux chemins ci-dessous doivent être nouveaux.
