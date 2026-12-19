@@ -39,6 +39,11 @@ import {
   DEFAULT_REGIME_PERMISSIONS,
   protectiveOrderMachine,
   resolveDailyRiskWindow,
+  resolvePaperReplayDailyRisk,
+  type DailyRiskAssessment,
+  type PaperValuationMark,
+  type ReplayDailyRiskMode,
+  type ReplayDailyRiskPhase,
   resolveEffectivePaperProtectionOptions,
   resolveEffectivePaperProtectionRisk,
   resolvePaperPassiveBook,
@@ -58,6 +63,13 @@ import {
   type BacktestDiagnosticsError,
   type ExecutionScheduleError,
   type PaperPolicyIndicators,
+  type ParityRow,
+  type PaperMarketMode,
+  type PassiveProtectionMode,
+  resolvePassiveProtectionAnchor,
+  resolvePaperMarketExecution,
+  type ParitySettlement,
+  type PortfolioConsolidatedReasonCode,
   type PaperPositionProtection,
   type PaperPositionProtectionOptions,
   type PaperSignalPolicyConfig,
@@ -176,7 +188,20 @@ export interface RegimeGatingSummary {
   readonly deniedByRegime: Readonly<Record<RegimeKind, number>>;
 }
 
+// P0.5 only. The gate can veto a locally approved order, never inject one.
+export interface PaperReplayDiagnostic {
+  readonly marketMode?: PaperMarketMode;
+  readonly passiveAnchor?: PassiveProtectionMode;
+  readonly dailyRiskMode?: ReplayDailyRiskMode;
+  readonly warmup: number;
+  beforeStep(index: number): Promise<void>;
+  propose(order: OrderIntent, currentQuantity: number, dailyPnl: number,
+    projectedNotional: number): PortfolioConsolidatedReasonCode | null;
+  commit(row: Omit<ParityRow, "reservation" | "grossExposure">): void;
+}
+
 export interface BacktestReplayOptions {
+  readonly paperDiagnostic?: PaperReplayDiagnostic;
   readonly executionCandles?: readonly Candle[];
   // Requis dès que `executionCandles` est fourni (rejet fermé
   // INVALID_EXECUTION_CANDLES sinon) — models/market-data-integrity.md.
@@ -212,6 +237,7 @@ export interface BacktestResult {
 }
 
 export type BacktestReplayError =
+  | { readonly code: "INVALID_REPLAY_DAILY_RISK" }
   | PassiveReplayFailure
   | { readonly code: "INVALID_BACKTEST_CONFIG" }
   | {
@@ -413,14 +439,38 @@ export const replayBacktest = async (
     return err({ code: "INVALID_BACKTEST_CONFIG" });
   }
 
-  const warmup = requiredIndicatorCandles(config.indicators);
+  const diagnostic = options?.paperDiagnostic;
+  const marketMode = diagnostic?.marketMode === undefined ? "NEXT_OPEN" : diagnostic.marketMode;
+  const passiveAnchor = diagnostic?.passiveAnchor === undefined ? "FILL_PRICE" : diagnostic.passiveAnchor;
+  const dailyMode = diagnostic?.dailyRiskMode === undefined ? "CURRENT_CLOSE" : diagnostic.dailyRiskMode;
+  if (dailyMode !== "CURRENT_CLOSE" && (dailyMode !== "PREVIOUS_MARK" || passiveAnchor !== "SETTLEMENT_CLOSE")) {
+    return err({ code: "INVALID_BACKTEST_CONFIG" });
+  }
+  if (passiveAnchor !== "FILL_PRICE" && (passiveAnchor !== "SETTLEMENT_CLOSE" || marketMode !== "PAPER_WAKE")) {
+    return err({ code: "INVALID_BACKTEST_CONFIG" });
+  }
+  if (marketMode !== "NEXT_OPEN" && (
+    marketMode !== "PAPER_WAKE" || config.intervalMs !== 300_000 || diagnostic?.warmup !== 200 ||
+    config.paperSignalPolicy?.enabled !== true || config.paperSignalPolicy.executionStyle !== "LIMIT_PASSIVE" ||
+    !config.paperSignalPolicy.riskBudgetSizing || (config.protectiveExit && config.protectiveExit.mode !== "NONE") ||
+    config.regimeFilter || config.regimePermissions || config.regimeConditionalSizing
+  )) return err({ code: "INVALID_BACKTEST_CONFIG" });
+  const required = requiredIndicatorCandles(config.indicators);
+  const warmup = diagnostic?.warmup ?? required;
+  if (diagnostic && (
+    !Number.isSafeInteger(warmup) || warmup < required || warmup >= candles.length ||
+    config.paperSignalPolicy?.passiveExecution !== "NEXT_PRIMARY_CLOSE" ||
+    !config.paperSignalPolicy.allowShort || config.paperSignalPolicy.candleLimit !== warmup ||
+    options?.executionCandles !== undefined || config.fundingRates !== undefined
+  )) return err({ code: "INVALID_BACKTEST_CONFIG" });
   if (
     preparedIndicators !== undefined &&
     !validPreparedIndicators(
       preparedIndicators,
       validated.value,
       config.indicators,
-      warmup,
+      // A diagnostic cache may omit the unused preheat prefix entirely.
+      diagnostic && preparedIndicators.snapshots[required - 1] === null ? warmup : required,
     )
   ) {
     return err({ code: "INVALID_PREPARED_INDICATORS" });
@@ -434,7 +484,15 @@ export const replayBacktest = async (
   const equityCurve: EquityPoint[] = [];
   let previousIndicators: IndicatorSnapshot | null = null;
   let lastTradeAt: number | null = null;
+  let realizedPnl = 0;
   let dailyRiskWindow: DailyRiskWindow | null = null;
+  let lastDailyPnl = 0;
+  let previousMark: PaperValuationMark | null = null;
+  const assessDailyRisk = (phase: ReplayDailyRiskPhase, wakeAt: number, mark: PaperValuationMark | null) =>
+    resolvePaperReplayDailyRisk({
+      phase, currentWindow: dailyRiskWindow, currentDailyPnl: lastDailyPnl, wakeAt,
+      valuation: { cash: portfolio.cash, positionQuantity: portfolio.positionQuantity, mark, asOf: wakeAt },
+    });
   type PendingOrder =
     | { readonly at: "OPEN"; readonly intent: OrderIntent }
     | { readonly at: "CLOSE"; readonly passive: PendingPassiveOrder };
@@ -637,6 +695,27 @@ export const replayBacktest = async (
       ? candle.start
       : candle.start + config.intervalMs;
     if (!Number.isSafeInteger(decisionAt)) return err({ code: "INVALID_BACKTEST_CONFIG" });
+    if (diagnostic && index >= warmup) await diagnostic.beforeStep(index);
+    // Open on the published book BEFORE the first settlement of the UTC day.
+    const wakeAt = decisionAt + 1;
+    let currentMark: PaperValuationMark | null = null;
+    let opening: Omit<NonNullable<ParityRow["dailyOpening"]>, "beforeRiskPnl" | "publishedPnl"> | undefined;
+    if (dailyMode === "PREVIOUS_MARK" && index >= warmup) {
+      const start = assessDailyRisk("OPEN", wakeAt, previousMark);
+      if (!start.ok) return err(start.error);
+      if (start.value.window.utcDayStart !== dailyRiskWindow?.utcDayStart) {
+        opening = {
+          openingEquity: start.value.window.openingEquity,
+          previousCash: portfolio.cash, previousQuantity: portfolio.positionQuantity,
+          previousMark: previousMark && { price: previousMark.price, candleClosedAt: previousMark.candleClosedAt },
+        };
+      }
+      dailyRiskWindow = start.value.window;
+      lastDailyPnl = start.value.dailyPnl;
+      currentMark = { price: candle.close, source: "HYPERLIQUID_CANDLE_CLOSE", timeframe: "FIVE_MINUTE",
+        candleClosedAt: decisionAt, maxMarketStalenessMs: config.intervalMs + 1 };
+    }
+    const settlements: ParitySettlement[] | undefined = diagnostic ? [] : undefined;
     const executionBucket = executionSchedule.value.buckets[index];
     if (executionBucket === undefined) {
       return err({
@@ -677,7 +756,21 @@ export const replayBacktest = async (
             );
             if (!settled.ok) return settled;
             passiveJournal.push(settled.value.entry);
-            if (settled.value.execution === null) continue;
+            if (settled.value.execution === null) {
+              if (settlements) {
+                const { clientOrderId, decisionClose, outcome } = settled.value.entry;
+                if (outcome !== "EXPIRED" && outcome !== "CANCELLED") {
+                  return err({ code: "PASSIVE_ORDER_FAILURE", cause: "INVALID_OBSERVATION" });
+                }
+                settlements.push({
+                  clientOrderId, parentClose: decisionClose, outcome,
+                  reason: outcome === "EXPIRED" ? "LIMIT_NOT_CROSSED" : "PRIOR_STOP",
+                  executedAt: null, referencePrice: null, price: null, fee: null,
+                  quantity: null, protection: paperProtection,
+                });
+              }
+              continue;
+            }
             execution = settled.value.execution;
           } else {
             if (executionIndex !== 0) continue;
@@ -720,6 +813,20 @@ export const replayBacktest = async (
                 ? lastTradeAt
                 : executionCandle.start + config.intervalMs;
               const anchorPrice = execution.trade.fill.price;
+              let anchor = {
+                start: pending.at === "CLOSE" ? candle.start : executionCandle.start,
+                high: anchorPrice, low: anchorPrice, close: anchorPrice,
+              };
+              if (diagnostic && pending.at === "CLOSE" && config.intervalMs === 300_000) {
+                const resolved = resolvePassiveProtectionAnchor({
+                  mode: passiveAnchor,
+                  decisionClose: pending.passive.snapshot.context.order.decisionClose,
+                  intervalMs: config.intervalMs, executedAt: lastTradeAt,
+                  fillPrice: anchorPrice, settlementCandle: candle,
+                });
+                if (resolved.kind === "INVALID") return err({ code: "INVALID_BACKTEST_CONFIG" });
+                anchor = resolved.candle;
+              }
               const effectiveProtectionOpts = resolveEffectivePaperProtectionOptions(
                 paperPolicy.policy,
                 paperPolicy.protectionOptions,
@@ -728,14 +835,7 @@ export const replayBacktest = async (
                 positionQuantity: portfolio.positionQuantity,
                 averagePrice: portfolio.averagePrice,
                 enteredAt: paperPositionEnteredAt,
-                candles: [
-                  {
-                    start: pending.at === "CLOSE" ? candle.start : executionCandle.start,
-                    high: anchorPrice,
-                    low: anchorPrice,
-                    close: anchorPrice,
-                  },
-                ],
+                candles: [anchor],
                 timeframeMs: config.intervalMs,
                 ...(previousIndicators?.atr === undefined
                   ? {}
@@ -751,6 +851,17 @@ export const replayBacktest = async (
             }
           }
 
+          if (settlements) {
+            const { clientOrderId, price, executedAt, fee, quantity } = execution.trade.fill;
+            realizedPnl += execution.trade.realizedPnl;
+            settlements.push({
+              clientOrderId, parentClose: pending.at === "CLOSE"
+                ? pending.passive.snapshot.context.order.decisionClose : executionCandle.start,
+              outcome: "FILLED", reason: null, price, executedAt, fee, quantity,
+              referencePrice: pending.at === "CLOSE" ? pending.passive.intent.limitPrice : executionCandle.open,
+              protection: paperProtection,
+            });
+          }
           if (activeProtectivePolicy !== null) {
             const positionAfter = portfolio.positionQuantity;
             const tolerance =
@@ -843,7 +954,7 @@ export const replayBacktest = async (
       continue;
     }
 
-    const history = validated.value.slice(0, index + 1);
+    const history = validated.value.slice(diagnostic ? index + 1 - warmup : 0, index + 1);
     const preparedSnapshot = preparedIndicators?.snapshots[index];
     const indicatorResult =
       preparedSnapshot === undefined || preparedSnapshot === null
@@ -858,6 +969,12 @@ export const replayBacktest = async (
       return err({ code: "INDICATOR_FAILURE", cause: indicatorResult.error });
     }
 
+    if (diagnostic && index === warmup - 1) {
+      // Seed the previous snapshot without evaluating or admitting any order.
+      previousIndicators = indicatorResult.value;
+      equityCurve.push(Object.freeze({ at: decisionAt, equity: portfolio.cash }));
+      continue;
+    }
     const signalResult = config.strategies.evaluateAll({
       productId: config.productId,
       candles: history,
@@ -1217,13 +1334,22 @@ export const replayBacktest = async (
     let allocatedNotional = 0;
 
     const approvedOrders: OrderIntent[] = [];
+    let portfolioRejection: PortfolioConsolidatedReasonCode | null = null;
     const rejectedReasonCodes: RiskRejectionReasonCode[] = [];
     let spotInexecutableNotional = 0;
     // Fenêtre daily-risk (models/daily-pnl-fidelity.md INV-P1) : roulée à
     // chaque candle évalué, miroir du live qui roule à chaque cycle. En
     // ONE_DAY aligné UTC, chaque candle rouvre la fenêtre (INV-P3).
     const equityCandle = portfolio.cash + portfolio.positionQuantity * candle.close;
-    const dailyRisk = resolveDailyRiskWindow(dailyRiskWindow, decisionAt, equityCandle);
+    let dailyRisk: DailyRiskAssessment;
+    if (currentMark) {
+      const assessed = assessDailyRisk("BEFORE_RISK", wakeAt, currentMark);
+      if (!assessed.ok) return err(assessed.error);
+      dailyRisk = assessed.value;
+      lastDailyPnl = dailyRisk.dailyPnl;
+    } else {
+      dailyRisk = resolveDailyRiskWindow(dailyRiskWindow, decisionAt, equityCandle);
+    }
     dailyRiskWindow = dailyRisk.window;
     const effectiveRiskConfig: RiskConfig = allowPaperShort
       ? { ...config.risk, allowShort: true }
@@ -1294,6 +1420,12 @@ export const replayBacktest = async (
         rejectedReasonCodes.push(risk.value.reasonCode);
         continue;
       }
+      if (diagnostic) {
+        portfolioRejection = diagnostic.propose(
+          order, portfolio.positionQuantity, dailyRisk.dailyPnl, risk.value.projectedPositionNotional,
+        );
+        if (portfolioRejection !== null) continue;
+      }
       approvedOrders.push(order);
     }
     if (requestedNetQuantity > config.minNetQuantity) {
@@ -1310,11 +1442,49 @@ export const replayBacktest = async (
         }),
       );
     }
+    let publishedEquity = equityCandle;
+    let publishedDailyPnl = dailyRisk.dailyPnl;
     for (const intent of approvedOrders) {
       if (passiveExecution && intent.type === "LIMIT") {
         const accepted = acceptPassiveOrder(intent, decisionAt, config.intervalMs, paperProtection);
         if (!accepted.ok) return accepted;
         pendingOrders.push({ at: "CLOSE", passive: accepted.value });
+      } else if (diagnostic && settlements && intent.type === "MARKET" && paperPolicy) {
+        const plan = resolvePaperMarketExecution({
+          mode: marketMode, decisionClose: decisionAt, decisionPrice: candle.close,
+          wakeAt: decisionAt + 1, intervalMs: config.intervalMs,
+        });
+        if (plan.kind === "INVALID") return err({ code: "INVALID_BACKTEST_CONFIG" });
+        if (plan.kind === "NEXT_OPEN") {
+          pendingOrders.push({ at: "OPEN", intent });
+          continue;
+        }
+        // Only the mirror settles on this step. Never enqueue the same intent for the next open.
+        const result = executePaperOrder(
+          portfolio, intent, plan.referencePrice, plan.executedAt, effectiveBroker,
+        );
+        if (!result.ok) return err({ code: "BROKER_FAILURE", cause: result.error });
+        const { trade } = result.value;
+        portfolio = result.value.portfolio;
+        trades.push(trade);
+        realizedPnl += trade.realizedPnl;
+        lastTradeAt = trade.fill.executedAt;
+        paperPositionEnteredAt = portfolio.positionQuantity === 0 ? null : lastTradeAt;
+        const opts = resolveEffectivePaperProtectionOptions(paperPolicy.policy, paperPolicy.protectionOptions);
+        paperProtection = paperPositionEnteredAt === null ? null : resolvePaperPositionProtection(null, {
+          positionQuantity: portfolio.positionQuantity, averagePrice: portfolio.averagePrice,
+          enteredAt: paperPositionEnteredAt, candles: history, timeframeMs: config.intervalMs,
+          ...(indicatorResult.value.atr === undefined ? {} : { atr: indicatorResult.value.atr }),
+          risk: resolveEffectivePaperProtectionRisk(config.intervalMs, config.risk, paperPolicy.policy),
+          ...(opts === undefined ? {} : { options: opts }),
+        });
+        publishedEquity = portfolio.cash + portfolio.positionQuantity * candle.close;
+        if (!currentMark) publishedDailyPnl = resolveDailyRiskWindow(dailyRiskWindow, lastTradeAt, publishedEquity).dailyPnl;
+        const { clientOrderId, price, executedAt, fee, quantity } = trade.fill;
+        settlements.push({
+          clientOrderId, parentClose: decisionAt, outcome: "FILLED", reason: null,
+          price, executedAt, fee, quantity, referencePrice: plan.referencePrice, protection: paperProtection,
+        });
       } else {
         pendingOrders.push({ at: "OPEN", intent });
       }
@@ -1327,6 +1497,32 @@ export const replayBacktest = async (
         equity: portfolio.cash + portfolio.positionQuantity * candle.close,
       }),
     );
+    if (currentMark) {
+      const published = assessDailyRisk("PUBLISH", wakeAt, currentMark);
+      if (!published.ok) return err(published.error);
+      publishedDailyPnl = published.value.dailyPnl;
+      lastDailyPnl = publishedDailyPnl;
+      previousMark = currentMark;
+    }
+    if (diagnostic && settlements) {
+      const order = allocation.value.orders[0];
+      const pending = pendingOrders[0];
+      diagnostic.commit({
+        productId: config.productId, closeAt: decisionAt, settlements,
+        signals: signalResult.value.map(({ strategyId, side, confidence, suggestedSize, reasonCode }) =>
+          ({ strategyId, side, confidence, suggestedSize, reasonCode })),
+        order: order ? {
+          clientOrderId: order.clientOrderId, type: order.type, side: order.side,
+          quantity: order.quantity, limitPrice: order.limitPrice,
+        } : null,
+        admission: !order ? "NO_ACTION" : approvedOrders.length ? "APPROVED" : "REJECTED",
+        rejection: portfolioRejection ?? rejectedReasonCodes[0] ?? null,
+        dueAt: pending?.at === "CLOSE" ? decisionAt + config.intervalMs : null,
+        ...portfolio, equity: publishedEquity, realizedPnl,
+        dailyPnl: publishedDailyPnl, lastTradeAt, protection: paperProtection,
+        ...(opening ? { dailyOpening: { ...opening, beforeRiskPnl: dailyRisk.dailyPnl, publishedPnl: publishedDailyPnl } } : {}),
+      });
+    }
     previousIndicators = indicatorResult.value;
   }
 

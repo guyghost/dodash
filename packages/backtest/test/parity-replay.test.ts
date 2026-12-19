@@ -1,0 +1,832 @@
+import { type Candle, createSignal, ok } from "@dodash/domain";
+import {
+	DEFAULT_INDICATOR_CONFIG,
+	type IndicatorSnapshot,
+} from "@dodash/indicators-prolog";
+import { filterPaperEntrySignals } from "@dodash/models";
+import { describe, expect, it } from "vitest";
+import type { ParityRun } from "../scripts/parity-input.js";
+import { runReplay } from "../scripts/parity-replay.js";
+
+const step = 300_000;
+const first = Date.UTC(2026, 10, 30, 23, 50);
+const btc = "BTC-USD";
+const eth = "ETH-USD";
+
+// Deterministic strategy and indicator fixtures, not injected order intents.
+function fixture(
+	sign = 1,
+	steps = 5,
+	products = [btc],
+	cap = 20_000,
+	loss = 1_000,
+	ethEntryStep = 0,
+	startAt = first,
+): ParityRun {
+	const bar = (
+		offset: number,
+		open: number,
+		close: number,
+		low: number,
+		high: number,
+	): Candle => ({
+		start: startAt + offset * step,
+		open,
+		close,
+		low,
+		high,
+		volume: 100,
+	});
+	const target = 100 + sign * 2;
+	const bars = [
+		...Array.from({ length: 200 }, (_, i) => {
+			const price = 100 + (sign * (i - 200)) / 100;
+			return bar(i - 200, price, price, price - 0.1, price + 0.1);
+		}),
+		bar(0, 100, 100, 99.9, 100.1),
+		bar(1, 100 - sign * 0.1, 100 + sign * 0.08, 99.8, 100.2),
+		bar(2, 100, target, Math.min(100, target), Math.max(100, target)),
+		bar(3, target, target, 97, 103),
+		bar(4, 100, 100, 99, 101),
+		bar(5, 100, 100, 99.9, 100.1),
+		bar(6, 100, 100.1, 99.9, 100.2),
+		bar(7, 100.1, 100.2, 100, 100.3),
+	].slice(0, 200 + steps);
+	const prepared = bars.map((c, i): IndicatorSnapshot | null =>
+		i < 199
+			? null
+			: {
+					snapshotId: `snap-${i}`,
+					candleClosedAt: c.start,
+					rsi: 50,
+					emaFast: 100 + sign * 0.1,
+					emaSlow: 100,
+					macd: sign,
+					atr: 0.2,
+					historicalVolatility: 0,
+					momentum: sign,
+					periodicReturns: { "1": 0 },
+					ohlcvVwap: 100,
+					tradeVwap: null,
+					orderBookVwap: null,
+					bidAskSpread: null,
+					relativeVolume: 1,
+					volumeSpike: false,
+					volumeTrend: 0,
+					vwapDeviation: 0,
+					trendStrength: 35,
+				},
+	);
+	return {
+		scope: "PORTFOLIO",
+		products,
+		intervalMs: step,
+		warmup: 200,
+		candles: Object.fromEntries(products.map((id) => [id, bars])),
+		snapshots: Object.fromEntries(products.map((id) => [id, prepared])),
+		leaderIndicatorsByStart: Object.fromEntries(
+			prepared.flatMap((s) => (s ? [[s.candleClosedAt, s]] : [])),
+		),
+		datasetHash: "fixture",
+		configHash: "fixture",
+		indicators: DEFAULT_INDICATOR_CONFIG,
+		initialCapital: 10_000,
+		maxDecisionNotional: 2500,
+		minNetQuantity: 1e-6,
+		allowShort: true,
+		broker: { feeBps: 6, makerFeeBps: 1, slippageBps: 2 },
+		policy: {
+			enabled: true,
+			allowShort: true,
+			riskBudgetSizing: true,
+			executionStyle: "LIMIT_PASSIVE",
+			passiveExecution: "NEXT_PRIMARY_CLOSE",
+			candleLimit: 200,
+		},
+		risk: {
+			maxGrossExposure: 20_000,
+			maxDailyLoss: 1_000,
+			maxOrderNotional: 2500,
+			maxPositionNotional: 10_000,
+			cooldownMs: step,
+			stopLossBps: 50,
+			takeProfitBps: 150,
+			atrStopLossMultiple: 1.8,
+			atrTakeProfitMultiple: 3.5,
+		},
+		portfolioRisk: {
+			maxGrossExposure: cap,
+			maxDailyLoss: loss,
+		} as ParityRun["portfolioRisk"],
+		strategies: {
+			ids: ["ema-cross"],
+			get: () => undefined,
+			evaluateAll({ productId, candles, previousIndicators }) {
+				const start = candles.at(-1)!.start;
+				expect(candles).toHaveLength(200);
+				expect(previousIndicators?.candleClosedAt).toBe(start - step);
+				if (
+					start !== startAt + (productId === eth ? ethEntryStep * step : 0) &&
+					start < startAt + 6 * step
+				)
+					return ok([]);
+				const signal = createSignal({
+					strategyId: "ema-cross",
+					productId,
+					side: sign > 0 ? "BUY" : "SELL",
+					reasonCode: "TEST_ENTRY",
+					confidence: 1,
+					suggestedSize: 1,
+				});
+				if (!signal.ok) throw new Error("INVALID_SIGNAL");
+				return ok([signal.value]);
+			},
+		},
+	};
+}
+
+describe("P0.6d paper wake UTC daily risk", () => {
+	const midnight = Date.UTC(2026, 11, 1);
+	const replay = (input: ParityRun) =>
+		runReplay(input, "PAPER_WAKE", "SETTLEMENT_CLOSE", "PREVIOUS_MARK");
+
+	it("V1 keeps CURRENT_CLOSE by default and rejects incompatible diagnostics", async () => {
+		const input = fixture(1, 2);
+		const control = await runReplay(input, "PAPER_WAKE", "SETTLEMENT_CLOSE");
+		expect(control).toEqual(
+			await runReplay(input, "PAPER_WAKE", "SETTLEMENT_CLOSE", "CURRENT_CLOSE"),
+		);
+		expect(control[1]!.dailyPnl).toBe(0);
+		await expect(
+			runReplay(input, "NEXT_OPEN", "FILL_PRICE", "PREVIOUS_MARK"),
+		).rejects.toThrow("INVALID_BACKTEST_CONFIG");
+		await expect(
+			runReplay(input, "PAPER_WAKE", "FILL_PRICE", "PREVIOUS_MARK"),
+		).rejects.toThrow("INVALID_BACKTEST_CONFIG");
+		await expect(
+			runReplay(input, "PAPER_WAKE", "SETTLEMENT_CLOSE", "UNKNOWN" as never),
+		).rejects.toThrow("INVALID_BACKTEST_CONFIG");
+	});
+
+	it("V1/V2 opens flat before the midnight LIMIT and charges maker fees before risk", async () => {
+		const [start, row] = await replay(fixture(1, 2));
+		expect(start).toMatchObject({
+			settlements: [],
+			dailyPnl: 0,
+			dailyOpening: {
+				previousMark: null,
+				previousQuantity: 0,
+				previousCash: 10_000,
+				openingEquity: 10_000,
+				beforeRiskPnl: 0,
+				publishedPnl: 0,
+			},
+		});
+		expect(row).toMatchObject({
+			closeAt: midnight,
+			settlements: [{ outcome: "FILLED", price: 100, fee: 0.01 }],
+			order: null,
+			positionQuantity: 1,
+			dailyOpening: {
+				previousMark: { price: 100, candleClosedAt: midnight - step },
+				previousCash: 10_000,
+				previousQuantity: 0,
+				openingEquity: 10_000,
+			},
+		});
+		expect(row!.dailyPnl).toBeCloseTo(0.08 - 0.01, 10);
+		expect(row!.dailyOpening!.beforeRiskPnl).toBe(row!.dailyPnl);
+		expect(row!.dailyOpening!.publishedPnl).toBe(row!.dailyPnl);
+	});
+
+	it("V2 expires a non-contact LIMIT at midnight without fees or exposure", async () => {
+		const input = fixture(1, 2);
+		const candles = {
+			[btc]: input.candles[btc]!.map((c, i) =>
+				i === 201 ? { ...c, open: 101, low: 101, close: 101, high: 102 } : c,
+			),
+		};
+		const [, row] = await replay({ ...input, candles });
+		expect(row).toMatchObject({
+			closeAt: midnight,
+			settlements: [{ outcome: "EXPIRED", reason: "LIMIT_NOT_CROSSED" }],
+			reservation: 0,
+			grossExposure: 0,
+			cash: 10_000,
+			dailyPnl: 0,
+			dailyOpening: { openingEquity: 10_000, beforeRiskPnl: 0, publishedPnl: 0 },
+		});
+	});
+
+	it("V2 allows a midnight MARKET reduction without inversion and gates ETH on BTC's net published loss", async () => {
+		const mark = 100.08;
+		const close = mark - 1;
+		const price = close * (1 - 0.0002);
+		const fee = price * 0.0006;
+		const cash = 10_000 - 100.01;
+		const openingEquity = cash + mark;
+		const loss = openingEquity - (cash + (price - fee));
+		// At -1 both guards must permit the reduction. Only the published
+		// post-fill loss (including taker fees) reaches ETH's exact boundary.
+		for (const limit of [1, loss, loss + 1e-6]) {
+			const input = fixture(1, 3, [btc, eth], 20_000, limit, 2, first - step);
+			const risk = { ...input.risk, maxDailyLoss: 1 };
+			const candles = {
+				[btc]: input.candles[btc]!.map((c, i) =>
+					i === 202 ? { ...c, open: mark, close, low: 98, high: mark } : c,
+				),
+				[eth]: input.candles[eth]!.map((c, i) =>
+					i === 202 ? { ...c, open: 100, close: 100.1, low: 99, high: 101 } : c,
+				),
+			};
+			const rows = await replay({ ...input, candles, risk });
+			expect(rows[4]).toMatchObject({
+				productId: btc,
+				closeAt: midnight,
+				admission: "APPROVED",
+				order: { type: "MARKET", side: "SELL", quantity: 1 },
+				settlements: [{ outcome: "FILLED", executedAt: midnight + 1, price }],
+				positionQuantity: 0,
+				dailyOpening: { openingEquity, beforeRiskPnl: -1, publishedPnl: -loss },
+				dailyPnl: -loss,
+			});
+			expect(rows[4]!.settlements[0]!.fee).toBeCloseTo(fee, 10);
+			expect(rows[5]).toMatchObject({
+				productId: eth,
+				dailyPnl: 0,
+				dailyOpening: { openingEquity: 10_000, beforeRiskPnl: 0 },
+				admission: limit <= loss ? "REJECTED" : "APPROVED",
+				rejection: limit <= loss ? "CONSOLIDATED_DAILY_LOSS_LIMIT" : null,
+				reservation: limit <= loss ? 0 : 100.1,
+			});
+		}
+	});
+
+	it("V2 retains the midnight loss for a later local re-entry at and just below the limit", async () => {
+		const input = fixture(1, 7, [eth], 20_000, 1_000, 0, first - step);
+		const candles = {
+			[eth]: input.candles[eth]!.map((c, i) =>
+				i === 202 ? { ...c, open: 100, close: 99, low: 98, high: 100 } : c,
+			),
+		};
+		const product = { ...input, candles, scope: "PRODUCT" as const };
+		const baseline = await replay(product);
+		const loss = baseline[1]!.equity - baseline[2]!.cash;
+		expect(loss).toBeGreaterThan(1);
+		for (const maxDailyLoss of [loss, loss + 1e-6]) {
+			const risk = { ...input.risk, maxDailyLoss };
+			const rows = await replay({ ...product, risk });
+			expect(rows[6]).toMatchObject({
+				dailyPnl: -loss,
+				order: { side: "BUY", type: "LIMIT" },
+				admission: maxDailyLoss === loss ? "REJECTED" : "APPROVED",
+				rejection: maxDailyLoss === loss ? "DAILY_LOSS_LIMIT" : null,
+			});
+		}
+	});
+
+	it.each([1, -1])(
+		"V1 holds the previous mark, not cost or current close, across midnight and the next step (sign=%i)",
+		async (sign) => {
+			const input = fixture(sign, 4, [btc], 20_000, 1_000, 0, first - step);
+			const mark = 100 + sign * 0.08;
+			for (const move of [0.04, 0.1]) {
+				const candles = {
+					[btc]: input.candles[btc]!.map((c, i) =>
+						i >= 202
+							? {
+									...c,
+									open: mark,
+									close: mark + sign * (i === 202 ? move : 0.12),
+									low: mark - 0.13,
+									high: mark + 0.13,
+								}
+							: c,
+					),
+				};
+				const rows = await replay({ ...input, scope: "PRODUCT", candles });
+				const prior = rows[1]!;
+				expect(prior.averagePrice).not.toBe(mark);
+				expect(rows[2]).toMatchObject({
+					closeAt: midnight,
+					settlements: [],
+					order: null,
+					dailyOpening: {
+						previousQuantity: sign,
+						previousCash: prior.cash,
+						previousMark: { price: mark, candleClosedAt: midnight - step },
+						openingEquity: prior.cash + sign * mark,
+					},
+				});
+				expect(rows[2]!.dailyPnl).toBeCloseTo(move, 10);
+				expect(rows[3]!.dailyOpening).toBeUndefined();
+				expect(rows[3]!.dailyPnl).toBeCloseTo(0.12, 10);
+			}
+		},
+	);
+});
+
+describe("P0.5 synchronized signed replay", () => {
+	it("V1/V2 warms up without trades, preserves a pending final limit, expires on non-contact", async () => {
+		const [row] = await runReplay(fixture(1, 1));
+		expect(row).toMatchObject({
+			closeAt: first + step,
+			settlements: [],
+			admission: "APPROVED",
+			dueAt: first + 2 * step,
+			cash: 10_000,
+			reservation: 100,
+			grossExposure: 100,
+		});
+		const input = fixture(1, 2);
+		const bars = input.candles[btc]!.map((c, i) =>
+			i === 201 ? { ...c, open: 101, low: 101, close: 101, high: 102 } : c,
+		);
+		const rows = await runReplay({ ...input, candles: { [btc]: bars } });
+		expect(rows).toHaveLength(2);
+		expect(rows[0]).toEqual(row);
+		expect(rows[1]).toMatchObject({
+			reservation: 0,
+			cash: 10_000,
+			grossExposure: 0,
+			settlements: [
+				{ reason: "LIMIT_NOT_CROSSED", outcome: "EXPIRED", executedAt: null },
+			],
+		});
+	});
+
+	it.each([1, -1])(
+		"V2/V3 gap, midnight, double contact and MARKET on the actual next open (sign=%i)",
+		async (sign) => {
+			const rows = await runReplay(fixture(sign));
+			const entry = rows[1]!.settlements[0]!;
+			expect(entry).toMatchObject({
+				outcome: "FILLED",
+				price: rows[0]!.order!.limitPrice,
+				executedAt: first + 2 * step,
+				parentClose: first + step,
+				protection: { extremePrice: 100 + sign * 0.01 },
+			});
+			expect(rows[1]!.protection?.extremePrice).toBe(100 + sign * 0.08);
+			expect(entry.fee).toBeCloseTo(entry.price! / 10_000, 10);
+			expect(rows[1]!.dailyPnl).toBe(0);
+			expect(rows[3]).toMatchObject({
+				settlements: [{ outcome: "CANCELLED", reason: "PRIOR_STOP" }],
+				order: { type: "MARKET" },
+			});
+			const exit = rows[4]!.settlements[0]!;
+			expect(exit).toMatchObject({
+				clientOrderId: rows[3]!.order!.clientOrderId,
+				parentClose: first + 4 * step,
+				referencePrice: 100,
+				executedAt: first + 4 * step,
+				price: 100 * (1 - sign * 0.0002),
+			});
+			expect(exit.fee).toBeCloseTo((exit.price! * 6) / 10_000, 10);
+			expect(rows[4]!.positionQuantity).toBe(0);
+		},
+	);
+
+	it("V4 admits at the ceiling but prevents the next pocket from settling a rejected order", async () => {
+		const input = fixture(1, 2, [btc, eth], 100);
+		const rows = await runReplay(input);
+		expect(rows.map((row) => row.productId)).toEqual([btc, eth, btc, eth]);
+		expect(rows[0]).toMatchObject({ admission: "APPROVED", reservation: 100 });
+		expect(rows[1]).toMatchObject({
+			admission: "REJECTED",
+			reservation: 0,
+			dueAt: null,
+			rejection: "CONSOLIDATED_GROSS_EXPOSURE_LIMIT",
+			grossExposure: 100,
+		});
+		expect(rows[2]!.positionQuantity).toBe(1);
+		expect(rows[3]).toMatchObject({
+			settlements: [],
+			cash: 10_000,
+			positionQuantity: 0,
+		});
+		const standalone = await runReplay({ ...input, scope: "PRODUCT" });
+		expect(standalone[3]).toMatchObject({
+			positionQuantity: 1,
+			grossExposure: null,
+		});
+	});
+
+	it("V2 BTC blocks an opposed entry without suppressing the raw signal", async () => {
+		const input = fixture(1, 1, [btc, eth]);
+		const leader = input.leaderIndicatorsByStart[first]!;
+		const rows = await runReplay({
+			...input,
+			leaderIndicatorsByStart: {
+				[first]: { ...leader, emaFast: 98, emaSlow: 100, rsi: 45 },
+			},
+		});
+		expect(rows[0]!.admission).toBe("APPROVED");
+		expect(rows[1]).toMatchObject({
+			signals: [{ side: "BUY" }],
+			order: null,
+			admission: "NO_ACTION",
+		});
+	});
+
+	it("V4 daily loss blocks another pocket, not the reduction, MARKET with no gap", async () => {
+		const input = fixture(1, 4, [btc, eth], 20_000, 0.5, 2);
+		const bars = input.candles[btc]!;
+		const rows = await runReplay({
+			...input,
+			candles: {
+				[btc]: bars.map((c, i) =>
+					i === 202 || i === 203
+						? {
+								...c,
+								open: i === 202 ? 100 : 99,
+								close: 99,
+								low: 98,
+								high: 100,
+							}
+						: c,
+				),
+				[eth]: bars.map((c, i) =>
+					i >= 202 ? { ...c, open: 100, low: 99, high: 101, close: 100.1 } : c,
+				),
+			},
+		});
+		expect(rows[4]!.dailyPnl).toBeLessThan(-0.5);
+		expect(rows[4]).toMatchObject({
+			admission: "APPROVED",
+			order: { type: "MARKET", side: "SELL" },
+		});
+		expect(rows[5]).toMatchObject({
+			admission: "REJECTED",
+			rejection: "CONSOLIDATED_DAILY_LOSS_LIMIT",
+		});
+		expect(rows[6]).toMatchObject({
+			positionQuantity: 0,
+			settlements: [{ referencePrice: 99 }],
+		});
+		expect(rows[7]!.settlements).toEqual([]);
+	});
+
+	it("V5 repeats identically, aborts a broken pocket without hanging its peers", async () => {
+		const input = fixture(1, 5, [btc, eth]);
+		const rows = await runReplay(input);
+		expect(await runReplay(input)).toEqual(rows);
+		const snapshots = { ...input.snapshots, [eth]: [] };
+		await expect(runReplay({ ...input, snapshots })).rejects.toThrow(
+			"INVALID_PREPARED_INDICATORS",
+		);
+	});
+});
+
+describe("P0.6b passive protection at settlement close", () => {
+	it("V1 preserves both FILL_PRICE controls and rejects incompatible modes", async () => {
+		const input = fixture();
+		for (const mode of ["NEXT_OPEN", "PAPER_WAKE"] as const)
+			expect(await runReplay(input, mode)).toEqual(
+				await runReplay(input, mode, "FILL_PRICE"),
+			);
+		await expect(
+			runReplay(input, "NEXT_OPEN", "SETTLEMENT_CLOSE"),
+		).rejects.toThrow("INVALID_BACKTEST_CONFIG");
+		await expect(
+			runReplay(input, "PAPER_WAKE", "UNKNOWN" as never),
+		).rejects.toThrow("INVALID_BACKTEST_CONFIG");
+		await expect(
+			runReplay({ ...input, warmup: 199 }, "PAPER_WAKE", "SETTLEMENT_CLOSE"),
+		).rejects.toThrow("INVALID_BACKTEST_CONFIG");
+	});
+
+	it("V1 rejects a displaced or malformed settlement candle", async () => {
+		const input = fixture(1, 2);
+		for (const patch of [{ start: first + 2 * step }, { high: 99 }]) {
+			const candles = {
+				[btc]: input.candles[btc]!.map((c, i) =>
+					i === 201 ? { ...c, ...patch } : c,
+				),
+			};
+			await expect(
+				runReplay({ ...input, candles }, "PAPER_WAKE", "SETTLEMENT_CLOSE"),
+			).rejects.toThrow("INVALID_CANDLES");
+		}
+	});
+
+	it.each([1, -1])(
+		"V1/V2 anchors on close with decision ATR, ignoring entry wicks and future bars (sign=%i)",
+		async (sign) => {
+			const input = fixture(sign, 3);
+			const close = 100 + sign;
+			const snapshots = {
+				[btc]: input.snapshots[btc]!.map((s, i) =>
+					i === 201 ? { ...s!, atr: 0.8 } : s,
+				),
+			};
+			const replay = (wide: boolean) => {
+				const candles = {
+					[btc]: input.candles[btc]!.map((c, i) => {
+						if (i === 201)
+							return {
+								...c,
+								close,
+								high: wide ? 120 : 101,
+								low: wide ? 80 : 99,
+							};
+						return wide && i === 202
+							? { ...c, close: 100, high: 101, low: 99 }
+							: c;
+					}),
+				};
+				return runReplay(
+					{ ...input, scope: "PRODUCT", candles, snapshots },
+					"PAPER_WAKE",
+					"SETTLEMENT_CLOSE",
+				);
+			};
+			const rows = await replay(false);
+			expect((await replay(true)).slice(0, 2)).toEqual(rows.slice(0, 2));
+			const row = rows[1]!;
+			const fill = row.settlements[0]!;
+			const averagePrice = 100 + sign * 0.01;
+			expect(fill).toMatchObject({
+				outcome: "FILLED",
+				price: 100,
+				fee: 0.01,
+				executedAt: first + 2 * step,
+				protection: {
+					enteredAt: first + 2 * step,
+					averagePrice,
+					extremePrice: close,
+				},
+			});
+			// Tier 2: at decision ATR 0.2 the 25 bps floor binds; ATR 0.8 would loosen the stop.
+			expect(fill.protection!.stopLossPrice).toBeCloseTo(
+				close * (1 - sign * 0.0025),
+				10,
+			);
+			expect(fill.protection!.takeProfitPrice).toBeCloseTo(
+				averagePrice * (1 + sign * 0.0105),
+				10,
+			);
+			expect(row).toMatchObject({
+				positionQuantity: sign,
+				order: null,
+				protection: fill.protection,
+			});
+		},
+	);
+
+	it("V2 clears protection immediately on a full passive reduction", async () => {
+		const input = fixture(1, 4);
+		const candles = {
+			[btc]: input.candles[btc]!.map((c, i) =>
+				i === 203 ? { ...c, low: 102 } : c,
+			),
+		};
+		const rows = await runReplay(
+			{ ...input, candles },
+			"PAPER_WAKE",
+			"SETTLEMENT_CLOSE",
+		);
+		expect(rows[2]!.order).toMatchObject({ type: "LIMIT", side: "SELL" });
+		expect(rows[2]!.protection).not.toBeNull();
+		expect(rows[3]).toMatchObject({
+			positionQuantity: 0,
+			protection: null,
+			settlements: [{ outcome: "FILLED", quantity: 1, protection: null }],
+		});
+	});
+
+	it("V2 expires without protection and gives the prior stop precedence on double contact", async () => {
+		const input = fixture(1, 4);
+		const candles = {
+			[btc]: input.candles[btc]!.map((c, i) =>
+				i === 201 ? { ...c, open: 101, low: 101, close: 101, high: 102 } : c,
+			),
+		};
+		const expired = await runReplay(
+			{ ...input, candles },
+			"PAPER_WAKE",
+			"SETTLEMENT_CLOSE",
+		);
+		expect(expired[1]).toMatchObject({
+			protection: null,
+			positionQuantity: 0,
+			settlements: [
+				{ outcome: "EXPIRED", reason: "LIMIT_NOT_CROSSED", protection: null },
+			],
+		});
+		const rows = await runReplay(input, "PAPER_WAKE", "SETTLEMENT_CLOSE");
+		expect(rows[3]).toMatchObject({
+			positionQuantity: 0,
+			protection: null,
+			settlements: [
+				{
+					outcome: "CANCELLED",
+					reason: "PRIOR_STOP",
+					protection: rows[2]!.protection,
+				},
+				{ outcome: "FILLED", quantity: 1, protection: null },
+			],
+		});
+	});
+});
+
+describe("P0.6a MARKET execution at paper wake", () => {
+	it("V1 keeps the final LIMIT pending and rejects a hole in the grid", async () => {
+		const limit = fixture(1, 1);
+		expect(await runReplay(limit, "PAPER_WAKE")).toEqual(
+			await runReplay(limit),
+		);
+		const input = fixture();
+		const candles = { [btc]: input.candles[btc]!.filter((_, i) => i !== 203) };
+		await expect(
+			runReplay({ ...input, candles }, "PAPER_WAKE"),
+		).rejects.toThrow("INVALID_CANDLES");
+	});
+
+	it.each([1, -1])(
+		"V1/V2/V3 cancels before a unique final MARKET and publishes net equity (sign=%i)",
+		async (sign) => {
+			const input = fixture(sign, 4);
+			const control = await runReplay(input);
+			expect(control).toEqual(await runReplay(input, "NEXT_OPEN"));
+			const mirror = await runReplay(input, "PAPER_WAKE");
+			expect(mirror.slice(0, 3)).toEqual(control.slice(0, 3));
+			const midnight = mirror[1]!;
+			expect(midnight).toMatchObject({
+				closeAt: Date.UTC(2026, 11, 1),
+				dailyPnl: 0,
+			});
+			const pending = control[3]!;
+			expect(pending).toMatchObject({
+				positionQuantity: sign,
+				settlements: [{ outcome: "CANCELLED", reason: "PRIOR_STOP" }],
+			});
+			expect(pending.protection).not.toBeNull();
+			const row = mirror[3]!;
+			const referencePrice = 100 + sign * 2;
+			const price = referencePrice * (1 - sign * 0.0002);
+			const fee = price * 0.0006;
+			const executedAt = first + 4 * step + 1;
+			expect(row.order).toEqual(pending.order);
+			expect(row).toMatchObject({
+				admission: "APPROVED",
+				rejection: null,
+				order: { type: "MARKET", side: sign > 0 ? "SELL" : "BUY", quantity: 1 },
+				settlements: [
+					pending.settlements[0],
+					{
+						clientOrderId: pending.order!.clientOrderId,
+						parentClose: first + 4 * step,
+						outcome: "FILLED",
+						referencePrice,
+						executedAt,
+						quantity: 1,
+						protection: null,
+					},
+				],
+				lastTradeAt: executedAt,
+				protection: null,
+				positionQuantity: 0,
+				averagePrice: 0,
+				reservation: 0,
+				dueAt: null,
+				grossExposure: 0,
+			});
+			expect(row.settlements[1]!.price).toBeCloseTo(price, 10);
+			expect(row.settlements[1]!.fee).toBeCloseTo(fee, 10);
+			const cash = pending.cash + sign * price - fee;
+			expect(row.cash).toBeCloseTo(cash, 10);
+			expect(row.equity).toBe(row.cash);
+			expect(row.realizedPnl).toBeCloseTo(cash - input.initialCapital, 9);
+			expect(row.dailyPnl).toBeCloseTo(cash - midnight.equity, 9);
+
+			// A gap or no gap on the next bar cannot change the closed prefix.
+			const full = fixture(sign);
+			for (const open of [100, referencePrice]) {
+				const candles = {
+					[btc]: full.candles[btc]!.map((c, i) =>
+						i === 204 ? { ...c, open, low: 97, high: 103 } : c,
+					),
+				};
+				const rows = await runReplay({ ...full, candles }, "PAPER_WAKE");
+				expect(rows.slice(0, 4)).toEqual(mirror);
+				expect(rows[4]).toMatchObject({
+					settlements: [],
+					cash: row.cash,
+					lastTradeAt: executedAt,
+					positionQuantity: 0,
+				});
+			}
+		},
+	);
+
+	it.each(["local", "consolidated"])(
+		"V2 no reservation or fill after %s veto",
+		async (source) => {
+			const local = source === "local";
+			const input = fixture(1, 2, [btc], local ? 20_000 : 99);
+			const risk = { ...input.risk, maxGrossExposure: local ? 99 : 20_000 };
+			const rows = await runReplay({ ...input, risk }, "PAPER_WAKE");
+			expect(rows[0]).toMatchObject({
+				admission: "REJECTED",
+				rejection: local
+					? "GROSS_EXPOSURE_LIMIT"
+					: "CONSOLIDATED_GROSS_EXPOSURE_LIMIT",
+				reservation: 0,
+				dueAt: null,
+			});
+			for (const row of rows)
+				expect(row).toMatchObject({
+					settlements: [],
+					cash: 10_000,
+					positionQuantity: 0,
+					lastTradeAt: null,
+					grossExposure: 0,
+				});
+		},
+	);
+
+	it("V3 publishes released exposure before the next pocket requests entry", async () => {
+		const input = fixture(1, 4, [btc, eth], 150, 1000, 3);
+		const candles = {
+			...input.candles,
+			[eth]: input.candles[eth]!.map((c, i) =>
+				i >= 202
+					? { ...c, open: 100, close: 100.1, low: 99.9, high: 100.2 }
+					: c,
+			),
+		};
+		const control = await runReplay({ ...input, candles });
+		const mirror = await runReplay({ ...input, candles }, "PAPER_WAKE");
+		expect(control[7]).toMatchObject({
+			rejection: "CONSOLIDATED_GROSS_EXPOSURE_LIMIT",
+		});
+		expect(mirror[6]).toMatchObject({
+			productId: btc,
+			positionQuantity: 0,
+			grossExposure: 0,
+		});
+		expect(mirror[7]).toMatchObject({
+			productId: eth,
+			admission: "APPROVED",
+			order: { type: "LIMIT" },
+			grossExposure: 100.1,
+		});
+	});
+
+	it("V1 rejects a non-A0 warmup instead of falling back", async () => {
+		await expect(
+			runReplay({ ...fixture(), warmup: 199 }, "PAPER_WAKE"),
+		).rejects.toThrow("INVALID_BACKTEST_CONFIG");
+	});
+
+	it("V3 PRODUCT re-entry uses the actual fill clock, not the decision clock", async () => {
+		const input: ParityRun = { ...fixture(1, 8, [eth]), scope: "PRODUCT" };
+		const control = await runReplay(input);
+		const mirror = await runReplay(input, "PAPER_WAKE");
+		const decision = first + 4 * step;
+		expect(control[4]!.lastTradeAt).toBe(decision);
+		expect(mirror[3]!.lastTradeAt).toBe(decision + 1);
+		expect(control[6]).toMatchObject({
+			admission: "APPROVED",
+			order: { type: "LIMIT", side: "BUY" },
+		});
+		expect(mirror[6]).toMatchObject({
+			signals: control[6]!.signals,
+			admission: "NO_ACTION",
+			order: null,
+			lastTradeAt: decision + 1,
+		});
+		expect(mirror[7]).toMatchObject({
+			admission: "APPROVED",
+			order: { type: "LIMIT", side: "BUY" },
+		});
+		const index = input.warmup + 6;
+		const triggeredAt = mirror[6]!.closeAt;
+		const signals = mirror[6]!.signals.map((signal) => {
+			if (signal.side !== "BUY") throw new Error("UNEXPECTED_ENTRY_SIDE");
+			return { ...signal, side: signal.side as "BUY", productId: eth };
+		});
+		expect(signals).toHaveLength(1);
+		const common = {
+			productId: eth,
+			timeframeMs: step,
+			triggeredAt,
+			riskCooldownMs: step,
+			candles: input.candles[eth]!.slice(index + 1 - 200, index + 1),
+			indicators: input.snapshots[eth]![index]!,
+			previousIndicators: input.snapshots[eth]![index - 1]!,
+			leaderIndicators: input.leaderIndicatorsByStart[triggeredAt - step]!,
+			signals,
+		};
+		for (const elapsed of [899_999, 900_000, 900_001]) {
+			const filtered = filterPaperEntrySignals({
+				...common,
+				lastTradeAt: triggeredAt - elapsed,
+			});
+			expect(filtered.map((entry) => entry.signal)).toEqual(
+				elapsed < 900_000 ? [] : signals,
+			);
+		}
+	});
+});
