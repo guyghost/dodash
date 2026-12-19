@@ -1,0 +1,2080 @@
+{
+  "compared": 19196,
+  "divergentRows": 22,
+  "counts": {
+    "SIGNAL": 22
+  },
+  "first": {
+    "productId": "ETH-USD",
+    "closeAt": 1796009100000,
+    "phase": "DECISION",
+    "code": "SIGNAL",
+    "field": "signals.length",
+    "agent": 0,
+    "replay": 3,
+    "delta": -3
+  },
+  "firstByCode": {
+    "SIGNAL": {
+      "productId": "ETH-USD",
+      "closeAt": 1796009100000,
+      "phase": "DECISION",
+      "code": "SIGNAL",
+      "field": "signals.length",
+      "agent": 0,
+      "replay": 3,
+      "delta": -3
+    }
+  },
+  "agent": {
+    "orders": 359,
+    "rejected": 0,
+    "filled": 324,
+    "expired": 13,
+    "cancelled": 22,
+    "marketFills": 121,
+    "fees": 56.12567067695959,
+    "cash": 40068.2096656432,
+    "equity": 40068.2096656432,
+    "pnl": 68.20966564320042,
+    "realizedPnl": 68.20966564319485
+  },
+  "replay": {
+    "orders": 359,
+    "rejected": 0,
+    "filled": 324,
+    "expired": 13,
+    "cancelled": 22,
+    "marketFills": 121,
+    "fees": 56.12567067695959,
+    "cash": 40068.2096656432,
+    "equity": 40068.2096656432,
+    "pnl": 68.20966564320042,
+    "realizedPnl": 68.20966564319485
+  },
+  "manifest": {
+    "scope": "PRODUCT",
+    "priorStop": {
+      "agent": "STOP_FIRST",
+      "replay": "EVALUATE_ALWAYS"
+    },
+    "dailyRisk": {
+      "agent": "PREVIOUS_MARK",
+      "replay": "PREVIOUS_MARK"
+    },
+    "passiveAnchor": {
+      "agent": "SETTLEMENT_CLOSE",
+      "replay": "SETTLEMENT_CLOSE"
+    },
+    "market": {
+      "agent": "PAPER_WAKE",
+      "replay": "PAPER_WAKE",
+      "wakeOffsetMs": 1
+    },
+    "products": [
+      "BTC-USD",
+      "ETH-USD",
+      "SOL-USD",
+      "XRP-USD"
+    ],
+    "firstClose": 1795901700000,
+    "count": 4799,
+    "intervalMs": 300000,
+    "initialCapital": 10000,
+    "datasetHash": "f6cf5d65d563e21c216b51777fd36173b0bfc10ad8b2ddda7af23286f34e18cc",
+    "configHash": "dc0f58c0e6fd8ab2f9589ab64a985a71735850fe83554a5eb7b272e87155b20a",
+    "convention": "NEXT_PRIMARY_CLOSE",
+    "portfolioRisk": {
+      "maxGrossExposure": 20000,
+      "maxDailyLoss": 1000
+    }
+  },
+  "versions": {
+    "agent": "38fc5934f3ccd7e00cf7633b60f954b9f7398d3fa1e168d7503647f0d3919b4b",
+    "replay": "b2e16877504cbf99c524c0bd0f27322ef6b45e1fa4fda430b40fd4bb0ef7a488"
+  },
+  "expected": 19196,
+  "status": "DIVERGENT",
+  "byProduct": {
+    "BTC-USD": {
+      "compared": 4799,
+      "divergentRows": 7,
+      "counts": {
+        "SIGNAL": 7
+      },
+      "first": {
+        "productId": "BTC-USD",
+        "closeAt": 1796048100000,
+        "phase": "DECISION",
+        "code": "SIGNAL",
+        "field": "signals.length",
+        "agent": 0,
+        "replay": 3,
+        "delta": -3
+      },
+      "firstByCode": {
+        "SIGNAL": {
+          "productId": "BTC-USD",
+          "closeAt": 1796048100000,
+          "phase": "DECISION",
+          "code": "SIGNAL",
+          "field": "signals.length",
+          "agent": 0,
+          "replay": 3,
+          "delta": -3
+        }
+      },
+      "agent": {
+        "orders": 103,
+        "rejected": 0,
+        "filled": 94,
+        "expired": 2,
+        "cancelled": 7,
+        "marketFills": 38,
+        "fees": 16.943882813782125,
+        "cash": 10009.203792087206,
+        "equity": 10009.203792087206,
+        "pnl": 9.203792087206239,
+        "realizedPnl": 9.203792087201355
+      },
+      "replay": {
+        "orders": 103,
+        "rejected": 0,
+        "filled": 94,
+        "expired": 2,
+        "cancelled": 7,
+        "marketFills": 38,
+        "fees": 16.943882813782125,
+        "cash": 10009.203792087206,
+        "equity": 10009.203792087206,
+        "pnl": 9.203792087206239,
+        "realizedPnl": 9.203792087201355
+      }
+    },
+    "ETH-USD": {
+      "compared": 4799,
+      "divergentRows": 7,
+      "counts": {
+        "SIGNAL": 7
+      },
+      "first": {
+        "productId": "ETH-USD",
+        "closeAt": 1796009100000,
+        "phase": "DECISION",
+        "code": "SIGNAL",
+        "field": "signals.length",
+        "agent": 0,
+        "replay": 3,
+        "delta": -3
+      },
+      "firstByCode": {
+        "SIGNAL": {
+          "productId": "ETH-USD",
+          "closeAt": 1796009100000,
+          "phase": "DECISION",
+          "code": "SIGNAL",
+          "field": "signals.length",
+          "agent": 0,
+          "replay": 3,
+          "delta": -3
+        }
+      },
+      "agent": {
+        "orders": 106,
+        "rejected": 0,
+        "filled": 96,
+        "expired": 3,
+        "cancelled": 7,
+        "marketFills": 36,
+        "fees": 17.046690611174473,
+        "cash": 10013.333130431736,
+        "equity": 10013.333130431736,
+        "pnl": 13.333130431736208,
+        "realizedPnl": 13.333130431733395
+      },
+      "replay": {
+        "orders": 106,
+        "rejected": 0,
+        "filled": 96,
+        "expired": 3,
+        "cancelled": 7,
+        "marketFills": 36,
+        "fees": 17.046690611174473,
+        "cash": 10013.333130431736,
+        "equity": 10013.333130431736,
+        "pnl": 13.333130431736208,
+        "realizedPnl": 13.333130431733395
+      }
+    },
+    "SOL-USD": {
+      "compared": 4799,
+      "divergentRows": 3,
+      "counts": {
+        "SIGNAL": 3
+      },
+      "first": {
+        "productId": "SOL-USD",
+        "closeAt": 1796313900000,
+        "phase": "DECISION",
+        "code": "SIGNAL",
+        "field": "signals.length",
+        "agent": 0,
+        "replay": 3,
+        "delta": -3
+      },
+      "firstByCode": {
+        "SIGNAL": {
+          "productId": "SOL-USD",
+          "closeAt": 1796313900000,
+          "phase": "DECISION",
+          "code": "SIGNAL",
+          "field": "signals.length",
+          "agent": 0,
+          "replay": 3,
+          "delta": -3
+        }
+      },
+      "agent": {
+        "orders": 77,
+        "rejected": 0,
+        "filled": 72,
+        "expired": 2,
+        "cancelled": 3,
+        "marketFills": 25,
+        "fees": 11.414133920450762,
+        "cash": 10023.445300877553,
+        "equity": 10023.445300877553,
+        "pnl": 23.445300877552654,
+        "realizedPnl": 23.445300877552015
+      },
+      "replay": {
+        "orders": 77,
+        "rejected": 0,
+        "filled": 72,
+        "expired": 2,
+        "cancelled": 3,
+        "marketFills": 25,
+        "fees": 11.414133920450762,
+        "cash": 10023.445300877553,
+        "equity": 10023.445300877553,
+        "pnl": 23.445300877552654,
+        "realizedPnl": 23.445300877552015
+      }
+    },
+    "XRP-USD": {
+      "compared": 4799,
+      "divergentRows": 5,
+      "counts": {
+        "SIGNAL": 5
+      },
+      "first": {
+        "productId": "XRP-USD",
+        "closeAt": 1796073000000,
+        "phase": "DECISION",
+        "code": "SIGNAL",
+        "field": "signals.length",
+        "agent": 0,
+        "replay": 3,
+        "delta": -3
+      },
+      "firstByCode": {
+        "SIGNAL": {
+          "productId": "XRP-USD",
+          "closeAt": 1796073000000,
+          "phase": "DECISION",
+          "code": "SIGNAL",
+          "field": "signals.length",
+          "agent": 0,
+          "replay": 3,
+          "delta": -3
+        }
+      },
+      "agent": {
+        "orders": 73,
+        "rejected": 0,
+        "filled": 62,
+        "expired": 6,
+        "cancelled": 5,
+        "marketFills": 22,
+        "fees": 10.720963331552227,
+        "cash": 10022.227442246705,
+        "equity": 10022.227442246705,
+        "pnl": 22.227442246705323,
+        "realizedPnl": 22.227442246708087
+      },
+      "replay": {
+        "orders": 73,
+        "rejected": 0,
+        "filled": 62,
+        "expired": 6,
+        "cancelled": 5,
+        "marketFills": 22,
+        "fees": 10.720963331552227,
+        "cash": 10022.227442246705,
+        "equity": 10022.227442246705,
+        "pnl": 22.227442246705323,
+        "realizedPnl": 22.227442246708087
+      }
+    }
+  },
+  "issues": {},
+  "examples": [],
+  "dailyOpenings": [
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1795901700000,
+      "openingEquity": 10000,
+      "previousCash": 10000,
+      "previousQuantity": 0,
+      "previousMark": null,
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1795901700000,
+      "openingEquity": 10000,
+      "previousCash": 10000,
+      "previousQuantity": 0,
+      "previousMark": null,
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1795901700000,
+      "openingEquity": 10000,
+      "previousCash": 10000,
+      "previousQuantity": 0,
+      "previousMark": null,
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1795901700000,
+      "openingEquity": 10000,
+      "previousCash": 10000,
+      "previousQuantity": 0,
+      "previousMark": null,
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1795910400000,
+      "openingEquity": 10000,
+      "previousCash": 10000,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 59328,
+        "candleClosedAt": 1795910100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1795910400000,
+      "openingEquity": 10000,
+      "previousCash": 10000,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1646.2,
+        "candleClosedAt": 1795910100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1795910400000,
+      "openingEquity": 10000,
+      "previousCash": 10000,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 70.478,
+        "candleClosedAt": 1795910100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1795910400000,
+      "openingEquity": 10000,
+      "previousCash": 10000,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.93931,
+        "candleClosedAt": 1795910100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1795996800000,
+      "openingEquity": 10000,
+      "previousCash": 10000,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 59989,
+        "candleClosedAt": 1795996500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1795996800000,
+      "openingEquity": 9995.378748192603,
+      "previousCash": 9995.378748192603,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1654.8,
+        "candleClosedAt": 1795996500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1795996800000,
+      "openingEquity": 9994.768271750954,
+      "previousCash": 9994.768271750954,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 71.308,
+        "candleClosedAt": 1795996500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1795996800000,
+      "openingEquity": 10003.132898937516,
+      "previousCash": 10003.132898937516,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.93907,
+        "candleClosedAt": 1795996500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1796083200000,
+      "openingEquity": 10004.055737004444,
+      "previousCash": 10004.055737004444,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 59638,
+        "candleClosedAt": 1796082900000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1796083200000,
+      "openingEquity": 10007.594413167768,
+      "previousCash": 10007.594413167768,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1665.1,
+        "candleClosedAt": 1796082900000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1796083200000,
+      "openingEquity": 9996.050252707912,
+      "previousCash": 9996.050252707912,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 72.549,
+        "candleClosedAt": 1796082900000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1796083200000,
+      "openingEquity": 9998.8578408005,
+      "previousCash": 9998.8578408005,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.9431,
+        "candleClosedAt": 1796082900000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1796169600000,
+      "openingEquity": 10007.25437793442,
+      "previousCash": 10007.25437793442,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 59691,
+        "candleClosedAt": 1796169300000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1796169600000,
+      "openingEquity": 10023.556054884428,
+      "previousCash": 10023.556054884428,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1664.8,
+        "candleClosedAt": 1796169300000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1796169600000,
+      "openingEquity": 9996.050252707912,
+      "previousCash": 9996.050252707912,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 72.558,
+        "candleClosedAt": 1796169300000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1796169600000,
+      "openingEquity": 9993.821380555099,
+      "previousCash": 9993.821380555099,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.94792,
+        "candleClosedAt": 1796169300000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1796256000000,
+      "openingEquity": 10007.25437793442,
+      "previousCash": 10007.25437793442,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 58922,
+        "candleClosedAt": 1796255700000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1796256000000,
+      "openingEquity": 10023.140432989543,
+      "previousCash": 10023.140432989543,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1645,
+        "candleClosedAt": 1796255700000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1796256000000,
+      "openingEquity": 9997.158590242234,
+      "previousCash": 9997.158590242234,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 70.489,
+        "candleClosedAt": 1796255700000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1796256000000,
+      "openingEquity": 9991.202536468914,
+      "previousCash": 9991.202536468914,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.9269,
+        "candleClosedAt": 1796255700000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1796342400000,
+      "openingEquity": 10024.587428616029,
+      "previousCash": 10024.587428616029,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 53121,
+        "candleClosedAt": 1796342100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1796342400000,
+      "openingEquity": 10020.417840998192,
+      "previousCash": 10020.417840998192,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1619,
+        "candleClosedAt": 1796342100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1796342400000,
+      "openingEquity": 10003.500418070653,
+      "previousCash": 10003.500418070653,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 69.023,
+        "candleClosedAt": 1796342100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1796342400000,
+      "openingEquity": 10000.182573499413,
+      "previousCash": 10000.182573499413,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.85289,
+        "candleClosedAt": 1796342100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1796428800000,
+      "openingEquity": 10012.834000579423,
+      "previousCash": 10012.834000579423,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 45257,
+        "candleClosedAt": 1796428500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1796428800000,
+      "openingEquity": 10016.73908161167,
+      "previousCash": 10016.73908161167,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1416.7,
+        "candleClosedAt": 1796428500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1796428800000,
+      "openingEquity": 9994.933939488224,
+      "previousCash": 9994.933939488224,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 57.546,
+        "candleClosedAt": 1796428500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1796428800000,
+      "openingEquity": 9998.884575172548,
+      "previousCash": 9998.884575172548,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.73351,
+        "candleClosedAt": 1796428500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1796515200000,
+      "openingEquity": 10017.029764750303,
+      "previousCash": 10017.029764750303,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 43008,
+        "candleClosedAt": 1796514900000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1796515200000,
+      "openingEquity": 10016.73908161167,
+      "previousCash": 10016.73908161167,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1326.4,
+        "candleClosedAt": 1796514900000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1796515200000,
+      "openingEquity": 9996.528734784084,
+      "previousCash": 10682.532453063463,
+      "previousQuantity": -12.147463713267902,
+      "previousMark": {
+        "price": 56.473,
+        "candleClosedAt": 1796514900000
+      },
+      "beforeRiskPnl": -1.6884974561435229,
+      "publishedPnl": -2.238733751797554,
+      "agentPublishedPnl": -2.238733751797554,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1796515200000,
+      "openingEquity": 10013.0788840696,
+      "previousCash": 10013.0788840696,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.73564,
+        "candleClosedAt": 1796514900000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1796601600000,
+      "openingEquity": 10020.366073361276,
+      "previousCash": 10020.366073361276,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 46448,
+        "candleClosedAt": 1796601300000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1796601600000,
+      "openingEquity": 10031.389641703343,
+      "previousCash": 10031.389641703343,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1433.3,
+        "candleClosedAt": 1796601300000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1796601600000,
+      "openingEquity": 10005.30588754491,
+      "previousCash": 10005.30588754491,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 61.246,
+        "candleClosedAt": 1796601300000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1796601600000,
+      "openingEquity": 10013.6727092639,
+      "previousCash": 10013.6727092639,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.76957,
+        "candleClosedAt": 1796601300000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1796688000000,
+      "openingEquity": 10022.802522927017,
+      "previousCash": 10022.802522927017,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 47539,
+        "candleClosedAt": 1796687700000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1796688000000,
+      "openingEquity": 10035.595437932743,
+      "previousCash": 10035.595437932743,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1447.2,
+        "candleClosedAt": 1796687700000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1796688000000,
+      "openingEquity": 10008.649174059505,
+      "previousCash": 10008.649174059505,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 59.302,
+        "candleClosedAt": 1796687700000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1796688000000,
+      "openingEquity": 10021.986626181995,
+      "previousCash": 10021.986626181995,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.78775,
+        "candleClosedAt": 1796687700000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1796774400000,
+      "openingEquity": 10011.780152165466,
+      "previousCash": 10011.780152165466,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 47215,
+        "candleClosedAt": 1796774100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1796774400000,
+      "openingEquity": 10029.989426569238,
+      "previousCash": 10606.144128761149,
+      "previousQuantity": -0.40400722403191247,
+      "previousMark": {
+        "price": 1426.1,
+        "candleClosedAt": 1796774100000
+      },
+      "beforeRiskPnl": -0.9696173376760271,
+      "publishedPnl": -0.9696173376760271,
+      "agentPublishedPnl": -0.9696173376760271,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1796774400000,
+      "openingEquity": 10008.67105155125,
+      "previousCash": 10008.67105155125,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 59.649,
+        "candleClosedAt": 1796774100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1796774400000,
+      "openingEquity": 10021.986626181995,
+      "previousCash": 10021.986626181995,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.78934,
+        "candleClosedAt": 1796774100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1796860800000,
+      "openingEquity": 10024.66146342839,
+      "previousCash": 10024.66146342839,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 50436,
+        "candleClosedAt": 1796860500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1796860800000,
+      "openingEquity": 10024.007628892348,
+      "previousCash": 10024.007628892348,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1509.8,
+        "candleClosedAt": 1796860500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1796860800000,
+      "openingEquity": 10015.795830867108,
+      "previousCash": 10015.795830867108,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 62.39,
+        "candleClosedAt": 1796860500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1796860800000,
+      "openingEquity": 10021.73367312408,
+      "previousCash": 10021.73367312408,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.81565,
+        "candleClosedAt": 1796860500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1796947200000,
+      "openingEquity": 10019.78300801717,
+      "previousCash": 10019.78300801717,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 46913,
+        "candleClosedAt": 1796946900000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1796947200000,
+      "openingEquity": 10022.25734911603,
+      "previousCash": 10022.25734911603,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1448.5,
+        "candleClosedAt": 1796946900000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1796947200000,
+      "openingEquity": 10015.795830867108,
+      "previousCash": 10015.795830867108,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 57.894,
+        "candleClosedAt": 1796946900000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1796947200000,
+      "openingEquity": 10026.242241286982,
+      "previousCash": 10026.242241286982,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.78092,
+        "candleClosedAt": 1796946900000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1797033600000,
+      "openingEquity": 9999.392367201299,
+      "previousCash": 9999.392367201299,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 46993,
+        "candleClosedAt": 1797033300000
+      },
+      "beforeRiskPnl": -0.6223365541463863,
+      "publishedPnl": -0.6223365541463863,
+      "agentPublishedPnl": -0.6223365541463863,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1797033600000,
+      "openingEquity": 10011.63994173114,
+      "previousCash": 10011.63994173114,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1450.1,
+        "candleClosedAt": 1797033300000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1797033600000,
+      "openingEquity": 10015.336655832833,
+      "previousCash": 9369.587415971086,
+      "previousQuantity": 11.27316154920826,
+      "previousMark": {
+        "price": 57.282,
+        "candleClosedAt": 1797033300000
+      },
+      "beforeRiskPnl": 0.22546323098504217,
+      "publishedPnl": 0.22546323098504217,
+      "agentPublishedPnl": 0.22546323098504217,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1797033600000,
+      "openingEquity": 10022.839841265573,
+      "previousCash": 10022.839841265573,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.77478,
+        "candleClosedAt": 1797033300000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1797120000000,
+      "openingEquity": 9991.962893915761,
+      "previousCash": 9991.962893915761,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 47618,
+        "candleClosedAt": 1797119700000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1797120000000,
+      "openingEquity": 10003.571410754472,
+      "previousCash": 10003.571410754472,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1457.7,
+        "candleClosedAt": 1797119700000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1797120000000,
+      "openingEquity": 10019.704850530476,
+      "previousCash": 10019.704850530476,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 57.092,
+        "candleClosedAt": 1797119700000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1797120000000,
+      "openingEquity": 10022.227442246705,
+      "previousCash": 10022.227442246705,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.77714,
+        "candleClosedAt": 1797119700000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1797206400000,
+      "openingEquity": 9996.953408347326,
+      "previousCash": 9996.953408347326,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 47638,
+        "candleClosedAt": 1797206100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1797206400000,
+      "openingEquity": 10011.41873555824,
+      "previousCash": 10011.41873555824,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1470.2,
+        "candleClosedAt": 1797206100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1797206400000,
+      "openingEquity": 10019.704850530476,
+      "previousCash": 10019.704850530476,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 57.473,
+        "candleClosedAt": 1797206100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1797206400000,
+      "openingEquity": 10022.227442246705,
+      "previousCash": 10022.227442246705,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.78581,
+        "candleClosedAt": 1797206100000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1797292800000,
+      "openingEquity": 9998.990941287875,
+      "previousCash": 9998.990941287875,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 45804,
+        "candleClosedAt": 1797292500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1797292800000,
+      "openingEquity": 10009.897556050391,
+      "previousCash": 10009.897556050391,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 1387.1,
+        "candleClosedAt": 1797292500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1797292800000,
+      "openingEquity": 10023.813772789033,
+      "previousCash": 10023.813772789033,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 55.894,
+        "candleClosedAt": 1797292500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1797292800000,
+      "openingEquity": 10022.227442246705,
+      "previousCash": 10022.227442246705,
+      "previousQuantity": 0,
+      "previousMark": {
+        "price": 0.74589,
+        "candleClosedAt": 1797292500000
+      },
+      "beforeRiskPnl": 0,
+      "publishedPnl": 0,
+      "agentPublishedPnl": 0,
+      "rejection": null
+    }
+  ],
+  "residuals": {
+    "dailyByProductDay": {},
+    "missingStrategies": 22,
+    "withPriorStop": 22
+  },
+  "xrp": {
+    "agent": {
+      "productId": "XRP-USD",
+      "closeAt": 1795958700000,
+      "settlements": [
+        {
+          "clientOrderId": "02db8311-eb11-51bd-ac83-15af38e6c321",
+          "parentClose": 1795958400000,
+          "outcome": "FILLED",
+          "reason": null,
+          "executedAt": 1795958700000,
+          "referencePrice": 0.92921,
+          "price": 0.92921,
+          "quantity": 877.2729866110731,
+          "fee": 0.08151708318888752,
+          "protection": {
+            "side": "LONG",
+            "averagePrice": 0.9293029210000001,
+            "enteredAt": 1795958700000,
+            "extremePrice": 0.94203,
+            "stopLossPrice": 0.939674925,
+            "takeProfitPrice": 0.9390606016705001
+          }
+        }
+      ],
+      "signals": [
+        {
+          "strategyId": "breakout",
+          "side": "HOLD",
+          "confidence": 0,
+          "suggestedSize": 0,
+          "reasonCode": "BREAKOUT_ALREADY_LONG"
+        },
+        {
+          "strategyId": "ema-cross",
+          "side": "HOLD",
+          "confidence": 0.003339871422223258,
+          "suggestedSize": 0,
+          "reasonCode": "EMA_NO_CROSS"
+        },
+        {
+          "strategyId": "rsi-reversion",
+          "side": "SELL",
+          "confidence": 0.5959627503687068,
+          "suggestedSize": 4246.149273377706,
+          "reasonCode": "RSI_OVERBOUGHT"
+        }
+      ],
+      "order": {
+        "clientOrderId": "49330e1f-547f-53fb-a78a-1185825b706f",
+        "side": "SELL",
+        "type": "LIMIT",
+        "quantity": 877.2729866110731,
+        "limitPrice": 0.94203
+      },
+      "admission": "APPROVED",
+      "rejection": null,
+      "reservation": 0,
+      "dueAt": 1795959000000,
+      "cash": 9178.565932337655,
+      "positionQuantity": 877.2729866110731,
+      "averagePrice": 0.9293029210000001,
+      "equity": 10004.983403914885,
+      "realizedPnl": -6.1817186902812,
+      "dailyPnl": 4.983403914884548,
+      "lastTradeAt": 1795958700000,
+      "protection": {
+        "side": "LONG",
+        "averagePrice": 0.9293029210000001,
+        "enteredAt": 1795958700000,
+        "extremePrice": 0.94203,
+        "stopLossPrice": 0.939674925,
+        "takeProfitPrice": 0.9390606016705001
+      },
+      "grossExposure": null
+    },
+    "replay": {
+      "productId": "XRP-USD",
+      "closeAt": 1795958700000,
+      "settlements": [
+        {
+          "clientOrderId": "513c6779-d2e5-5005-afb5-7f1fd8c48cc9",
+          "parentClose": 1795958400000,
+          "outcome": "FILLED",
+          "reason": null,
+          "price": 0.92921,
+          "executedAt": 1795958700000,
+          "fee": 0.08151708318888752,
+          "quantity": 877.2729866110731,
+          "referencePrice": 0.92921,
+          "protection": {
+            "side": "LONG",
+            "averagePrice": 0.9293029210000001,
+            "enteredAt": 1795958700000,
+            "extremePrice": 0.94203,
+            "stopLossPrice": 0.939674925,
+            "takeProfitPrice": 0.9390606016705001
+          }
+        }
+      ],
+      "signals": [
+        {
+          "strategyId": "breakout",
+          "side": "HOLD",
+          "confidence": 0,
+          "suggestedSize": 0,
+          "reasonCode": "BREAKOUT_ALREADY_LONG"
+        },
+        {
+          "strategyId": "ema-cross",
+          "side": "HOLD",
+          "confidence": 0.003339871422223258,
+          "suggestedSize": 0,
+          "reasonCode": "EMA_NO_CROSS"
+        },
+        {
+          "strategyId": "rsi-reversion",
+          "side": "SELL",
+          "confidence": 0.5959627503687068,
+          "suggestedSize": 4246.149273377706,
+          "reasonCode": "RSI_OVERBOUGHT"
+        }
+      ],
+      "order": {
+        "clientOrderId": "aa0e54c9-56fa-5e55-a09c-4d5f8006fad9",
+        "type": "LIMIT",
+        "side": "SELL",
+        "quantity": 877.2729866110731,
+        "limitPrice": 0.94203
+      },
+      "admission": "APPROVED",
+      "rejection": null,
+      "dueAt": 1795959000000,
+      "cash": 9178.565932337655,
+      "positionQuantity": 877.2729866110731,
+      "averagePrice": 0.9293029210000001,
+      "equity": 10004.983403914885,
+      "realizedPnl": -6.1817186902812,
+      "dailyPnl": 4.983403914884548,
+      "lastTradeAt": 1795958700000,
+      "protection": {
+        "side": "LONG",
+        "averagePrice": 0.9293029210000001,
+        "enteredAt": 1795958700000,
+        "extremePrice": 0.94203,
+        "stopLossPrice": 0.939674925,
+        "takeProfitPrice": 0.9390606016705001
+      },
+      "reservation": 0,
+      "grossExposure": null
+    }
+  },
+  "eth": {
+    "agent": {
+      "events": [
+        {
+          "productId": "ETH-USD",
+          "closeAt": 1796619300000,
+          "settlements": [
+            {
+              "clientOrderId": "3fe88e67-878d-5aa3-a9d9-83fd99d637b7",
+              "parentClose": 1796619300000,
+              "outcome": "FILLED",
+              "reason": null,
+              "executedAt": 1796619300001,
+              "referencePrice": 1478.5,
+              "price": 1478.2043,
+              "quantity": 0.4715777619526052,
+              "fee": 0.4182529653016304,
+              "protection": null
+            }
+          ],
+          "signals": [
+            {
+              "strategyId": "breakout",
+              "side": "HOLD",
+              "confidence": 0,
+              "suggestedSize": 0,
+              "reasonCode": "BREAKOUT_INSIDE_RANGE"
+            },
+            {
+              "strategyId": "ema-cross",
+              "side": "HOLD",
+              "confidence": 0.0030873891335405266,
+              "suggestedSize": 0,
+              "reasonCode": "EMA_NO_CROSS"
+            },
+            {
+              "strategyId": "rsi-reversion",
+              "side": "HOLD",
+              "confidence": 0.3343500042353634,
+              "suggestedSize": 0,
+              "reasonCode": "RSI_NEUTRAL"
+            }
+          ],
+          "order": {
+            "clientOrderId": "3fe88e67-878d-5aa3-a9d9-83fd99d637b7",
+            "side": "SELL",
+            "type": "MARKET",
+            "quantity": 0.4715777619526052,
+            "limitPrice": null
+          },
+          "admission": "APPROVED",
+          "rejection": null,
+          "reservation": 0,
+          "dueAt": null,
+          "cash": 10034.91251971534,
+          "positionQuantity": 0,
+          "averagePrice": 0,
+          "equity": 10034.91251971534,
+          "realizedPnl": 34.912519715341844,
+          "dailyPnl": 3.5228780119978182,
+          "lastTradeAt": 1796619300001,
+          "protection": null,
+          "grossExposure": null
+        },
+        {
+          "productId": "ETH-USD",
+          "closeAt": 1796619600000,
+          "settlements": [],
+          "signals": [
+            {
+              "strategyId": "breakout",
+              "side": "HOLD",
+              "confidence": 0,
+              "suggestedSize": 0,
+              "reasonCode": "BREAKOUT_INSIDE_RANGE"
+            },
+            {
+              "strategyId": "ema-cross",
+              "side": "HOLD",
+              "confidence": 0.0033120491694849296,
+              "suggestedSize": 0,
+              "reasonCode": "EMA_NO_CROSS"
+            },
+            {
+              "strategyId": "rsi-reversion",
+              "side": "HOLD",
+              "confidence": 0.3608127734828048,
+              "suggestedSize": 0,
+              "reasonCode": "RSI_NEUTRAL"
+            }
+          ],
+          "order": null,
+          "admission": "NO_ACTION",
+          "rejection": null,
+          "reservation": 0,
+          "dueAt": null,
+          "cash": 10034.91251971534,
+          "positionQuantity": 0,
+          "averagePrice": 0,
+          "equity": 10034.91251971534,
+          "realizedPnl": 34.912519715341844,
+          "dailyPnl": 3.5228780119978182,
+          "lastTradeAt": 1796619300001,
+          "protection": null,
+          "grossExposure": null
+        },
+        {
+          "productId": "ETH-USD",
+          "closeAt": 1796620200000,
+          "settlements": [],
+          "signals": [
+            {
+              "strategyId": "breakout",
+              "side": "BUY",
+              "confidence": 0.18394497510121566,
+              "suggestedSize": 2.6907036189963676,
+              "reasonCode": "BREAKOUT_UP"
+            },
+            {
+              "strategyId": "ema-cross",
+              "side": "HOLD",
+              "confidence": 0.003992875152385509,
+              "suggestedSize": 0,
+              "reasonCode": "EMA_NO_CROSS"
+            },
+            {
+              "strategyId": "rsi-reversion",
+              "side": "HOLD",
+              "confidence": 0,
+              "suggestedSize": 0,
+              "reasonCode": "RSI_TREND_BLOCKED"
+            }
+          ],
+          "order": null,
+          "admission": "NO_ACTION",
+          "rejection": null,
+          "reservation": 0,
+          "dueAt": null,
+          "cash": 10034.91251971534,
+          "positionQuantity": 0,
+          "averagePrice": 0,
+          "equity": 10034.91251971534,
+          "realizedPnl": 34.912519715341844,
+          "dailyPnl": 3.5228780119978182,
+          "lastTradeAt": 1796619300001,
+          "protection": null,
+          "grossExposure": null
+        },
+        {
+          "productId": "ETH-USD",
+          "closeAt": 1796620500000,
+          "settlements": [],
+          "signals": [
+            {
+              "strategyId": "breakout",
+              "side": "BUY",
+              "confidence": 0.2064323720484158,
+              "suggestedSize": 2.685464921114468,
+              "reasonCode": "BREAKOUT_UP"
+            },
+            {
+              "strategyId": "ema-cross",
+              "side": "HOLD",
+              "confidence": 0.004472765435000508,
+              "suggestedSize": 0,
+              "reasonCode": "EMA_NO_CROSS"
+            },
+            {
+              "strategyId": "rsi-reversion",
+              "side": "HOLD",
+              "confidence": 0,
+              "suggestedSize": 0,
+              "reasonCode": "RSI_TREND_BLOCKED"
+            }
+          ],
+          "order": null,
+          "admission": "NO_ACTION",
+          "rejection": null,
+          "reservation": 0,
+          "dueAt": null,
+          "cash": 10034.91251971534,
+          "positionQuantity": 0,
+          "averagePrice": 0,
+          "equity": 10034.91251971534,
+          "realizedPnl": 34.912519715341844,
+          "dailyPnl": 3.5228780119978182,
+          "lastTradeAt": 1796619300001,
+          "protection": null,
+          "grossExposure": null
+        },
+        {
+          "productId": "ETH-USD",
+          "closeAt": 1796620800000,
+          "settlements": [],
+          "signals": [
+            {
+              "strategyId": "breakout",
+              "side": "HOLD",
+              "confidence": 0,
+              "suggestedSize": 0,
+              "reasonCode": "BREAKOUT_INSIDE_RANGE"
+            },
+            {
+              "strategyId": "ema-cross",
+              "side": "HOLD",
+              "confidence": 0.004864159770399929,
+              "suggestedSize": 0,
+              "reasonCode": "EMA_NO_CROSS"
+            },
+            {
+              "strategyId": "rsi-reversion",
+              "side": "SELL",
+              "confidence": 0.5286813756207226,
+              "suggestedSize": 2.6824034334763946,
+              "reasonCode": "RSI_OVERBOUGHT"
+            }
+          ],
+          "order": null,
+          "admission": "NO_ACTION",
+          "rejection": null,
+          "reservation": 0,
+          "dueAt": null,
+          "cash": 10034.91251971534,
+          "positionQuantity": 0,
+          "averagePrice": 0,
+          "equity": 10034.91251971534,
+          "realizedPnl": 34.912519715341844,
+          "dailyPnl": 3.5228780119978182,
+          "lastTradeAt": 1796619300001,
+          "protection": null,
+          "grossExposure": null
+        }
+      ],
+      "cooldown": [
+        {
+          "elapsedMs": 899999,
+          "retained": []
+        },
+        {
+          "elapsedMs": 900000,
+          "retained": [
+            "breakout:BUY"
+          ]
+        },
+        {
+          "elapsedMs": 900001,
+          "retained": [
+            "breakout:BUY"
+          ]
+        }
+      ]
+    },
+    "replay": {
+      "events": [
+        {
+          "productId": "ETH-USD",
+          "closeAt": 1796619300000,
+          "settlements": [
+            {
+              "clientOrderId": "059a0f57-acd2-5793-a40f-31051021ab27",
+              "parentClose": 1796619300000,
+              "outcome": "FILLED",
+              "reason": null,
+              "price": 1478.2043,
+              "executedAt": 1796619300001,
+              "fee": 0.4182529653016304,
+              "quantity": 0.4715777619526052,
+              "referencePrice": 1478.5,
+              "protection": null
+            }
+          ],
+          "signals": [
+            {
+              "strategyId": "breakout",
+              "side": "HOLD",
+              "confidence": 0,
+              "suggestedSize": 0,
+              "reasonCode": "BREAKOUT_INSIDE_RANGE"
+            },
+            {
+              "strategyId": "ema-cross",
+              "side": "HOLD",
+              "confidence": 0.0030873891335405266,
+              "suggestedSize": 0,
+              "reasonCode": "EMA_NO_CROSS"
+            },
+            {
+              "strategyId": "rsi-reversion",
+              "side": "HOLD",
+              "confidence": 0.3343500042353634,
+              "suggestedSize": 0,
+              "reasonCode": "RSI_NEUTRAL"
+            }
+          ],
+          "order": {
+            "clientOrderId": "059a0f57-acd2-5793-a40f-31051021ab27",
+            "type": "MARKET",
+            "side": "SELL",
+            "quantity": 0.4715777619526052,
+            "limitPrice": null
+          },
+          "admission": "APPROVED",
+          "rejection": null,
+          "dueAt": null,
+          "cash": 10034.91251971534,
+          "positionQuantity": 0,
+          "averagePrice": 0,
+          "equity": 10034.91251971534,
+          "realizedPnl": 34.912519715341844,
+          "dailyPnl": 3.5228780119978182,
+          "lastTradeAt": 1796619300001,
+          "protection": null,
+          "reservation": 0,
+          "grossExposure": null
+        },
+        {
+          "productId": "ETH-USD",
+          "closeAt": 1796619600000,
+          "settlements": [],
+          "signals": [
+            {
+              "strategyId": "breakout",
+              "side": "HOLD",
+              "confidence": 0,
+              "suggestedSize": 0,
+              "reasonCode": "BREAKOUT_INSIDE_RANGE"
+            },
+            {
+              "strategyId": "ema-cross",
+              "side": "HOLD",
+              "confidence": 0.0033120491694849296,
+              "suggestedSize": 0,
+              "reasonCode": "EMA_NO_CROSS"
+            },
+            {
+              "strategyId": "rsi-reversion",
+              "side": "HOLD",
+              "confidence": 0.3608127734828048,
+              "suggestedSize": 0,
+              "reasonCode": "RSI_NEUTRAL"
+            }
+          ],
+          "order": null,
+          "admission": "NO_ACTION",
+          "rejection": null,
+          "dueAt": null,
+          "cash": 10034.91251971534,
+          "positionQuantity": 0,
+          "averagePrice": 0,
+          "equity": 10034.91251971534,
+          "realizedPnl": 34.912519715341844,
+          "dailyPnl": 3.5228780119978182,
+          "lastTradeAt": 1796619300001,
+          "protection": null,
+          "reservation": 0,
+          "grossExposure": null
+        },
+        {
+          "productId": "ETH-USD",
+          "closeAt": 1796620200000,
+          "settlements": [],
+          "signals": [
+            {
+              "strategyId": "breakout",
+              "side": "BUY",
+              "confidence": 0.18394497510121566,
+              "suggestedSize": 2.6907036189963676,
+              "reasonCode": "BREAKOUT_UP"
+            },
+            {
+              "strategyId": "ema-cross",
+              "side": "HOLD",
+              "confidence": 0.003992875152385509,
+              "suggestedSize": 0,
+              "reasonCode": "EMA_NO_CROSS"
+            },
+            {
+              "strategyId": "rsi-reversion",
+              "side": "HOLD",
+              "confidence": 0,
+              "suggestedSize": 0,
+              "reasonCode": "RSI_TREND_BLOCKED"
+            }
+          ],
+          "order": null,
+          "admission": "NO_ACTION",
+          "rejection": null,
+          "dueAt": null,
+          "cash": 10034.91251971534,
+          "positionQuantity": 0,
+          "averagePrice": 0,
+          "equity": 10034.91251971534,
+          "realizedPnl": 34.912519715341844,
+          "dailyPnl": 3.5228780119978182,
+          "lastTradeAt": 1796619300001,
+          "protection": null,
+          "reservation": 0,
+          "grossExposure": null
+        },
+        {
+          "productId": "ETH-USD",
+          "closeAt": 1796620500000,
+          "settlements": [],
+          "signals": [
+            {
+              "strategyId": "breakout",
+              "side": "BUY",
+              "confidence": 0.2064323720484158,
+              "suggestedSize": 2.685464921114468,
+              "reasonCode": "BREAKOUT_UP"
+            },
+            {
+              "strategyId": "ema-cross",
+              "side": "HOLD",
+              "confidence": 0.004472765435000508,
+              "suggestedSize": 0,
+              "reasonCode": "EMA_NO_CROSS"
+            },
+            {
+              "strategyId": "rsi-reversion",
+              "side": "HOLD",
+              "confidence": 0,
+              "suggestedSize": 0,
+              "reasonCode": "RSI_TREND_BLOCKED"
+            }
+          ],
+          "order": null,
+          "admission": "NO_ACTION",
+          "rejection": null,
+          "dueAt": null,
+          "cash": 10034.91251971534,
+          "positionQuantity": 0,
+          "averagePrice": 0,
+          "equity": 10034.91251971534,
+          "realizedPnl": 34.912519715341844,
+          "dailyPnl": 3.5228780119978182,
+          "lastTradeAt": 1796619300001,
+          "protection": null,
+          "reservation": 0,
+          "grossExposure": null
+        },
+        {
+          "productId": "ETH-USD",
+          "closeAt": 1796620800000,
+          "settlements": [],
+          "signals": [
+            {
+              "strategyId": "breakout",
+              "side": "HOLD",
+              "confidence": 0,
+              "suggestedSize": 0,
+              "reasonCode": "BREAKOUT_INSIDE_RANGE"
+            },
+            {
+              "strategyId": "ema-cross",
+              "side": "HOLD",
+              "confidence": 0.004864159770399929,
+              "suggestedSize": 0,
+              "reasonCode": "EMA_NO_CROSS"
+            },
+            {
+              "strategyId": "rsi-reversion",
+              "side": "SELL",
+              "confidence": 0.5286813756207226,
+              "suggestedSize": 2.6824034334763946,
+              "reasonCode": "RSI_OVERBOUGHT"
+            }
+          ],
+          "order": null,
+          "admission": "NO_ACTION",
+          "rejection": null,
+          "dueAt": null,
+          "cash": 10034.91251971534,
+          "positionQuantity": 0,
+          "averagePrice": 0,
+          "equity": 10034.91251971534,
+          "realizedPnl": 34.912519715341844,
+          "dailyPnl": 3.5228780119978182,
+          "lastTradeAt": 1796619300001,
+          "protection": null,
+          "reservation": 0,
+          "grossExposure": null
+        }
+      ],
+      "cooldown": [
+        {
+          "elapsedMs": 899999,
+          "retained": []
+        },
+        {
+          "elapsedMs": 900000,
+          "retained": [
+            "breakout:BUY"
+          ]
+        },
+        {
+          "elapsedMs": 900001,
+          "retained": [
+            "breakout:BUY"
+          ]
+        }
+      ]
+    }
+  },
+  "pairedMarkets": {
+    "paired": 121,
+    "agentOnly": 0,
+    "replayOnly": 0,
+    "different": 0,
+    "timeDifferences": 0,
+    "p95AbsoluteBps": 0,
+    "first": null
+  },
+  "passive": {
+    "paired": 203,
+    "agentOnly": [],
+    "replayOnly": [],
+    "protectedPairs": 162,
+    "immediatePresence": 0,
+    "updatedPresence": 0,
+    "immediateExtreme": 0,
+    "immediateStop": 0,
+    "updatedExtreme": 0,
+    "updatedStop": 0,
+    "first": null
+  },
+  "diagnosticVersion": "5df05866edd6c6086118d8a8e18763ae78896c121b3595f8a3d50001ae436153",
+  "traceHashes": {
+    "agent": "1e1eba4679e1ebc7eae916cb0a2de81bf8696f3c50cb0d1ce1a3993dac52d39a",
+    "replay": "6701db34083ec8d2ab13b5c9989db47185ae35f70d8348484a2388038cb03374"
+  }
+}
