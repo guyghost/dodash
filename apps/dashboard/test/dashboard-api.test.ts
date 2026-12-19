@@ -114,6 +114,29 @@ const pnlHistory = {
   },
 };
 
+describe("PR5 — convention passive", () => {
+  it("projette les dates du journal sans transformer l’attente en cycle terminé", () => {
+    const row = { cycle_id: "parent", triggered_at: 100, completed_at: null, phase: "pending",
+      outcome: "ORDER_PENDING", passive_execution: "NEXT_PRIMARY_CLOSE" };
+    expect(parseCycles([row])[0]).toMatchObject({ passiveExecution: "NEXT_PRIMARY_CLOSE", completedAt: null });
+    const confirmed = { ...row, completed_at: 500, executed_at: 400, outcome: "ORDER_CONFIRMED" };
+    expect(parseCycles([confirmed])[0]).toMatchObject({ triggeredAt: 100, executedAt: 400, completedAt: 500 });
+    expect(() => parseCycles([{ ...row, executed_at: 400 }])).toThrow(DashboardRequestError);
+  });
+  it("conserve la convention explicite et les trois dates sans enrichir les réponses historiques", () => {
+    const passiveExecution = "NEXT_PRIMARY_CLOSE";
+    const configuration = { ...state.configuration, passiveExecution };
+    expect(parseAgentState({ ...state, configuration }).configuration?.passiveExecution).toBe(passiveExecution);
+    expect(parseAgentState(state).configuration).not.toHaveProperty("passiveExecution");
+    const executedAt = 1_700_000_600_000;
+    const cycle = { ...pnlHistory.cycles[0], passiveExecution, executedAt, completedAt: executedAt + 500,
+      valuation: markValuation(executedAt, 1619.5, 62000) };
+    expect(parsePnlHistory({ ...pnlHistory, cycles: [cycle] }).cycles[0]).toMatchObject(cycle);
+    expect(() => parsePnlHistory({ ...pnlHistory, cycles: [{ ...cycle, outcome: "ORDER_EXPIRED" }] })).toThrow(DashboardRequestError);
+    expect(() => parseAgentState({ ...state, configuration: { ...configuration, passiveExecution: "OTHER" } })).toThrow(DashboardRequestError);
+  });
+});
+
 const portfolioValue = {
   kind: "portfolio",
   phase: "running",

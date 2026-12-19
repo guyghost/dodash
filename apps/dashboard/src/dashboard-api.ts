@@ -9,7 +9,10 @@ import {
   type DashboardRemotePhase,
 } from "@dodash/models";
 
+type PassiveExecution = "IMMEDIATE" | "NEXT_PRIMARY_CLOSE";
+
 export interface AgentConfigurationView {
+  readonly passiveExecution?: PassiveExecution;
   readonly productId: string;
   readonly timeframe: string;
   readonly strategyIds: readonly string[];
@@ -72,6 +75,8 @@ export interface AgentStateView {
 }
 
 export interface CycleView {
+  readonly passiveExecution?: PassiveExecution;
+  readonly executedAt?: number;
   readonly cycleId: string;
   readonly triggeredAt: number;
   readonly completedAt: number | null;
@@ -88,6 +93,8 @@ export interface PnlEquityPointView {
 }
 
 export interface PnlCycleView {
+  readonly passiveExecution?: PassiveExecution;
+  readonly executedAt?: number;
   readonly cycleId: string;
   readonly triggeredAt: number;
   readonly completedAt: number | null;
@@ -203,6 +210,7 @@ export interface StartConfiguration {
   readonly executionMode: "paper" | "live";
   readonly intervalSeconds?: number;
   readonly executionStyle?: "MARKET" | "LIMIT_PASSIVE";
+  readonly passiveExecution?: PassiveExecution;
   readonly strategyOptions?: {
     readonly positionAware?: boolean;
     readonly maxTrendStrength?: number;
@@ -304,6 +312,12 @@ const optionalTime = (value: unknown): number | null => {
   throw invalidResponse();
 };
 
+const passiveConvention = (value: unknown): { passiveExecution?: PassiveExecution } => {
+  if (value === undefined) return {};
+  if (value !== "IMMEDIATE" && value !== "NEXT_PRIMARY_CLOSE") throw invalidResponse();
+  return { passiveExecution: value };
+};
+
 const parseConfiguration = (value: unknown): AgentConfigurationView | null => {
   if (value === null) return null;
   if (
@@ -323,6 +337,7 @@ const parseConfiguration = (value: unknown): AgentConfigurationView | null => {
     strategyIds: Object.freeze([...value.strategyIds]),
     intervalSeconds: Number(value.intervalSeconds),
     executionMode: value.executionMode,
+    ...passiveConvention(value.passiveExecution),
   });
 };
 
@@ -705,7 +720,17 @@ export const parseCycles = (value: unknown): readonly CycleView[] => {
       ) {
         throw invalidResponse();
       }
+      const convention = passiveConvention(item.passive_execution);
+      const executedAt = item.executed_at;
+      if (item.outcome === "ORDER_PENDING" && item.completed_at !== null) throw invalidResponse();
+      if (executedAt !== undefined && (
+        convention.passiveExecution !== "NEXT_PRIMARY_CLOSE" || !isSafeTime(executedAt) ||
+        item.outcome !== "ORDER_CONFIRMED" || executedAt <= Number(item.triggered_at) ||
+        item.completed_at === null || executedAt > Number(item.completed_at)
+      )) throw invalidResponse();
       return Object.freeze({
+        ...convention,
+        ...(executedAt === undefined ? {} : { executedAt }),
         cycleId: item.cycle_id,
         triggeredAt: Number(item.triggered_at),
         completedAt: item.completed_at === null ? null : Number(item.completed_at),
@@ -803,7 +828,20 @@ export const parsePnlHistory = (input: unknown): PnlHistoryView => {
       throw invalidResponse();
     }
     const valuation = parsePaperValuation(cycle.valuation ?? null);
+    const convention = passiveConvention(cycle.passiveExecution);
+    const noFill = cycle.outcome === "ORDER_PENDING" || cycle.outcome === "ORDER_EXPIRED" ||
+      (cycle.outcome === "CANCELLED" && convention.passiveExecution === "NEXT_PRIMARY_CLOSE");
+    if ((noFill && cycle.side !== null) || (cycle.outcome === "ORDER_PENDING" && cycle.completedAt !== null)) {
+      throw invalidResponse();
+    }
+    if (cycle.executedAt !== undefined && (
+      convention.passiveExecution !== "NEXT_PRIMARY_CLOSE" || !isSafeTime(cycle.executedAt) || cycle.outcome !== "ORDER_CONFIRMED" || cycle.side === null ||
+      cycle.completedAt === null || cycle.executedAt <= cycle.triggeredAt || cycle.executedAt > cycle.completedAt ||
+      (valuation !== null && valuation.asOf !== cycle.executedAt)
+    )) throw invalidResponse();
     return Object.freeze({
+      ...convention,
+      ...(cycle.executedAt === undefined ? {} : { executedAt: cycle.executedAt }),
       cycleId: cycle.cycleId,
       triggeredAt: cycle.triggeredAt,
       completedAt: cycle.completedAt,

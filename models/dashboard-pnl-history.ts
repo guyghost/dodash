@@ -51,6 +51,9 @@ export interface DashboardPnlEquityPoint {
 }
 
 export interface DashboardPnlCycleHistory {
+  readonly passiveExecution?: "IMMEDIATE" | "NEXT_PRIMARY_CLOSE";
+  /** Heure économique du règlement différé, distincte du réveil et du commit. */
+  readonly executedAt?: number;
   readonly cycleId: string;
   readonly triggeredAt: number;
   readonly completedAt: number | null;
@@ -73,7 +76,7 @@ export interface DashboardPnlProtection {
 }
 
 export interface DashboardPnlHistory {
-  /** Points par fin de cycle croissante, ou déclenchement si la fin manque. */
+  /** Points par heure de valorisation : règlement différé, sinon fin ou déclenchement. */
   readonly equityCurve: readonly DashboardPnlEquityPoint[];
   /** Cycles de la fenêtre, plus récent d'abord. */
   readonly cycles: readonly DashboardPnlCycleHistory[];
@@ -96,6 +99,7 @@ interface PortfolioFacts {
 }
 
 interface FillFacts {
+  readonly executedAt: unknown;
   readonly price: number;
   readonly quantity: number;
   readonly fee: number;
@@ -114,6 +118,9 @@ type SubmissionFacts =
   | { readonly kind: "none" };
 
 interface ArtifactsFacts {
+  readonly passiveExecution: DashboardPnlCycleHistory["passiveExecution"];
+  readonly deferredLimit: boolean;
+  readonly executedAt: unknown;
   readonly paperProtection: PaperPositionProtection | null;
   readonly productId: string | null;
   readonly marketPrice: number | null;
@@ -170,7 +177,7 @@ const parseFill = (value: unknown): FillFacts | null => {
   ) {
     return null;
   }
-  return { price: value.price, quantity: value.quantity, fee: value.fee };
+  return { price: value.price, quantity: value.quantity, fee: value.fee, executedAt: value.executedAt };
 };
 
 /**
@@ -289,9 +296,16 @@ const parseArtifacts = (raw: string): ArtifactsFacts | null => {
     }
   }
 
+  const { passiveExecution, execution } = parsed;
+  if (passiveExecution !== undefined && passiveExecution !== "IMMEDIATE" && passiveExecution !== "NEXT_PRIMARY_CLOSE") return null;
+  if (passiveExecution === "NEXT_PRIMARY_CLOSE" && isRecord(parsed.order) &&
+    parsed.order.type !== "MARKET" && parsed.order.type !== "LIMIT") return null;
   const paperProtection = normalizePaperPositionProtection(parsed.paperProtection);
   if (parsed.paperProtection !== undefined && parsed.paperProtection !== null && paperProtection === null) return null;
   return {
+    passiveExecution,
+    deferredLimit: passiveExecution === "NEXT_PRIMARY_CLOSE" && isRecord(parsed.order) && parsed.order.type === "LIMIT",
+    executedAt: isRecord(execution) && isRecord(execution.fill) ? execution.fill.executedAt : undefined,
     paperProtection,
     productId,
     marketPrice,
@@ -394,7 +408,7 @@ export const projectDashboardPnlHistory = (
   // Le repli sans identité n'est sûr que si toute la fenêtre est mono-produit.
   const products = new Set<string>();
   const entries = [];
-  for (const cycleRow of [...cycleRows].sort(compareCycles)) {
+  for (const cycleRow of cycleRows) {
     const invalidCycle = parseCycleRow(cycleRow);
     if (invalidCycle !== null) return failure(invalidCycle);
     const artifacts = parseArtifacts(cycleRow.artifactsJson);
@@ -413,10 +427,25 @@ export const projectDashboardPnlHistory = (
       explicitProductId = orderProduct;
     }
     if (explicitProductId !== null) products.add(explicitProductId);
-    entries.push({ cycleRow, artifacts, explicitProductId, orders });
+    const noFill = cycleRow.outcome === "ORDER_PENDING" || cycleRow.outcome === "ORDER_EXPIRED" ||
+      (cycleRow.outcome === "CANCELLED" && artifacts.passiveExecution === "NEXT_PRIMARY_CLOSE");
+    if (cycleRow.outcome === "ORDER_PENDING" && cycleRow.completedAt !== null) return failure("INVALID_CYCLE_ROW");
+    let executedAt: number | undefined;
+    if (artifacts.deferredLimit && cycleRow.outcome === "ORDER_CONFIRMED") {
+      if (!isSafeTime(artifacts.executedAt) || artifacts.executedAt <= cycleRow.triggeredAt ||
+        cycleRow.completedAt === null || artifacts.executedAt > cycleRow.completedAt) {
+        return failure("INVALID_ARTIFACTS_JSON");
+      }
+      executedAt = artifacts.executedAt;
+    }
+    entries.push({ cycleRow, artifacts, explicitProductId, orders, noFill, executedAt });
   }
 
-  for (const { cycleRow, artifacts, explicitProductId, orders } of entries) {
+  // À T+D le règlement précède la nouvelle décision, même si le commit est tardif.
+  entries.sort((a, b) =>
+    (a.executedAt ?? a.cycleRow.triggeredAt) - (b.executedAt ?? b.cycleRow.triggeredAt) ||
+    compareCycles(a.cycleRow, b.cycleRow));
+  for (const { cycleRow, artifacts, explicitProductId, orders, noFill, executedAt } of entries) {
     const productKey = explicitProductId ?? (products.size > 1 ? "__single__" : lastProductKey);
     if (explicitProductId !== null) {
       lastProductKey = explicitProductId;
@@ -441,6 +470,10 @@ export const projectDashboardPnlHistory = (
       const submission = parseSubmission(orderRow.executionJson);
       if (submission === null) return failure("INVALID_EXECUTION_JSON");
       if (submission.kind === "none") continue;
+      if (noFill || (executedAt !== undefined && (
+        submission.kind !== "trade" || submission.status !== "CONFIRMED" ||
+        submission.fill?.executedAt !== executedAt || trade !== null
+      ))) return failure("INVALID_EXECUTION_JSON");
       if (explicitProductId === null && products.size > 1) return failure("INVALID_ORDER_ROW");
       const status = submission.kind === "trade" ? submission.status : "NO_SELL_NEEDED";
       if (orderRow.status !== status) return failure("INVALID_EXECUTION_JSON");
@@ -481,8 +514,9 @@ export const projectDashboardPnlHistory = (
       if (submission.portfolio.positionQuantity === 0) protectionByProduct.delete(productKey);
     }
 
+    if (executedAt !== undefined && trade === null) return failure("INVALID_EXECUTION_JSON");
     const protectedPortfolio = carriedPortfolioByProduct.get(productKey);
-    if (artifacts.paperProtection !== null && protectedPortfolio !== undefined &&
+    if (!noFill && artifacts.paperProtection !== null && protectedPortfolio !== undefined &&
       artifacts.paperProtection.averagePrice === protectedPortfolio.averagePrice &&
       ((artifacts.paperProtection.side === "LONG" && protectedPortfolio.positionQuantity > 0) ||
         (artifacts.paperProtection.side === "SHORT" && protectedPortfolio.positionQuantity < 0))) {
@@ -536,7 +570,7 @@ export const projectDashboardPnlHistory = (
     const carriedMark = carriedMarkByProduct.get(productKey) ?? null;
     let valuation: PaperValuation | null = null;
     if (carriedPortfolio !== null) {
-      const asOf = cycleRow.completedAt ?? cycleRow.triggeredAt;
+      const asOf = executedAt ?? cycleRow.completedAt ?? cycleRow.triggeredAt;
       const projected = projectPaperValuation({
         cash: carriedPortfolio.cash,
         positionQuantity: carriedPortfolio.positionQuantity,
@@ -555,6 +589,8 @@ export const projectDashboardPnlHistory = (
 
     cyclesAscending.push({
       cycleId: cycleRow.cycleId,
+      ...(artifacts.passiveExecution === undefined ? {} : { passiveExecution: artifacts.passiveExecution }),
+      ...(executedAt === undefined ? {} : { executedAt }),
       triggeredAt: cycleRow.triggeredAt,
       completedAt: cycleRow.completedAt,
       outcome: cycleRow.outcome,

@@ -137,6 +137,22 @@ afterEach(() => {
 });
 
 describe("dashboard journey", () => {
+  it.each([ ["ORDER_PENDING", "Ordre en attente"], ["ORDER_EXPIRED", "Ordre expiré"] ])(
+    "PR5 — affiche %s sans annoncer un trade ni une absence de signal", async (outcome, label) => {
+      const gateway = createGateway({ loadState: async () => ({
+        ...stoppedAgent(), enabled: true, phase: "waiting",
+        configuration: { productId: "BTC-USD", timeframe: "FIVE_MINUTE", executionMode: "paper",
+          strategyIds: ["breakout"], intervalSeconds: 300, passiveExecution: "NEXT_PRIMARY_CLOSE" },
+        lastCycle: { cycleId: "previous", outcome: "ORDER_CONFIRMED", completedAt: 100, marketPrice: 100, signalCount: 1 },
+      }), loadCycles: async () => [{ cycleId: "parent", triggeredAt: 200, passiveExecution: "NEXT_PRIMARY_CLOSE",
+        completedAt: outcome === "ORDER_PENDING" ? null : 500, phase: "waiting", outcome }] });
+      render(<App gateways={gateways(gateway)} />);
+      await userEvent.click(screen.getByRole("button", { name: "Voir la démo" }));
+      await screen.findByRole("heading", { name: "Piloter la boucle" });
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+      expect(screen.queryByText("Trade exécuté")).toBeNull();
+    },
+  );
   it("exposes the locked access state before connecting", () => {
     render(<App gateways={gateways(createGateway())} />);
 

@@ -100,6 +100,8 @@ const outcomeClass = (outcome: string): string => {
 
 const outcomeLabel = (outcome: string): string => {
   if (outcome === "ORDER_CONFIRMED") return "Ordre exécuté";
+  if (outcome === "ORDER_PENDING") return "Ordre en attente";
+  if (outcome === "ORDER_EXPIRED") return "Ordre expiré";
   if (outcome === "NO_ACTION") return "Aucun signal";
   if (outcome === "RISK_REJECTED") return "Risque bloqué";
   if (outcome === "ORDER_REJECTED") return "Ordre rejeté";
@@ -160,6 +162,17 @@ const describeLatestDecision = (params: {
       explanation: `${rsiNote} Un signal validé par le module de risque vient d’être exécuté.`,
     };
   }
+  if (params.outcome === "ORDER_PENDING" || params.outcome === "ORDER_EXPIRED") {
+    const label = outcomeLabel(params.outcome);
+    return {
+      badge: label,
+      tone: "neutral",
+      headline: `${label} sur ${params.productId}${priceText}`,
+      explanation: params.outcome === "ORDER_PENDING"
+        ? "La limite est acceptée. Son exécution sera vérifiée à la clôture suivante."
+        : "La limite n’a pas été atteinte. Aucun échange ni frais pour cet ordre.",
+    };
+  }
   if (params.outcome === "RISK_REJECTED") {
     return {
       badge: "Protégé",
@@ -181,7 +194,7 @@ const describeLatestDecision = (params: {
       badge: "Cycle annulé",
       tone: "neutral",
       headline: `Cycle interrompu proprement sur ${params.productId}${priceText}`,
-      explanation: "Arrêt demandé pendant le cycle ; aucun ordre résiduel n’a été laissé ouvert.",
+      explanation: "Le cycle a été annulé. Aucun échange n’est comptabilisé pour cet ordre.",
     };
   }
   if (params.outcome === "FAILED") {
@@ -1074,9 +1087,16 @@ export function App({
     : activeProduct !== null
       ? activeProduct.cash
       : (agent?.portfolio.cash ?? 0);
-  const displayOutcome = activeProduct !== null
-    ? activeProduct.lastCycle?.outcome ?? null
-    : agent?.lastCycle?.outcome ?? null;
+  const lastCompleted = activeProduct !== null ? activeProduct.lastCycle : agent?.lastCycle;
+  // Le résumé mémoire ne contient que le dernier cycle terminé ; le parent
+  // en attente reste visible dans le journal SQLite, y compris en multi.
+  const latestJournal = cycles.find(c => c.productId === displayProductId || (!multiProduct && !c.productId));
+  const displayOutcome = latestJournal?.passiveExecution === "NEXT_PRIMARY_CLOSE" &&
+    (latestJournal.executedAt !== undefined || latestJournal.outcome === "ORDER_PENDING" ||
+      latestJournal.outcome === "ORDER_EXPIRED" || latestJournal.outcome === "CANCELLED") &&
+    (latestJournal.executedAt ?? latestJournal.triggeredAt) >= (lastCompleted?.completedAt ?? 0)
+    ? latestJournal.outcome
+    : lastCompleted?.outcome ?? null;
   const decisionSummary = describeLatestDecision({
     enabled: agent?.enabled ?? false,
     productId: displayProductId,
@@ -1125,7 +1145,7 @@ export function App({
               : c.cycleId.slice(-8);
         return {
           id: c.cycleId,
-          ts: compactDate.format(c.triggeredAt),
+          ts: compactDate.format(c.executedAt ?? c.triggeredAt),
           mod,
           modTone,
           msg,
@@ -1135,7 +1155,7 @@ export function App({
     }
     return cycles.slice(0, 5).map((c) => ({
       id: c.cycleId,
-      ts: compactDate.format(c.triggeredAt),
+      ts: compactDate.format(c.executedAt ?? c.triggeredAt),
       mod: c.outcome === "ORDER_CONFIRMED" ? "exec" : "loop",
       modTone: c.outcome === "ORDER_CONFIRMED" ? "coral" : "blue",
       msg: `${c.cycleId} → ${c.outcome} (${c.phase})`,
@@ -1675,6 +1695,8 @@ export function App({
                           {agent.configuration?.executionMode.toUpperCase() ?? "PAPER"}
                         </strong>{" "}
                         · {agent.configuration?.timeframe.replaceAll("_", " ") ?? "ONE MINUTE"}
+                        {agent.configuration?.passiveExecution === "NEXT_PRIMARY_CLOSE" && " · Limites à la clôture suivante"}
+                        {agent.configuration?.passiveExecution === "IMMEDIATE" && " · Limites immédiates"}
                       </span>
                       <span className="c-muted">
                         cadence <span className="c-coral">████</span> auto
@@ -2261,7 +2283,7 @@ export function App({
                                           </button>
                                         )}
                                       </td>
-                                      <td>{compactDate.format(cycle.triggeredAt)}</td>
+                                      <td>{compactDate.format(cycle.executedAt ?? cycle.triggeredAt)}</td>
                                       <td>
                                         {cycle.side === null ? (
                                           "—"
@@ -2539,7 +2561,7 @@ export function App({
                               <td>
                                 <code>{cycle.cycleId}</code>
                               </td>
-                              <td>{compactDate.format(cycle.triggeredAt)}</td>
+                              <td>{compactDate.format(cycle.executedAt ?? cycle.triggeredAt)}</td>
                               <td>
                                 <span className={`outcome ${outcomeClass(cycle.outcome)}`}>
                                   {cycle.outcome}

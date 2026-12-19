@@ -80,6 +80,60 @@ const confirmedSubmission = (
   ...(protectiveOrderId === undefined ? {} : { protectiveOrderId }),
 });
 
+describe("PR5 — lectures des limites différées", () => {
+  const executedAt = t0 + 301_000;
+  const passiveExecution = "NEXT_PRIMARY_CLOSE";
+  const order = { ...buyIntent(1), type: "LIMIT", limitPrice: 100 };
+  const fill = { price: 100, quantity: 1, fee: 1, executedAt };
+  const submission = confirmedSubmission({ cash: 899, positionQuantity: 1, averagePrice: 100 }, fill);
+  const parent = {
+    ...cycleRow("parent", t0 + 2_000, {
+      ...market(101), order, passiveExecution, execution: submission, ...buyPlan(90, 110),
+    }),
+    completedAt: executedAt + 60_000,
+  };
+  const confirmed = orderRow("buy", "parent", submission);
+
+  it("applique le fill à T+D, après un réveil intermédiaire et avant la décision simultanée", () => {
+    const before = { ...cycleRow("before", t0 + 100_000, market(105)), outcome: "NO_ACTION" };
+    const after = { ...cycleRow("after", executedAt, market(102)), outcome: "NO_ACTION" };
+    const result = projectDashboardPnlHistory([after, parent, before], [confirmed], 3);
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.cycles).toMatchObject([
+      { cycleId: "after", valuation: { equity: 1001 } },
+      { cycleId: "parent", passiveExecution, triggeredAt: parent.triggeredAt, completedAt: parent.completedAt,
+        executedAt, valuation: { asOf: executedAt }, fee: 1, side: "BUY" },
+      { cycleId: "before", valuation: null },
+    ]);
+    expect(result.value.equityCurve.map(point => point.t)).toEqual([executedAt, after.completedAt]);
+    expect(result.value.protection?.stopLossPrice).toBe(90);
+  });
+
+  it.each(["ORDER_PENDING", "ORDER_EXPIRED", "CANCELLED"])("%s ne crée ni débit, ni fill, ni protection", outcome => {
+    const row = { ...parent, outcome, completedAt: outcome === "ORDER_PENDING" ? null : parent.completedAt,
+      artifactsJson: JSON.stringify({ ...market(101), order, passiveExecution, ...buyPlan(90, 110) }) };
+    const result = projectDashboardPnlHistory([row], [{ ...confirmed, status: outcome.replace("ORDER_", ""), executionJson: null }], 1);
+    expect(result).toMatchObject({ ok: true, value: { openPosition: null, protection: null, equityCurve: [],
+      cycles: [{ passiveExecution, outcome, completedAt: row.completedAt, side: null, fee: null, realizedPnl: null }] } });
+    expect(projectDashboardPnlHistory([row], [confirmed], 1)).toMatchObject({ ok: false, error: { code: "INVALID_EXECUTION_JSON" } });
+  });
+
+  it("refuse un règlement sans preuve horaire concordante dans le journal", () => {
+    const wrong = orderRow("buy", "parent", { ...submission, fill: { ...fill, executedAt: parent.triggeredAt } });
+    expect(projectDashboardPnlHistory([parent], [wrong], 1)).toMatchObject({ ok: false, error: { code: "INVALID_EXECUTION_JSON" } });
+    const missing = { ...parent, artifactsJson: JSON.stringify({ order, passiveExecution }) };
+    expect(projectDashboardPnlHistory([missing], [confirmed], 1)).toMatchObject({ ok: false, error: { code: "INVALID_ARTIFACTS_JSON" } });
+  });
+
+  it("conserve l’horloge historique pour MARKET même dans une campagne différée", () => {
+    const row = { ...parent, artifactsJson: JSON.stringify({ ...market(101), order: buyIntent(1), passiveExecution }) };
+    const result = projectDashboardPnlHistory([row], [confirmed], 1);
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.cycles[0]).not.toHaveProperty("executedAt");
+    expect(result.value.equityCurve[0]?.t).toBe(row.completedAt);
+  });
+});
+
 describe("projectDashboardPnlHistory", () => {
   it("projects an empty window as an empty read-only projection", () => {
     const result = projectDashboardPnlHistory([], [], 30);
