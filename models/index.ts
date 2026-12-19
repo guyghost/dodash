@@ -420,6 +420,7 @@ export type {
 	PortfolioWorkflowErrorCode,
 } from "./multi-product-portfolio.machine.js";
 export { multiProductPortfolioMachine } from "./multi-product-portfolio.machine.js";
+export { openP7PaperDay, resolveP7PaperLimits, type P7PaperDay } from "./p7-paper-limits.js";
 export {
 	assessP7ExecutionRobustness,
 	P7_EXECUTION_SCENARIOS,
