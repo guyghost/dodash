@@ -221,6 +221,7 @@ export type {
 	PaperDailyRiskState,
 } from "./daily-risk.js";
 export { resolveDailyRiskWindow, resolvePaperDailyRisk } from "./daily-risk.js";
+export { resolvePaperReplayDailyRisk, type ReplayDailyRiskMode, type ReplayDailyRiskPhase } from "./paper-replay-daily-risk.js";
 export type {
 	DashboardPnlCycleHistory,
 	DashboardPnlCycleRow,
@@ -751,6 +752,10 @@ export {
 	projectPaperAuditExport,
 	reducePaperCycleEvidence,
 } from "./paper-cycle-evidence.js";
+export type * from "./paper-replay-parity.types.js";
+export { comparePaperReplayParity } from "./paper-replay-parity.js";
+export { resolvePaperMarketExecution, type PaperMarketMode } from "./paper-market-execution.js";
+export { resolvePassiveProtectionAnchor, type PassiveProtectionMode } from "./paper-passive-protection.js";
 export { resolvePassiveOrder } from "./paper-passive-order.js";
 export type {
 	PassiveObservation,

@@ -1,0 +1,40 @@
+# P0.5 — Parité séquentielle paper / backtest (PP6)
+
+Statut : normatif (2026-12-19). Diagnostic local en lecture seule des campagnes. Référence : [PP6 et PR5](paper-passive-order.md), [EA2](paper-execution-audit.md), [INV-P1 et INV-P2](multi-product-portfolio.md). Ce modèle ne modifie aucune règle d’exécution et ne vaut pas autorisation d’activation.
+
+## Constat
+
+Le [jeu Hyperliquid 5 min](../docs/analysis/evidence-paper-optimization-2026-12-15/candles-5m.json) a pour SHA-256 `f6cf5d65d563e21c216b51777fd36173b0bfc10ad8b2ddda7af23286f34e18cc` ([manifeste](../docs/analysis/evidence-paper-optimization-2026-12-15/datasets-manifest.json)). Du 28 novembre au 15 décembre UTC, les quatre séries BTC, ETH, SOL, XRP ont chacune 4 999 débuts alignés, espacés de 300 000 ms. Les 200 premières bougies servent à l’échauffement ; restent 4 799 clôtures par produit, soit 19 196 observations attendues par moteur. Le [résumé A0_5M_LIVE](../docs/analysis/evidence-paper-optimization-2026-12-15/summary.json) rapporte 205 limites exécutées, 13 expirées et 22 annulées **en backtest seul**. Ce n’est pas une trace de l’agent.
+
+Trois différences à isoler avant toute conclusion :
+
+1. Pour MARKET, [l’interpréteur](../apps/agent/src/interpreter.ts) utilise le dernier close et le broker agent `triggeredAt`. Le [rejeu](../packages/backtest/src/replay.ts) utilise l’open et le début de la bougie suivante. Sur les index i=200…4 997 inclus, 14 675 des 19 192 couples `(close[i], open[i+1])` diffèrent (76,46 %). P95 absolu 4,59 points de base, maximum 14,34, calcul `10 000 × abs(open[i+1]/close[i] − 1)`, rang supérieur. Ce sont des transitions de prix, pas des ordres ni un manque à gagner.
+2. À l’ouverture d’une position passive, [le registre](../apps/agent/src/passive-store.ts) passe la bougie de règlement, le rejeu une bougie ancrée au prix du fill. [La protection](paper-position-protection.ts) lit le dernier close même quand les mèches sont exclues. Mesurer l’extrême et le stop immédiatement après règlement puis après actualisation, sans préjuger de l’écart final.
+3. [Le rejeu multi historique](../packages/backtest/src/multi-product-replay.ts) partage le cash et applique les permissions spot à l’ouverture. Il ne représente pas quatre poches paper signées avec réservations. Ne pas changer sa sémantique et ne pas assimiler une somme de replays indépendants à une validation du risque consolidé.
+
+## Résolution pure
+
+```ts
+declare function comparePaperReplayParity(input: PaperReplayParityInput): PaperReplayParityReport
+```
+
+Projection déterministe de deux traces et du manifeste attendu. Pas de nouvelle machine de trading : les transitions restent celles des acteurs XState existants. La coquille locale lit le fichier figé, vérifie son empreinte, pilote les deux moteurs séparément et écrit un rapport JSON sans jetons, données réseau ni état distant. Les données de sortie ne sont jamais réinjectées dans l’autre moteur.
+
+- **P0.5a, par produit** : même configuration économique [A0_5M_LIVE](paper-optimization-campaign.md), 10 000 USD à plat par poche, short autorisé, coûts maker/taker/slippage 1/6/2 bps, `NEXT_PRIMARY_CLOSE`, leader BTC sur le même créneau. Harmoniser explicitement historique glissant de 200 bougies, indicateurs précédents, stratégies, risque et sources exogènes ; aucune IA en ligne. Le préchauffage ne doit générer aucun ordre. Horloge UTC virtuelle, réveil nominal T+1 ms, source locale ne livrant que les bougies closes à cet instant. Rejouer le vrai interpréteur agent avec SQLite temporaire et `replayBacktest`, sans injecter les intentions ni appeler deux fois le même adaptateur. Instrumentation du rejeu facultative et neutre hors diagnostic.
+- **P0.5b, portefeuille** : mêmes entrées en ordre BTC, ETH, SOL, XRP, quatre poches autonomes, mêmes plafonds consolidés explicités dans le manifeste. Face à l’agent multi, un adaptateur de rejeu doit avancer chaque poche d’un créneau, avec garde consolidée avant admission, contributions réévaluées et décisions propres. Observer les réservations réellement appliquées, pas seulement une exposition théorique recalculée après coup. Faute de ce chemin, statut `UNSUPPORTED_PORTFOLIO`, PP6 non validé. Une correction des règles des moteurs requiert une revue distincte.
+
+## Invariants
+
+1. **PA1 — Entrées.** Comparer version de chaque moteur, convention et empreintes du flux et des paramètres économiques (hors identités techniques). Vérifier grille, OHLCV, fenêtre et capital initial avant exécution. Configuration incompatible, donnée manquante, ambiguë, future ou non finie : ne pas fabriquer une égalité. Une mutation du futur ne modifie pas le préfixe déjà observable.
+2. **PA2 — Identité.** Une ligne par produit et clôture T, même sans décision. Phases ordonnées `SETTLEMENT`, `DECISION`, `ADMISSION`, `BOOK`. Rattacher chaque issue au parent par produit, clôture de décision et rang, y compris la réduction après stop. Les identifiants techniques peuvent différer ; vérifier leur unicité et leurs liens dans chaque moteur. Distinguer T, temps effectif, réveil et commit. Ne pas décaler artificiellement un MARKET pour masquer son écart. Sans bougie suivante, la limite reste en attente et réservée ; aucun fill ni liquidation forcée.
+3. **PA3 — Comparaison.** Confronter signaux, sens, type, quantité, limite, motifs de refus/expiration/annulation, réserve, échéance, exécution, prix de référence et net, frais, position, prix moyen, cash, equity à marque commune, PnL net réalisé et UTC, délai de réentrée, extrême, stop et take profit. Comparer aussi exposition et plafonds consolidés en P0.5b. Égalité exacte des codes et des heures économiques en ms ; tolérance absolue 1e−9 sur les quantités, 1e−8 sur les prix et montants USD, sans arrondi préalable. Valeur indisponible ≠ zéro ; absence légitime explicite uniquement. Les heures de sauvegarde sont informatives, jamais substituées à l’heure du fill.
+4. **PA4 — Diagnostic.** Codes fermés `INPUT`, `COVERAGE`, `SIGNAL`, `ORDER`, `RISK`, `RESERVATION`, `SETTLEMENT`, `MARKET_REFERENCE`, `EXECUTION_TIME`, `COST`, `PROTECTION`, `BOOK`, `RECOVERY`, `UNSUPPORTED_PORTFOLIO`. Rapporter première divergence par produit et globale, phase, valeurs et écarts, compteurs par code, couverture, soldes et PnL finaux. Distinguer écarts apparus après la première divergence sans leur attribuer une cause non démontrée. Continuer chaque trajectoire sans resynchroniser les livres. Un écart expliqué reste un écart.
+5. **PA5 — Verdict.** Par périmètre : `INCOMPLETE` si prérequis ou couverture manquent, sinon `DIVERGENT` si au moins un écart, sinon `MATCH`. Conserver les écarts déjà établis même en cas d’incomplétude. PP6 exige les deux périmètres complets, concordants, les scénarios ciblés et la reprise identique à l’exécution continue. Jamais de passage automatique à une autre campagne, de changement de risque, de déploiement ou de commande d’agent.
+
+## Vérification requise
+
+- **V1 / PA1** : manifeste et 19 196 clés, mutation future, trous, doublons, OHLC invalide, paramètres ou convention incompatibles, échauffement sans trade.
+- **V2 / PA2** : non-contact, gap favorable, double contact long/short, protection BTC, dernière limite sans suite, réveil tardif et passage de minuit. Distinguer attente, refus, annulation et expiration.
+- **V3 / PA3** : MARKET avec et sans écart open/close, coût maker/taker, ancre au fill contre close, tolérances aux frontières, écart intermédiaire malgré un même PnL final.
+- **V4 / PA4** : deux produits en concurrence au plafond puis au-dessus, réduction sans inversion, plafond journalier, refus motivé, dérive en cascade et première divergence stable. Un rejeu indépendant ou à cash partagé ne valide pas le consolidé.
+- **V5 / PA5** : panne après admission et après commit avant réhydratation, aucune double exécution ; deux passages reproductibles, absence de trace et zéro ordre non probants sans scénarios. Vérifier la non-régression du rejeu sans instrumentation et des campagnes historiques. Publier le rapport local avec commandes, versions, empreintes et limites.
