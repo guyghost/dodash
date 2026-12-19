@@ -1,0 +1,533 @@
+{
+  "scope": "DESCRIPTIVE_ONLY",
+  "reference": {
+    "scope": "PORTFOLIO",
+    "priorStop": {
+      "agent": "STOP_FIRST",
+      "replay": "STOP_FIRST"
+    },
+    "dailyRisk": {
+      "agent": "PREVIOUS_MARK",
+      "replay": "PREVIOUS_MARK"
+    },
+    "passiveAnchor": {
+      "agent": "SETTLEMENT_CLOSE",
+      "replay": "SETTLEMENT_CLOSE"
+    },
+    "market": {
+      "agent": "PAPER_WAKE",
+      "replay": "PAPER_WAKE",
+      "wakeOffsetMs": 1
+    },
+    "products": [
+      "BTC-USD",
+      "ETH-USD",
+      "SOL-USD",
+      "XRP-USD"
+    ],
+    "firstClose": 1795901700000,
+    "count": 4799,
+    "intervalMs": 300000,
+    "initialCapital": 10000,
+    "datasetHash": "f6cf5d65d563e21c216b51777fd36173b0bfc10ad8b2ddda7af23286f34e18cc",
+    "configHash": "ec81c280e8ad4c7844cb7387c76299a5159043bb41475227e95114f561193d04",
+    "convention": "NEXT_PRIMARY_CLOSE",
+    "portfolioRisk": {
+      "maxGrossExposure": 20000,
+      "maxDailyLoss": 1000
+    }
+  },
+  "versions": {
+    "agent": "d31cb7dd68a5bf22b0907d28889829bd5cac26de61ec6830d911484dd64a50cd",
+    "replay": "19c662048dda6d4be2d2eee7a143a0d9ea03197a9da21ed989d30aaaab4f6b37",
+    "analysis": "3b4aa64bfb098d821b3591c23c887f574af17ac93c8697b7649ae05c9d2ef25d"
+  },
+  "firstChangedDecision": {
+    "closeAt": 1796157600000,
+    "productId": "ETH-USD",
+    "before": {
+      "order": {
+        "clientOrderId": "397909b7-449f-5b93-a072-377d56892487",
+        "type": "LIMIT",
+        "side": "SELL",
+        "quantity": 0.3391517054610151,
+        "limitPrice": 1683.9
+      },
+      "admission": "APPROVED",
+      "rejection": null
+    },
+    "after": {
+      "order": null,
+      "admission": "NO_ACTION",
+      "rejection": null
+    }
+  },
+  "arms": {
+    "OFF": {
+      "ids": [
+        "breakout",
+        "ema-cross",
+        "rsi-reversion"
+      ],
+      "configHash": "ec81c280e8ad4c7844cb7387c76299a5159043bb41475227e95114f561193d04",
+      "traceHashes": {
+        "agent": "9e187dc36a005ef6f021c31878c729dc1980713fdd285cd339f57b51f8538204",
+        "replay": "a7b713a547fa23cb3ae2c3ce3bb71eb901a6a010c293fab514095f74b001fdbe"
+      },
+      "parity": "MATCH",
+      "compared": 19196,
+      "orders": {
+        "orders": 359,
+        "rejected": 0,
+        "filled": 324,
+        "expired": 13,
+        "cancelled": 22,
+        "marketFills": 121,
+        "fees": 56.12567067695959,
+        "cash": 40068.2096656432,
+        "equity": 40068.2096656432,
+        "pnl": 68.20966564320042,
+        "realizedPnl": 68.20966564319485
+      },
+      "portfolio": {
+        "capital": 40000,
+        "pnl": 68.20966564319679,
+        "totalReturn": 0.0017052416410799198,
+        "realized": 68.20966564319488,
+        "unrealized": 0,
+        "fees": 56.12567067695954,
+        "closed": 162,
+        "wins": 92,
+        "winRate": 0.5679012345679012,
+        "expectancy": 0.4210473187851653,
+        "profitFactor": 1.2466169496380726,
+        "maxDrawdown": 0.0018037726285676792,
+        "turnover": 5.04073826680283,
+        "meanGrossExposure": 0.004696407956725022,
+        "limits": {
+          "filled": 203,
+          "expired": 13,
+          "cancelled": 22,
+          "fillRate": 0.8529411764705882,
+          "expiryRate": 0.0546218487394958,
+          "cancelRate": 0.09243697478991597
+        },
+        "sharpe": {
+          "ok": true,
+          "convention": {
+            "kind": "CALENDAR_365",
+            "intervalMs": 300000
+          },
+          "sharpe": 4.521974085128169,
+          "periodsPerYear": 105120,
+          "observations": 4799
+        },
+        "buyHoldPnl": -7700.7404345302675
+      },
+      "byProduct": {
+        "BTC-USD": {
+          "capital": 10000,
+          "pnl": 9.203792087206239,
+          "totalReturn": 0.0009203792087206238,
+          "realized": 9.203792087201355,
+          "unrealized": 0,
+          "fees": 16.943882813782125,
+          "closed": 47,
+          "wins": 25,
+          "winRate": 0.5319148936170213,
+          "expectancy": 0.19582536355757954,
+          "profitFactor": 1.1102302631324628,
+          "maxDrawdown": 0.003925835288030588,
+          "turnover": 5.895854453362056,
+          "meanGrossExposure": 0.0059387418964522536,
+          "limits": {
+            "filled": 56,
+            "expired": 2,
+            "cancelled": 7,
+            "fillRate": 0.8615384615384616,
+            "expiryRate": 0.03076923076923077,
+            "cancelRate": 0.1076923076923077
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": 1.3151992690994163,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -2286.077580731125
+        },
+        "ETH-USD": {
+          "capital": 10000,
+          "pnl": 13.333130431736208,
+          "totalReturn": 0.0013333130431736207,
+          "realized": 13.333130431733395,
+          "unrealized": 0,
+          "fees": 17.046690611174473,
+          "closed": 48,
+          "wins": 29,
+          "winRate": 0.6041666666666666,
+          "expectancy": 0.277773550661171,
+          "profitFactor": 1.186669621015522,
+          "maxDrawdown": 0.003552595073692988,
+          "turnover": 6.023071499567229,
+          "meanGrossExposure": 0.006435854993015525,
+          "limits": {
+            "filled": 60,
+            "expired": 3,
+            "cancelled": 7,
+            "fillRate": 0.8571428571428571,
+            "expiryRate": 0.04285714285714286,
+            "cancelRate": 0.1
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": 2.224285152987507,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -1484.7356271993228
+        },
+        "SOL-USD": {
+          "capital": 10000,
+          "pnl": 23.445300877552654,
+          "totalReturn": 0.0023445300877552653,
+          "realized": 23.445300877552015,
+          "unrealized": 0,
+          "fees": 11.414133920450762,
+          "closed": 36,
+          "wins": 22,
+          "winRate": 0.6111111111111112,
+          "expectancy": 0.6512583577097959,
+          "profitFactor": 1.3896058804404856,
+          "maxDrawdown": 0.0017161818279790575,
+          "turnover": 4.319638312331212,
+          "meanGrossExposure": 0.003265936244391615,
+          "limits": {
+            "filled": 47,
+            "expired": 2,
+            "cancelled": 3,
+            "fillRate": 0.9038461538461539,
+            "expiryRate": 0.038461538461538464,
+            "cancelRate": 0.057692307692307696
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": 3.8976050909438467,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -1999.114553278818
+        },
+        "XRP-USD": {
+          "capital": 10000,
+          "pnl": 22.227442246705323,
+          "totalReturn": 0.002222744224670532,
+          "realized": 22.227442246708087,
+          "unrealized": 0,
+          "fees": 10.720963331552227,
+          "closed": 31,
+          "wins": 16,
+          "winRate": 0.5161290322580645,
+          "expectancy": 0.7170142660227523,
+          "profitFactor": 1.3615273996089876,
+          "maxDrawdown": 0.0020405389222462045,
+          "turnover": 3.924388801950807,
+          "meanGrossExposure": 0.003145098693040686,
+          "limits": {
+            "filled": 40,
+            "expired": 6,
+            "cancelled": 5,
+            "fillRate": 0.7843137254901961,
+            "expiryRate": 0.11764705882352941,
+            "cancelRate": 0.09803921568627451
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": 3.3001835222982807,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -1930.8126733210017
+        }
+      },
+      "repeated": {
+        "agent": "9e187dc36a005ef6f021c31878c729dc1980713fdd285cd339f57b51f8538204",
+        "replay": "a7b713a547fa23cb3ae2c3ce3bb71eb901a6a010c293fab514095f74b001fdbe"
+      },
+      "skipped": {
+        "total": 0,
+        "counts": {
+          "BTC-USD": {
+            "BUY": 0,
+            "SELL": 0
+          },
+          "ETH-USD": {
+            "BUY": 0,
+            "SELL": 0
+          },
+          "SOL-USD": {
+            "BUY": 0,
+            "SELL": 0
+          },
+          "XRP-USD": {
+            "BUY": 0,
+            "SELL": 0
+          }
+        },
+        "first": null,
+        "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "DIRECTIONAL": {
+      "ids": [
+        "breakout",
+        "ema-cross",
+        "rsi-reversion"
+      ],
+      "configHash": "25d210d3f146e819eeed7bf3f769fb895b5cd21737c9fd8ebec4752088896ef5",
+      "traceHashes": {
+        "agent": "f313ebb9b045fa4217a51903987fc852c09aacc4c876810dd77af086931c7762",
+        "replay": "3e59f705f3ab6e173d4303814db6c1b9094c9eb1bd39bff4c518c43b7ac60a3a"
+      },
+      "parity": "MATCH",
+      "compared": 19196,
+      "orders": {
+        "orders": 346,
+        "rejected": 0,
+        "filled": 312,
+        "expired": 13,
+        "cancelled": 21,
+        "marketFills": 118,
+        "fees": 54.12318577017408,
+        "cash": 40050.118341203735,
+        "equity": 40050.118341203735,
+        "pnl": 50.118341203738964,
+        "realizedPnl": 50.11834120373791
+      },
+      "portfolio": {
+        "capital": 40000,
+        "pnl": 50.118341203735326,
+        "totalReturn": 0.0012529585300933832,
+        "realized": 50.1183412037379,
+        "unrealized": 0,
+        "fees": 54.123185770174054,
+        "closed": 156,
+        "wins": 88,
+        "winRate": 0.5641025641025641,
+        "expectancy": 0.32127141797266234,
+        "profitFactor": 1.184766342405993,
+        "maxDrawdown": 0.0017616613264274106,
+        "turnover": 4.8207009987514615,
+        "meanGrossExposure": 0.004492269797498534,
+        "limits": {
+          "filled": 194,
+          "expired": 13,
+          "cancelled": 21,
+          "fillRate": 0.8508771929824561,
+          "expiryRate": 0.05701754385964912,
+          "cancelRate": 0.09210526315789473
+        },
+        "sharpe": {
+          "ok": true,
+          "convention": {
+            "kind": "CALENDAR_365",
+            "intervalMs": 300000
+          },
+          "sharpe": 3.3792450960296647,
+          "periodsPerYear": 105120,
+          "observations": 4799
+        },
+        "buyHoldPnl": -7700.7404345302675
+      },
+      "byProduct": {
+        "BTC-USD": {
+          "capital": 10000,
+          "pnl": 4.011614594641287,
+          "totalReturn": 0.0004011614594641287,
+          "realized": 4.01161459463323,
+          "unrealized": 0,
+          "fees": 16.25760833682532,
+          "closed": 46,
+          "wins": 24,
+          "winRate": 0.5217391304347826,
+          "expectancy": 0.0872090129269845,
+          "profitFactor": 1.0480455586309219,
+          "maxDrawdown": 0.004283913146993723,
+          "turnover": 5.6999400442988435,
+          "meanGrossExposure": 0.005725727291314097,
+          "limits": {
+            "filled": 55,
+            "expired": 2,
+            "cancelled": 7,
+            "fillRate": 0.859375,
+            "expiryRate": 0.03125,
+            "cancelRate": 0.109375
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": 0.5825104651185162,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -2286.077580731125
+        },
+        "ETH-USD": {
+          "capital": 10000,
+          "pnl": 3.6845932674987125,
+          "totalReturn": 0.00036845932674987126,
+          "realized": 3.684593267499234,
+          "unrealized": 0,
+          "fees": 16.403522581378592,
+          "closed": 45,
+          "wins": 27,
+          "winRate": 0.6,
+          "expectancy": 0.08187985038886028,
+          "profitFactor": 1.0530137575176157,
+          "maxDrawdown": 0.0033655402018951674,
+          "turnover": 5.677015985382076,
+          "meanGrossExposure": 0.006004306865121839,
+          "limits": {
+            "filled": 55,
+            "expired": 3,
+            "cancelled": 6,
+            "fillRate": 0.859375,
+            "expiryRate": 0.046875,
+            "cancelRate": 0.09375
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": 0.6515595626847283,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -1484.7356271993228
+        },
+        "SOL-USD": {
+          "capital": 10000,
+          "pnl": 17.161425024751225,
+          "totalReturn": 0.0017161425024751224,
+          "realized": 17.161425024755,
+          "unrealized": 0,
+          "fees": 11.208966085961498,
+          "closed": 35,
+          "wins": 21,
+          "winRate": 0.6,
+          "expectancy": 0.4903264292786064,
+          "profitFactor": 1.2851954173325466,
+          "maxDrawdown": 0.0017869183650195408,
+          "turnover": 4.114891966793436,
+          "meanGrossExposure": 0.003196948021564836,
+          "limits": {
+            "filled": 45,
+            "expired": 2,
+            "cancelled": 3,
+            "fillRate": 0.9,
+            "expiryRate": 0.04,
+            "cancelRate": 0.06
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": 2.8895497295055095,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -1999.114553278818
+        },
+        "XRP-USD": {
+          "capital": 10000,
+          "pnl": 25.26070831684774,
+          "totalReturn": 0.002526070831684774,
+          "realized": 25.260708316850444,
+          "unrealized": 0,
+          "fees": 10.253088766008672,
+          "closed": 30,
+          "wins": 16,
+          "winRate": 0.5333333333333333,
+          "expectancy": 0.8420236105615914,
+          "profitFactor": 1.4349322427294908,
+          "maxDrawdown": 0.0020405389222462045,
+          "turnover": 3.79095599853148,
+          "meanGrossExposure": 0.0030420970119933496,
+          "limits": {
+            "filled": 39,
+            "expired": 6,
+            "cancelled": 5,
+            "fillRate": 0.78,
+            "expiryRate": 0.12,
+            "cancelRate": 0.1
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": 3.7796880731802336,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -1930.8126733210017
+        }
+      },
+      "repeated": {
+        "agent": "f313ebb9b045fa4217a51903987fc852c09aacc4c876810dd77af086931c7762",
+        "replay": "3e59f705f3ab6e173d4303814db6c1b9094c9eb1bd39bff4c518c43b7ac60a3a"
+      },
+      "skipped": {
+        "total": 11,
+        "counts": {
+          "BTC-USD": {
+            "BUY": 1,
+            "SELL": 2
+          },
+          "ETH-USD": {
+            "BUY": 1,
+            "SELL": 2
+          },
+          "SOL-USD": {
+            "BUY": 1,
+            "SELL": 1
+          },
+          "XRP-USD": {
+            "BUY": 1,
+            "SELL": 2
+          }
+        },
+        "first": {
+          "productId": "ETH-USD",
+          "closeAt": 1796157600000,
+          "side": "SELL"
+        },
+        "hash": "3d7e8eb4f7d3c7c9859d036f3e20b326cf4a39fd9fbf9733b5d73c97e56b4741"
+      }
+    }
+  }
+}
