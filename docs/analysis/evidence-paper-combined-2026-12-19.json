@@ -1,0 +1,1400 @@
+{
+  "scope": "DESCRIPTIVE_ONLY",
+  "reference": {
+    "scope": "PORTFOLIO",
+    "priorStop": {
+      "agent": "STOP_FIRST",
+      "replay": "STOP_FIRST"
+    },
+    "dailyRisk": {
+      "agent": "PREVIOUS_MARK",
+      "replay": "PREVIOUS_MARK"
+    },
+    "passiveAnchor": {
+      "agent": "SETTLEMENT_CLOSE",
+      "replay": "SETTLEMENT_CLOSE"
+    },
+    "market": {
+      "agent": "PAPER_WAKE",
+      "replay": "PAPER_WAKE",
+      "wakeOffsetMs": 1
+    },
+    "products": [
+      "BTC-USD",
+      "ETH-USD",
+      "SOL-USD",
+      "XRP-USD"
+    ],
+    "firstClose": 1795901700000,
+    "count": 4799,
+    "intervalMs": 300000,
+    "initialCapital": 10000,
+    "datasetHash": "f6cf5d65d563e21c216b51777fd36173b0bfc10ad8b2ddda7af23286f34e18cc",
+    "configHash": "ec81c280e8ad4c7844cb7387c76299a5159043bb41475227e95114f561193d04",
+    "convention": "NEXT_PRIMARY_CLOSE",
+    "portfolioRisk": {
+      "maxGrossExposure": 20000,
+      "maxDailyLoss": 1000
+    }
+  },
+  "versions": {
+    "agent": "d389d4f97de2c686cfd8c82a25a410fcdb42a9c3265d81215a0de5f18425e4d5",
+    "replay": "785d6e0051ddeb530ed59571a6845f2b9a12e8a0aebd0bd67d2e896df03167a9",
+    "analysis": "badb0b7a0d888a91cf9e0742afd5e062e53efd92882aa44ed5204ade60f8df9c"
+  },
+  "arms": {
+    "NO_SOLO_BREAKOUT_SHORT": {
+      "ids": [
+        "breakout",
+        "ema-cross",
+        "rsi-reversion"
+      ],
+      "configHash": "fedb8229ceb9047b5ef172635faf8a028fde51e6d6087cdcf9315dd44cd5edfd",
+      "traceHashes": {
+        "agent": "867d6e1dfdf5ef2765e69e442fbb16269c93124c79e16ff45ac7ff29a810cbd4",
+        "replay": "53ff697de7676c59d8cd299c3093a9fcc4c1ea65df221787236cf87fdb024bc8"
+      },
+      "parity": "MATCH",
+      "compared": 19196,
+      "orders": {
+        "orders": 258,
+        "rejected": 0,
+        "filled": 232,
+        "expired": 11,
+        "cancelled": 15,
+        "marketFills": 87,
+        "fees": 38.39205797351837,
+        "cash": 40097.00252559013,
+        "equity": 40097.00252559013,
+        "pnl": 97.0025255901237,
+        "realizedPnl": 97.00252559011949
+      },
+      "portfolio": {
+        "capital": 40000,
+        "pnl": 97.00252559012733,
+        "totalReturn": 0.0024250631397531833,
+        "realized": 97.00252559011953,
+        "unrealized": 0,
+        "fees": 38.39205797351841,
+        "closed": 116,
+        "wins": 71,
+        "winRate": 0.6120689655172413,
+        "expectancy": 0.836228668880408,
+        "profitFactor": 1.622960540369629,
+        "maxDrawdown": 0.0015011073748536496,
+        "turnover": 3.430135798272018,
+        "meanGrossExposure": 0.00354166957268692,
+        "limits": {
+          "filled": 145,
+          "expired": 11,
+          "cancelled": 15,
+          "fillRate": 0.847953216374269,
+          "expiryRate": 0.06432748538011696,
+          "cancelRate": 0.08771929824561403
+        },
+        "sharpe": {
+          "ok": true,
+          "convention": {
+            "kind": "CALENDAR_365",
+            "intervalMs": 300000
+          },
+          "sharpe": 7.4255907506932335,
+          "periodsPerYear": 105120,
+          "observations": 4799
+        },
+        "buyHoldPnl": -7700.7404345302675
+      },
+      "byProduct": {
+        "BTC-USD": {
+          "capital": 10000,
+          "pnl": -1.396537843562328,
+          "totalReturn": -0.0001396537843562328,
+          "realized": -1.3965378435658344,
+          "unrealized": 0,
+          "fees": 11.921813084631768,
+          "closed": 31,
+          "wins": 16,
+          "winRate": 0.5161290322580645,
+          "expectancy": -0.045049607856849284,
+          "profitFactor": 0.9738376348400579,
+          "maxDrawdown": 0.003181927513169591,
+          "turnover": 3.752713445612089,
+          "meanGrossExposure": 0.0046794263910118275,
+          "limits": {
+            "filled": 34,
+            "expired": 2,
+            "cancelled": 4,
+            "fillRate": 0.85,
+            "expiryRate": 0.05,
+            "cancelRate": 0.1
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": -0.23417655060461703,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -2286.077580731125
+        },
+        "ETH-USD": {
+          "capital": 10000,
+          "pnl": 35.66712640888909,
+          "totalReturn": 0.003566712640888909,
+          "realized": 35.66712640888568,
+          "unrealized": 0,
+          "fees": 11.697038488529222,
+          "closed": 35,
+          "wins": 24,
+          "winRate": 0.6857142857142857,
+          "expectancy": 1.0190607545396884,
+          "profitFactor": 2.1393100659713746,
+          "maxDrawdown": 0.001430797359487923,
+          "turnover": 4.2169902606418095,
+          "meanGrossExposure": 0.0047154047472999045,
+          "limits": {
+            "filled": 44,
+            "expired": 2,
+            "cancelled": 5,
+            "fillRate": 0.8627450980392157,
+            "expiryRate": 0.0392156862745098,
+            "cancelRate": 0.09803921568627451
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": 6.930755424368401,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -1484.7356271993228
+        },
+        "SOL-USD": {
+          "capital": 10000,
+          "pnl": 36.888870054815925,
+          "totalReturn": 0.0036888870054815927,
+          "realized": 36.888870054814106,
+          "unrealized": 0,
+          "fees": 8.122572773055753,
+          "closed": 28,
+          "wins": 19,
+          "winRate": 0.6785714285714286,
+          "expectancy": 1.3174596448148546,
+          "profitFactor": 2.046621707788533,
+          "maxDrawdown": 0.0010940796924973073,
+          "turnover": 3.0966987292458663,
+          "meanGrossExposure": 0.0025658793242219046,
+          "limits": {
+            "filled": 37,
+            "expired": 2,
+            "cancelled": 3,
+            "fillRate": 0.8809523809523809,
+            "expiryRate": 0.047619047619047616,
+            "cancelRate": 0.07142857142857142
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": 6.851401105871428,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -1999.114553278818
+        },
+        "XRP-USD": {
+          "capital": 10000,
+          "pnl": 25.84306696998101,
+          "totalReturn": 0.002584306696998101,
+          "realized": 25.84306696998554,
+          "unrealized": 0,
+          "fees": 6.6506336273016275,
+          "closed": 22,
+          "wins": 12,
+          "winRate": 0.5454545454545454,
+          "expectancy": 1.174684862271864,
+          "profitFactor": 1.7222577905928775,
+          "maxDrawdown": 0.0014626706090743458,
+          "turnover": 2.6541407575883067,
+          "meanGrossExposure": 0.0022059678282140443,
+          "limits": {
+            "filled": 30,
+            "expired": 5,
+            "cancelled": 3,
+            "fillRate": 0.7894736842105263,
+            "expiryRate": 0.13157894736842105,
+            "cancelRate": 0.07894736842105263
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": 4.6812807414391004,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -1930.8126733210017
+        }
+      },
+      "repeated": {
+        "agent": "867d6e1dfdf5ef2765e69e442fbb16269c93124c79e16ff45ac7ff29a810cbd4",
+        "replay": "53ff697de7676c59d8cd299c3093a9fcc4c1ea65df221787236cf87fdb024bc8"
+      },
+      "long": {
+        "total": {
+          "count": 81,
+          "net": 88.9396378786399
+        },
+        "sharedBefore": {
+          "count": 81,
+          "net": 88.9396378786399
+        },
+        "sharedAfter": {
+          "count": 81,
+          "net": 88.9396378786399
+        },
+        "lost": {
+          "count": 0,
+          "net": 0
+        },
+        "added": {
+          "count": 0,
+          "net": 0
+        }
+      },
+      "short": {
+        "total": {
+          "count": 35,
+          "net": 8.062887711479558
+        },
+        "sharedBefore": {
+          "count": 35,
+          "net": 8.062887711479558
+        },
+        "sharedAfter": {
+          "count": 35,
+          "net": 8.062887711479558
+        },
+        "lost": {
+          "count": 0,
+          "net": 0
+        },
+        "added": {
+          "count": 0,
+          "net": 0
+        }
+      },
+      "omitted": {
+        "count": 60,
+        "hash": "45e86bbe360f257af87ee43af126bc849a984a80d38e923155f1e6564f41c2dd",
+        "byProduct": {
+          "BTC-USD": 24,
+          "ETH-USD": 14,
+          "SOL-USD": 10,
+          "XRP-USD": 12
+        }
+      }
+    },
+    "NO_SOLO_BREAKOUT_SHORT_NET_AT_CLOSE": {
+      "ids": [
+        "breakout",
+        "ema-cross",
+        "rsi-reversion"
+      ],
+      "configHash": "6b57f9d8be92d28caeb4210ce98c1abaab618d070aa43bfcfebc91b8ce436784",
+      "traceHashes": {
+        "agent": "55b8a03f53415f2b6eb31988ffbb27403474cdae4a617842ae3cc0adbd994f81",
+        "replay": "16a0cfccc005e40941552fad5f6066b7361ce2fd74f455758e1a1361d1ce5c23"
+      },
+      "parity": "MATCH",
+      "compared": 19196,
+      "orders": {
+        "orders": 257,
+        "rejected": 0,
+        "filled": 232,
+        "expired": 11,
+        "cancelled": 14,
+        "marketFills": 87,
+        "fees": 38.391185903406644,
+        "cash": 40098.93396081544,
+        "equity": 40098.93396081544,
+        "pnl": 98.93396081544415,
+        "realizedPnl": 98.93396081543479
+      },
+      "portfolio": {
+        "capital": 40000,
+        "pnl": 98.93396081544051,
+        "totalReturn": 0.002473349020386013,
+        "realized": 98.93396081543482,
+        "unrealized": 0,
+        "fees": 38.39118590340667,
+        "closed": 116,
+        "wins": 71,
+        "winRate": 0.6120689655172413,
+        "expectancy": 0.852878972546901,
+        "profitFactor": 1.643332028892402,
+        "maxDrawdown": 0.0015010351411113287,
+        "turnover": 3.4301109900519497,
+        "meanGrossExposure": 0.003531541719365103,
+        "limits": {
+          "filled": 145,
+          "expired": 11,
+          "cancelled": 14,
+          "fillRate": 0.8529411764705882,
+          "expiryRate": 0.06470588235294118,
+          "cancelRate": 0.08235294117647059
+        },
+        "sharpe": {
+          "ok": true,
+          "convention": {
+            "kind": "CALENDAR_365",
+            "intervalMs": 300000
+          },
+          "sharpe": 7.571546288937943,
+          "periodsPerYear": 105120,
+          "observations": 4799
+        },
+        "buyHoldPnl": -7700.7404345302675
+      },
+      "byProduct": {
+        "BTC-USD": {
+          "capital": 10000,
+          "pnl": -1.396537843562328,
+          "totalReturn": -0.0001396537843562328,
+          "realized": -1.3965378435658344,
+          "unrealized": 0,
+          "fees": 11.921813084631768,
+          "closed": 31,
+          "wins": 16,
+          "winRate": 0.5161290322580645,
+          "expectancy": -0.045049607856849284,
+          "profitFactor": 0.9738376348400579,
+          "maxDrawdown": 0.003181927513169591,
+          "turnover": 3.752713445612089,
+          "meanGrossExposure": 0.0046794263910118275,
+          "limits": {
+            "filled": 34,
+            "expired": 2,
+            "cancelled": 4,
+            "fillRate": 0.85,
+            "expiryRate": 0.05,
+            "cancelRate": 0.1
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": -0.23417655060461703,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -2286.077580731125
+        },
+        "ETH-USD": {
+          "capital": 10000,
+          "pnl": 35.66712640888909,
+          "totalReturn": 0.003566712640888909,
+          "realized": 35.66712640888568,
+          "unrealized": 0,
+          "fees": 11.697038488529222,
+          "closed": 35,
+          "wins": 24,
+          "winRate": 0.6857142857142857,
+          "expectancy": 1.0190607545396884,
+          "profitFactor": 2.1393100659713746,
+          "maxDrawdown": 0.001430797359487923,
+          "turnover": 4.2169902606418095,
+          "meanGrossExposure": 0.0047154047472999045,
+          "limits": {
+            "filled": 44,
+            "expired": 2,
+            "cancelled": 5,
+            "fillRate": 0.8627450980392157,
+            "expiryRate": 0.0392156862745098,
+            "cancelRate": 0.09803921568627451
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": 6.930755424368401,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -1484.7356271993228
+        },
+        "SOL-USD": {
+          "capital": 10000,
+          "pnl": 36.888870054815925,
+          "totalReturn": 0.0036888870054815927,
+          "realized": 36.888870054814106,
+          "unrealized": 0,
+          "fees": 8.122572773055753,
+          "closed": 28,
+          "wins": 19,
+          "winRate": 0.6785714285714286,
+          "expectancy": 1.3174596448148546,
+          "profitFactor": 2.046621707788533,
+          "maxDrawdown": 0.0010940796924973073,
+          "turnover": 3.0966987292458663,
+          "meanGrossExposure": 0.0025658793242219046,
+          "limits": {
+            "filled": 37,
+            "expired": 2,
+            "cancelled": 3,
+            "fillRate": 0.8809523809523809,
+            "expiryRate": 0.047619047619047616,
+            "cancelRate": 0.07142857142857142
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": 6.851401105871428,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -1999.114553278818
+        },
+        "XRP-USD": {
+          "capital": 10000,
+          "pnl": 27.774502195301466,
+          "totalReturn": 0.0027774502195301465,
+          "realized": 27.774502195300837,
+          "unrealized": 0,
+          "fees": 6.649761557189904,
+          "closed": 22,
+          "wins": 12,
+          "winRate": 0.5454545454545454,
+          "expectancy": 1.262477372513703,
+          "profitFactor": 1.8204572860683865,
+          "maxDrawdown": 0.001269914854592158,
+          "turnover": 2.654041524708031,
+          "meanGrossExposure": 0.002165456414926776,
+          "limits": {
+            "filled": 30,
+            "expired": 5,
+            "cancelled": 2,
+            "fillRate": 0.8108108108108109,
+            "expiryRate": 0.13513513513513514,
+            "cancelRate": 0.05405405405405406
+          },
+          "sharpe": {
+            "ok": true,
+            "convention": {
+              "kind": "CALENDAR_365",
+              "intervalMs": 300000
+            },
+            "sharpe": 5.045119831930478,
+            "periodsPerYear": 105120,
+            "observations": 4799
+          },
+          "buyHoldPnl": -1930.8126733210017
+        }
+      },
+      "repeated": {
+        "agent": "55b8a03f53415f2b6eb31988ffbb27403474cdae4a617842ae3cc0adbd994f81",
+        "replay": "16a0cfccc005e40941552fad5f6066b7361ce2fd74f455758e1a1361d1ce5c23"
+      },
+      "long": {
+        "total": {
+          "count": 81,
+          "net": 88.9413409742123
+        },
+        "sharedBefore": {
+          "count": 81,
+          "net": 88.9396378786399
+        },
+        "sharedAfter": {
+          "count": 81,
+          "net": 88.9413409742123
+        },
+        "lost": {
+          "count": 0,
+          "net": 0
+        },
+        "added": {
+          "count": 0,
+          "net": 0
+        }
+      },
+      "short": {
+        "total": {
+          "count": 35,
+          "net": 9.992619841222481
+        },
+        "sharedBefore": {
+          "count": 35,
+          "net": 8.062887711479558
+        },
+        "sharedAfter": {
+          "count": 35,
+          "net": 9.992619841222481
+        },
+        "lost": {
+          "count": 0,
+          "net": 0
+        },
+        "added": {
+          "count": 0,
+          "net": 0
+        }
+      },
+      "omitted": {
+        "count": 60,
+        "hash": "d341e1e93ae7cbd890d713cb962e92adbcb596346aff51548343354aed061136",
+        "byProduct": {
+          "BTC-USD": 24,
+          "ETH-USD": 14,
+          "SOL-USD": 10,
+          "XRP-USD": 12
+        }
+      }
+    }
+  },
+  "timeAudit": {
+    "all": {
+      "count": 79,
+      "net": 23.526732081237768,
+      "hypothetical": -34.84018538133352,
+      "delta": -58.36691746257129,
+      "finalWins": 45
+    },
+    "underwater": {
+      "count": 50,
+      "net": -30.80986919360841,
+      "hypothetical": -70.93552756307555,
+      "delta": -40.125658369467146,
+      "finalWins": 21
+    },
+    "longUnderwater": {
+      "count": 41,
+      "net": -11.43584187723286,
+      "hypothetical": -61.859044336236174,
+      "delta": -50.42320245900331,
+      "finalWins": 19
+    },
+    "shortUnderwater": {
+      "count": 9,
+      "net": -19.37402731637554,
+      "hypothetical": -9.076483226839386,
+      "delta": 10.297544089536153,
+      "finalWins": 2
+    },
+    "observations": [
+      {
+        "key": "SOL-USD:1795929300000",
+        "side": "LONG",
+        "hypothetical": -0.8667470955169847,
+        "net": 2.7364855147866605,
+        "delta": -3.603232610303645
+      },
+      {
+        "key": "ETH-USD:1795970100000",
+        "side": "LONG",
+        "hypothetical": -1.512817409067793,
+        "net": -4.6212518073979565,
+        "delta": 3.1084343983301634
+      },
+      {
+        "key": "XRP-USD:1795982400000",
+        "side": "LONG",
+        "hypothetical": -1.2339981295789944,
+        "net": -1.7678632302087198,
+        "delta": 0.5338651006297255
+      },
+      {
+        "key": "ETH-USD:1796003700000",
+        "side": "LONG",
+        "hypothetical": -2.6294069353253606,
+        "net": 3.9334928449596696,
+        "delta": -6.56289978028503
+      },
+      {
+        "key": "XRP-USD:1796040000000",
+        "side": "SHORT",
+        "hypothetical": -0.3989420361393172,
+        "net": -4.325757566685883,
+        "delta": 3.926815530546566
+      },
+      {
+        "key": "ETH-USD:1796046000000",
+        "side": "SHORT",
+        "hypothetical": 2.118552980381987,
+        "net": 4.038424521934125,
+        "delta": -1.9198715415521383
+      },
+      {
+        "key": "BTC-USD:1796046300000",
+        "side": "SHORT",
+        "hypothetical": 0.5712618555371591,
+        "net": 2.0053925447787515,
+        "delta": -1.4341306892415924
+      },
+      {
+        "key": "BTC-USD:1796061900000",
+        "side": "SHORT",
+        "hypothetical": 1.313630765751859,
+        "net": 2.3039494920876384,
+        "delta": -0.9903187263357793
+      },
+      {
+        "key": "SOL-USD:1796062500000",
+        "side": "SHORT",
+        "hypothetical": 0.3768160436861523,
+        "net": 1.2819809569562945,
+        "delta": -0.9051649132701423
+      },
+      {
+        "key": "ETH-USD:1796063700000",
+        "side": "SHORT",
+        "hypothetical": 0.10052475156880014,
+        "net": 1.7180008499433121,
+        "delta": -1.617476098374512
+      },
+      {
+        "key": "XRP-USD:1796061300000",
+        "side": "SHORT",
+        "hypothetical": -0.169042533713462,
+        "net": -2.556736455113442,
+        "delta": 2.38769392139998
+      },
+      {
+        "key": "ETH-USD:1796073000000",
+        "side": "LONG",
+        "hypothetical": -0.931945396518616,
+        "net": 5.346057113264301,
+        "delta": -6.278002509782917
+      },
+      {
+        "key": "ETH-USD:1796086800000",
+        "side": "LONG",
+        "hypothetical": -0.02802967849968674,
+        "net": 6.30213434989807,
+        "delta": -6.330164028397757
+      },
+      {
+        "key": "XRP-USD:1796104500000",
+        "side": "LONG",
+        "hypothetical": -1.5528410600759086,
+        "net": -2.0713069647419307,
+        "delta": 0.518465904666022
+      },
+      {
+        "key": "ETH-USD:1796114400000",
+        "side": "LONG",
+        "hypothetical": -0.1744874790644637,
+        "net": 0.9842349156735182,
+        "delta": -1.1587223947379819
+      },
+      {
+        "key": "BTC-USD:1796116200000",
+        "side": "LONG",
+        "hypothetical": -3.1513946812997418,
+        "net": 2.31028069584376,
+        "delta": -5.461675377143502
+      },
+      {
+        "key": "ETH-USD:1796137800000",
+        "side": "SHORT",
+        "hypothetical": 2.12728267869819,
+        "net": 0.1741771984096907,
+        "delta": 1.9531054802884995
+      },
+      {
+        "key": "XRP-USD:1796138400000",
+        "side": "SHORT",
+        "hypothetical": -2.9292164095916684,
+        "net": -4.588904162577805,
+        "delta": 1.6596877529861365
+      },
+      {
+        "key": "BTC-USD:1796142900000",
+        "side": "SHORT",
+        "hypothetical": -0.5194646638475664,
+        "net": 0.8883602341316665,
+        "delta": -1.407824897979233
+      },
+      {
+        "key": "XRP-USD:1796202900000",
+        "side": "SHORT",
+        "hypothetical": 1.2167666114798328,
+        "net": 3.8287401256563878,
+        "delta": -2.611973514176555
+      },
+      {
+        "key": "ETH-USD:1796211000000",
+        "side": "LONG",
+        "hypothetical": -0.22794901987232663,
+        "net": 2.94565572017601,
+        "delta": -3.1736047400483365
+      },
+      {
+        "key": "SOL-USD:1796220900000",
+        "side": "SHORT",
+        "hypothetical": 1.15548357989121,
+        "net": 1.1083375343227262,
+        "delta": 0.047146045568483785
+      },
+      {
+        "key": "XRP-USD:1796224500000",
+        "side": "SHORT",
+        "hypothetical": 0.7098751908087588,
+        "net": -3.173035384080948,
+        "delta": 3.882910574889707
+      },
+      {
+        "key": "ETH-USD:1796239200000",
+        "side": "LONG",
+        "hypothetical": 0.9215003697007198,
+        "net": -3.361277615060434,
+        "delta": 4.282777984761154
+      },
+      {
+        "key": "SOL-USD:1796266800000",
+        "side": "SHORT",
+        "hypothetical": -0.2729176505070381,
+        "net": -2.085742802720213,
+        "delta": 1.812825152213175
+      },
+      {
+        "key": "SOL-USD:1796312400000",
+        "side": "LONG",
+        "hypothetical": 0.7056482111703946,
+        "net": 5.365699479728693,
+        "delta": -4.660051268558298
+      },
+      {
+        "key": "ETH-USD:1796314200000",
+        "side": "LONG",
+        "hypothetical": -0.6928370366931489,
+        "net": -4.638326501430699,
+        "delta": 3.94548946473755
+      },
+      {
+        "key": "SOL-USD:1796345400000",
+        "side": "LONG",
+        "hypothetical": -2.5635676557591545,
+        "net": -8.158420651095057,
+        "delta": 5.594852995335902
+      },
+      {
+        "key": "XRP-USD:1796349600000",
+        "side": "SHORT",
+        "hypothetical": 2.2516800235374337,
+        "net": 6.526116886980266,
+        "delta": -4.2744368634428325
+      },
+      {
+        "key": "BTC-USD:1796458800000",
+        "side": "LONG",
+        "hypothetical": 0.12865940326497505,
+        "net": 2.3832620087519976,
+        "delta": -2.2546026054870225
+      },
+      {
+        "key": "SOL-USD:1796490300000",
+        "side": "LONG",
+        "hypothetical": -1.203306583381643,
+        "net": 8.81566615038829,
+        "delta": -10.018972733769933
+      },
+      {
+        "key": "XRP-USD:1796490300000",
+        "side": "LONG",
+        "hypothetical": 0.16462842332496752,
+        "net": 11.279754697874253,
+        "delta": -11.115126274549286
+      },
+      {
+        "key": "SOL-USD:1796501700000",
+        "side": "LONG",
+        "hypothetical": -0.5314859140969386,
+        "net": -0.7187709906696522,
+        "delta": 0.18728507657271365
+      },
+      {
+        "key": "XRP-USD:1796502300000",
+        "side": "LONG",
+        "hypothetical": -1.2172918888586288,
+        "net": 4.829300724659316,
+        "delta": -6.046592613517944
+      },
+      {
+        "key": "SOL-USD:1796507400000",
+        "side": "LONG",
+        "hypothetical": 0.9006719063314605,
+        "net": -7.0757785009734855,
+        "delta": 7.976450407304946
+      },
+      {
+        "key": "SOL-USD:1796516100000",
+        "side": "LONG",
+        "hypothetical": 3.861732879328337,
+        "net": 6.224302381747866,
+        "delta": -2.362569502419529
+      },
+      {
+        "key": "ETH-USD:1796516100000",
+        "side": "LONG",
+        "hypothetical": 1.063886082005972,
+        "net": 5.5890621508194585,
+        "delta": -4.5251760688134866
+      },
+      {
+        "key": "XRP-USD:1796515800000",
+        "side": "LONG",
+        "hypothetical": -1.6046300281411696,
+        "net": 4.617116679890842,
+        "delta": -6.221746708032011
+      },
+      {
+        "key": "ETH-USD:1796523000000",
+        "side": "LONG",
+        "hypothetical": 0.040252060341920526,
+        "net": 6.0044302666259775,
+        "delta": -5.964178206284057
+      },
+      {
+        "key": "XRP-USD:1796526900000",
+        "side": "LONG",
+        "hypothetical": 2.633416891898154,
+        "net": 0.9948269786053068,
+        "delta": 1.6385899132928472
+      },
+      {
+        "key": "SOL-USD:1796550300000",
+        "side": "LONG",
+        "hypothetical": 1.6922773843725878,
+        "net": 3.4422836609428487,
+        "delta": -1.7500062765702609
+      },
+      {
+        "key": "ETH-USD:1796612700000",
+        "side": "LONG",
+        "hypothetical": -0.8119356697457327,
+        "net": 3.5218741267142484,
+        "delta": -4.333809796459981
+      },
+      {
+        "key": "SOL-USD:1796615700000",
+        "side": "LONG",
+        "hypothetical": -0.4607243099128837,
+        "net": 3.8657282284582024,
+        "delta": -4.326452538371086
+      },
+      {
+        "key": "XRP-USD:1796667300000",
+        "side": "LONG",
+        "hypothetical": 4.2331528303781525,
+        "net": 2.716557691521764,
+        "delta": 1.5165951388563883
+      },
+      {
+        "key": "ETH-USD:1796671200000",
+        "side": "SHORT",
+        "hypothetical": 0.43156595405590537,
+        "net": 0.6829182174026016,
+        "delta": -0.25135226334669625
+      },
+      {
+        "key": "BTC-USD:1796680800000",
+        "side": "LONG",
+        "hypothetical": -1.4027802552545339,
+        "net": -0.9678451124743113,
+        "delta": -0.4349351427802226
+      },
+      {
+        "key": "ETH-USD:1796698500000",
+        "side": "SHORT",
+        "hypothetical": 2.1188097054023203,
+        "net": 1.0323182910742759,
+        "delta": 1.0864914143280444
+      },
+      {
+        "key": "SOL-USD:1796706600000",
+        "side": "LONG",
+        "hypothetical": -4.279036926134655,
+        "net": -6.247338566586976,
+        "delta": 1.9683016404523208
+      },
+      {
+        "key": "BTC-USD:1796709300000",
+        "side": "LONG",
+        "hypothetical": -2.2423289719129293,
+        "net": -5.830463499842492,
+        "delta": 3.5881345279295624
+      },
+      {
+        "key": "BTC-USD:1796728800000",
+        "side": "LONG",
+        "hypothetical": -0.12715753117563278,
+        "net": 0.6608063545567839,
+        "delta": -0.7879638857324167
+      },
+      {
+        "key": "BTC-USD:1796770200000",
+        "side": "LONG",
+        "hypothetical": -0.018614522298186387,
+        "net": -0.9567623961856859,
+        "delta": 0.9381478738874995
+      },
+      {
+        "key": "ETH-USD:1796774100000",
+        "side": "SHORT",
+        "hypothetical": -0.7218645746302386,
+        "net": -2.258320392140149,
+        "delta": 1.5364558175099106
+      },
+      {
+        "key": "BTC-USD:1796806800000",
+        "side": "LONG",
+        "hypothetical": -2.000254832091736,
+        "net": -4.203892195776697,
+        "delta": 2.203637363684961
+      },
+      {
+        "key": "ETH-USD:1796841600000",
+        "side": "LONG",
+        "hypothetical": 0.06287985356458137,
+        "net": -4.473049966110054,
+        "delta": 4.535929819674635
+      },
+      {
+        "key": "SOL-USD:1796841600000",
+        "side": "LONG",
+        "hypothetical": 1.2465081469703634,
+        "net": -3.8656905810368443,
+        "delta": 5.112198728007208
+      },
+      {
+        "key": "XRP-USD:1796841300000",
+        "side": "LONG",
+        "hypothetical": -2.8652898320505216,
+        "net": -7.795371695357481,
+        "delta": 4.93008186330696
+      },
+      {
+        "key": "ETH-USD:1796901300000",
+        "side": "LONG",
+        "hypothetical": -2.447670159467471,
+        "net": 1.7152168638623593,
+        "delta": -4.16288702332983
+      },
+      {
+        "key": "BTC-USD:1796908200000",
+        "side": "LONG",
+        "hypothetical": -0.8836935832637138,
+        "net": -7.7373581833719705,
+        "delta": 6.853664600108257
+      },
+      {
+        "key": "ETH-USD:1796910900000",
+        "side": "SHORT",
+        "hypothetical": -1.6412984300359028,
+        "net": -3.001742141621847,
+        "delta": 1.360443711585944
+      },
+      {
+        "key": "BTC-USD:1796979900000",
+        "side": "SHORT",
+        "hypothetical": -1.7743493280190563,
+        "net": -2.6431581994005846,
+        "delta": 0.8688088713815283
+      },
+      {
+        "key": "BTC-USD:1797004800000",
+        "side": "LONG",
+        "hypothetical": -4.415562579038961,
+        "net": -5.797218480253507,
+        "delta": 1.381655901214546
+      },
+      {
+        "key": "BTC-USD:1797009300000",
+        "side": "LONG",
+        "hypothetical": -5.025195880796017,
+        "net": -3.560878095664582,
+        "delta": -1.4643177851314348
+      },
+      {
+        "key": "SOL-USD:1797032400000",
+        "side": "LONG",
+        "hypothetical": -0.9756969362519143,
+        "net": 1.0293207620947555,
+        "delta": -2.00501769834667
+      },
+      {
+        "key": "ETH-USD:1797048900000",
+        "side": "LONG",
+        "hypothetical": -1.0264259579865076,
+        "net": -0.6586898708643076,
+        "delta": -0.36773608712219996
+      },
+      {
+        "key": "BTC-USD:1797039000000",
+        "side": "LONG",
+        "hypothetical": -2.0093154493768566,
+        "net": -1.2006840340436753,
+        "delta": -0.8086314153331813
+      },
+      {
+        "key": "BTC-USD:1797074400000",
+        "side": "LONG",
+        "hypothetical": -1.3448575424479685,
+        "net": -3.731945057679228,
+        "delta": 2.3870875152312596
+      },
+      {
+        "key": "SOL-USD:1797072900000",
+        "side": "LONG",
+        "hypothetical": -0.04044335063266402,
+        "net": -3.0518430497704685,
+        "delta": 3.0113996991378045
+      },
+      {
+        "key": "XRP-USD:1797071400000",
+        "side": "LONG",
+        "hypothetical": -0.6235219312824754,
+        "net": -0.6123990188693362,
+        "delta": -0.011122912413139119
+      },
+      {
+        "key": "BTC-USD:1797082200000",
+        "side": "LONG",
+        "hypothetical": -0.19236388474229038,
+        "net": 3.591628785748954,
+        "delta": -3.7839926704912443
+      },
+      {
+        "key": "BTC-USD:1797114900000",
+        "side": "LONG",
+        "hypothetical": -1.7119350674459213,
+        "net": -4.333598134578473,
+        "delta": 2.621663067132552
+      },
+      {
+        "key": "ETH-USD:1797114900000",
+        "side": "LONG",
+        "hypothetical": -1.230568912443875,
+        "net": -3.3606848930787763,
+        "delta": 2.1301159806349013
+      },
+      {
+        "key": "ETH-USD:1797126000000",
+        "side": "LONG",
+        "hypothetical": -1.1246094417569559,
+        "net": 3.347339677508856,
+        "delta": -4.471949119265812
+      },
+      {
+        "key": "BTC-USD:1797131400000",
+        "side": "LONG",
+        "hypothetical": -0.8064332193215407,
+        "net": 4.990514431564552,
+        "delta": -5.796947650886093
+      },
+      {
+        "key": "BTC-USD:1797209100000",
+        "side": "SHORT",
+        "hypothetical": -0.6493876003551371,
+        "net": 1.197974169752717,
+        "delta": -1.8473617701078542
+      },
+      {
+        "key": "ETH-USD:1797216000000",
+        "side": "LONG",
+        "hypothetical": 1.5375806859416095,
+        "net": 0.23439830673805417,
+        "delta": 1.3031823792035553
+      },
+      {
+        "key": "BTC-USD:1797279600000",
+        "side": "SHORT",
+        "hypothetical": 0.10254269917895265,
+        "net": 4.573026098180376,
+        "delta": -4.470483399001424
+      },
+      {
+        "key": "ETH-USD:1797303000000",
+        "side": "SHORT",
+        "hypothetical": 1.5328235888477977,
+        "net": 1.335193370017599,
+        "delta": 0.1976302188301986
+      },
+      {
+        "key": "SOL-USD:1797297300000",
+        "side": "SHORT",
+        "hypothetical": 0.7749306243214704,
+        "net": 1.4422796110076632,
+        "delta": -0.6673489866861928
+      },
+      {
+        "key": "BTC-USD:1797334800000",
+        "side": "LONG",
+        "hypothetical": -3.6698915976536597,
+        "net": 5.0442166126599695,
+        "delta": -8.71410821031363
+      }
+    ]
+  },
+  "tightenings": [
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1796046900000,
+      "close": 1644.1,
+      "prior": {
+        "side": "SHORT",
+        "averagePrice": 1652.53473,
+        "enteredAt": 1796046000000,
+        "extremePrice": 1644.1,
+        "stopLossPrice": 1660.79740365,
+        "takeProfitPrice": 1635.1831153350001
+      },
+      "stopLossPrice": 1651.2135610055686
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1796062200000,
+      "close": 58600,
+      "prior": {
+        "side": "SHORT",
+        "averagePrice": 58889.1105,
+        "enteredAt": 1796061900000,
+        "extremePrice": 58574,
+        "stopLossPrice": 59202.97936599267,
+        "takeProfitPrice": 58270.77483975
+      },
+      "stopLossPrice": 58842.02981510435
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1796065200000,
+      "close": 70.42,
+      "prior": {
+        "side": "SHORT",
+        "averagePrice": 70.75792349999999,
+        "enteredAt": 1796062500000,
+        "extremePrice": 70.4,
+        "stopLossPrice": 71.13804267277217,
+        "takeProfitPrice": 70.01496530325
+      },
+      "stopLossPrice": 70.70135393269138
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1796065800000,
+      "close": 1627.5,
+      "prior": {
+        "side": "SHORT",
+        "averagePrice": 1634.9364899999998,
+        "enteredAt": 1796063700000,
+        "extremePrice": 1626.1,
+        "stopLossPrice": 1643.9568468191735,
+        "takeProfitPrice": 1617.7696568549998
+      },
+      "stopLossPrice": 1633.6293904521115
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1796070600000,
+      "close": 0.92204,
+      "prior": {
+        "side": "SHORT",
+        "averagePrice": 0.926687322,
+        "enteredAt": 1796061300000,
+        "extremePrice": 0.92174,
+        "stopLossPrice": 0.9315302443750519,
+        "takeProfitPrice": 0.9169571051190001
+      },
+      "stopLossPrice": 0.925946453723447
+    },
+    {
+      "productId": "ETH-USD",
+      "closeAt": 1796076000000,
+      "close": 1646.6,
+      "prior": {
+        "side": "LONG",
+        "averagePrice": 1637.4637299999997,
+        "enteredAt": 1796073000000,
+        "extremePrice": 1647.1,
+        "stopLossPrice": 1629.2764113499998,
+        "takeProfitPrice": 1654.6570991649996
+      },
+      "stopLossPrice": 1638.7745529894448
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1796122800000,
+      "close": 61312,
+      "prior": {
+        "side": "LONG",
+        "averagePrice": 61035.102900000005,
+        "enteredAt": 1796116200000,
+        "extremePrice": 61377,
+        "stopLossPrice": 60729.92738550001,
+        "takeProfitPrice": 61675.97148045
+      },
+      "stopLossPrice": 61083.96274011657
+    },
+    {
+      "productId": "BTC-USD",
+      "closeAt": 1796148300000,
+      "close": 60386,
+      "prior": {
+        "side": "SHORT",
+        "averagePrice": 60687.9306,
+        "enteredAt": 1796142900000,
+        "extremePrice": 60385,
+        "stopLossPrice": 60900.3383571,
+        "takeProfitPrice": 60050.7073287
+      },
+      "stopLossPrice": 60639.41179383553
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1796224500000,
+      "close": 71.858,
+      "prior": {
+        "side": "SHORT",
+        "averagePrice": 72.20577869999998,
+        "enteredAt": 1796220900000,
+        "extremePrice": 71.803,
+        "stopLossPrice": 72.56680759349999,
+        "takeProfitPrice": 71.44761802364998
+      },
+      "stopLossPrice": 72.14805160095304
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1796350500000,
+      "close": 0.85421,
+      "prior": {
+        "side": "SHORT",
+        "averagePrice": 0.8581841729999998,
+        "enteredAt": 1796349600000,
+        "extremePrice": 0.85384,
+        "stopLossPrice": 0.8651123049077644,
+        "takeProfitPrice": 0.8485617675725491
+      },
+      "stopLossPrice": 0.857498071642917
+    },
+    {
+      "productId": "XRP-USD",
+      "closeAt": 1796505600000,
+      "close": 0.73761,
+      "prior": {
+        "side": "LONG",
+        "averagePrice": 0.7341134040000001,
+        "enteredAt": 1796502300000,
+        "extremePrice": 0.73816,
+        "stopLossPrice": 0.7271933763136957,
+        "takeProfitPrice": 0.7437245535643119
+      },
+      "stopLossPrice": 0.7347010766972287
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1796619300000,
+      "close": 61.73,
+      "prior": {
+        "side": "LONG",
+        "averagePrice": 61.4521446,
+        "enteredAt": 1796615700000,
+        "extremePrice": 61.8,
+        "stopLossPrice": 60.972994321207885,
+        "takeProfitPrice": 62.11763109832238
+      },
+      "stopLossPrice": 61.50133829047178
+    },
+    {
+      "productId": "SOL-USD",
+      "closeAt": 1797302400000,
+      "close": 55.383,
+      "prior": {
+        "side": "SHORT",
+        "averagePrice": 55.668432599999996,
+        "enteredAt": 1797297300000,
+        "extremePrice": 55.372,
+        "stopLossPrice": 55.96757916533302,
+        "takeProfitPrice": 55.08391405769999
+      },
+      "stopLossPrice": 55.623926783701826
+    }
+  ],
+  "paired": {
+    "changed": [
+      {
+        "key": "XRP-USD:1796061300000",
+        "side": "SHORT",
+        "before": -2.556736455113442,
+        "after": -0.6270043253705202,
+        "exitBefore": 1796073000001,
+        "exitAfter": 1796071200001,
+        "delta": 1.9297321297429217
+      }
+    ],
+    "resized": [
+      {
+        "key": "XRP-USD:1796490300000",
+        "side": "LONG",
+        "before": 11.279754697874253,
+        "after": 11.281930699791385,
+        "exitBefore": 1796491800000,
+        "exitAfter": 1796491800000,
+        "delta": 0.0021760019171317424
+      },
+      {
+        "key": "XRP-USD:1796508600000",
+        "side": "LONG",
+        "before": -6.492867519040107,
+        "after": -6.494119468448513,
+        "exitBefore": 1796508900001,
+        "exitAfter": 1796508900001,
+        "delta": -0.0012519494084060057
+      },
+      {
+        "key": "XRP-USD:1796658000000",
+        "side": "LONG",
+        "before": 1.3277082207358006,
+        "after": 1.3279639758969992,
+        "exitBefore": 1796658300001,
+        "exitAfter": 1796658300001,
+        "delta": 0.00025575516119857866
+      },
+      {
+        "key": "XRP-USD:1796667300000",
+        "side": "LONG",
+        "before": 2.716557691521764,
+        "after": 2.7170809794242103,
+        "exitBefore": 1796668500001,
+        "exitAfter": 1796668500001,
+        "delta": 0.0005232879024461567
+      }
+    ],
+    "added": {
+      "count": 0,
+      "net": 0
+    },
+    "lost": {
+      "count": 0,
+      "net": 0
+    },
+    "delta": 1.9314352253152922
+  }
+}
