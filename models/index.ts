@@ -226,6 +226,10 @@ export { BREAKOUT_HOLDOUT, BREAKOUT_CONFIGS, resolvePaperBreakoutHoldout, type B
 export { ABC_HOLDOUT, ABC_PROTOCOL, resolvePaperAbcHoldout, type AbcHoldoutArm } from "./paper-abc-holdout.js";
 export * from "./paper-holdout-schedule.js";
 export * from "./paper-holdout-schedule.machine.js";
+export * from "./paper-abc-parallel.js";
+export type * from "./paper-abc-parallel.types.js";
+export * from "./paper-abc-parallel.machine.js";
+export { paperAbcFixture } from "./paper-abc-parallel.fixture.js";
 export { resolvePaperReplayPriorStop, type ReplayPriorStopMode } from "./paper-replay-prior-stop.js";
 export { resolvePaperReplayDailyRisk, type ReplayDailyRiskMode, type ReplayDailyRiskPhase } from "./paper-replay-daily-risk.js";
 export type {
