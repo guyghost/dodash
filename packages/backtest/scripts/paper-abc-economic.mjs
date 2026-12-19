@@ -20,6 +20,9 @@ const loader = registerHooks({
 	},
 });
 const { replayAbcEconomic, runReplay } = await import("./parity-replay.ts");
+const proof = process.argv.includes("--incremental")
+	? await import("./abc-book-proof.mjs")
+	: null;
 loader.deregister();
 
 function match(actual, expected, field) {
@@ -104,7 +107,17 @@ for (let pass = 1; pass <= 2; pass++) {
 			match(portfolio, expected.portfolio, "PORTFOLIO");
 			match(byProduct, expected.byProduct, "PRODUCTS");
 		}
+		const incremental = proof
+			? await proof.proveBook({ input, arm, pass, rows, omitted })
+			: undefined;
+		if (proof && pass === 2)
+			match(
+				incremental.stateHash,
+				report.find((entry) => entry.arm === arm).incremental.stateHash,
+				"STATE",
+			);
 		report.push({
+			incremental,
 			pass,
 			arm,
 			count: rows.length,

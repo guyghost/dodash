@@ -2,7 +2,6 @@ import { createProductId, TIMEFRAME_MILLISECONDS } from "@dodash/domain";
 import type { IndicatorSnapshot } from "@dodash/indicators-prolog";
 import {
 	ABC_PROTOCOL,
-	type CycleOutcome,
 	multiProductPortfolioMachine,
 	type PaperMarketMode,
 	type ParityRow,
@@ -13,51 +12,12 @@ import {
 	resolveDailyRiskWindow,
 	resolvePaperAbcEconomic,
 	resolvePassiveReservation,
-	selectPaperLeaderIndicators,
 } from "@dodash/models";
 import { createActor } from "xstate";
 import type { PaperAbcOmission } from "../src/paper-abc-economic.js";
-import { replayBacktest, type PaperReplayDiagnostic } from "../src/replay.js";
+import { type PaperReplayDiagnostic, replayBacktest } from "../src/replay.js";
 import { loadParityInput, type ParityRun } from "./parity-input.js";
-
-// A completed slot is the replay's waiting checkpoint. Match the publication
-// against the slot that actually held the gate, not a precalculated snapshot.
-function publishedLeader(
-	row: Pick<ParityRow, "productId" | "closeAt" | "admission" | "dueAt">,
-	indicators: IndicatorSnapshot | null,
-	slotClose: number,
-	intervalMs: number,
-) {
-	const outcome: CycleOutcome =
-		row.dueAt !== null
-			? "ORDER_PENDING"
-			: row.admission === "REJECTED"
-				? "RISK_REJECTED"
-				: row.admission === "APPROVED"
-					? "ORDER_CONFIRMED"
-					: "NO_ACTION";
-	return selectPaperLeaderIndicators(
-		{
-			previousIndicators: indicators,
-			lastCycle: {
-				cycleId: `${row.productId}:${row.closeAt}`,
-				triggeredAt: row.closeAt + 1,
-				outcome,
-			},
-			machine: {
-				value: "waiting",
-				context: {
-					cycleId: `BTC-USD:${slotClose}`,
-					triggeredAt: slotClose + 1,
-					outcome,
-					indicatorsId: indicators?.snapshotId ?? null,
-					lastDecisionCandleClosedAt: slotClose,
-				},
-			},
-		},
-		intervalMs,
-	);
-}
+import { publishedLeader } from "./parity-leader.js";
 
 /** One independent replay stack per pocket. Only the owner of the current
  * (close, product) slot may settle, propose risk and publish its book. */

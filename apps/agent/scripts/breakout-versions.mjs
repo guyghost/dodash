@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const root = new URL("../../../", import.meta.url);
 export function breakoutVersions(study) {
 	const common = [
+		"packages/backtest/scripts/parity-config.ts",
 		"packages/backtest/scripts/parity-input.ts",
 		"packages/backtest/scripts/parity-indicators.ts",
 		"packages/backtest/scripts/parity-indicators.pl",
@@ -52,6 +53,7 @@ export function breakoutVersions(study) {
 			"models/paper-replay-daily-risk.ts",
 			"models/paper-replay-prior-stop.ts",
 			"models/paper-passive-protection.ts",
+			"packages/backtest/scripts/parity-leader.ts",
 			"packages/backtest/scripts/parity-replay.ts",
 			"packages/backtest/src/replay.ts",
 			"packages/backtest/src/passive-replay.ts",
