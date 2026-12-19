@@ -1,0 +1,44 @@
+{
+	"protocol": "P1.6-ABC-v1",
+	"source": "hyperliquid",
+	"archiveStart": "2027-01-05T07:20:00.000Z",
+	"startInclusive": "2027-01-06T00:00:00.000Z",
+	"endExclusive": "2027-01-22T00:00:00.000Z",
+	"intervalMs": 300000,
+	"warmup": 200,
+	"countPerProduct": 4608,
+	"products": ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD"],
+	"initialUsdPerProduct": 10000,
+	"broker": { "feeBps": 6, "makerFeeBps": 1, "slippageBps": 2 },
+	"portfolioRisk": { "maxGrossExposure": 20000, "maxDailyLoss": 1000 },
+	"arms": {
+		"A": {
+			"mode": "OFF",
+			"shortEntry": "OFF",
+			"atrAdaptiveTrailing": false,
+			"configHash": "ec81c280e8ad4c7844cb7387c76299a5159043bb41475227e95114f561193d04"
+		},
+		"B": {
+			"mode": "NO_SOLO_BREAKOUT_SHORT",
+			"shortEntry": "NO_SOLO_BREAKOUT_SHORT",
+			"atrAdaptiveTrailing": false,
+			"configHash": "fedb8229ceb9047b5ef172635faf8a028fde51e6d6087cdcf9315dd44cd5edfd"
+		},
+		"C": {
+			"mode": "NO_SOLO_BREAKOUT_SHORT_ATR_TRAILING",
+			"shortEntry": "NO_SOLO_BREAKOUT_SHORT",
+			"atrAdaptiveTrailing": true,
+			"configHash": "449a481c0fe62ba46cdb3a812bc3ba237ea0af72ebefb5746ea1b48e28850b97"
+		}
+	},
+	"criteria": {
+		"minClosedPerArm": 30,
+		"minPnlExclusive": 0,
+		"minProfitFactorExclusive": 1.15,
+		"minCalendarSharpeExclusive": 0,
+		"maxDrawdownFraction": 0.25,
+		"requireNoDrawdownIncreaseVsA": true,
+		"primary": "B_GT_A",
+		"incremental": "C_GT_B_AFTER_B_CONFIRMED"
+	}
+}
