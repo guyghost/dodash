@@ -1,6 +1,6 @@
 # Collectes de janvier et banc Cloudflare — 19 décembre 2026
 
-**État : banc Cloudflare vérifié, aucune collecte programmée.** Aucun Worker existant remplacé, aucun lancement paper continu. Les commandes de comparaison restent manuelles.
+**Mise à jour P1.6b : [collecte Cloudflare programmée](paper-holdout-cloud-2026-12-19.md). Ne pas installer le LaunchAgent en parallèle.** Ce document décrit la phase locale et les deux premières versions du banc, antérieures à la liaison R2. Les commandes de comparaison restent manuelles.
 
 ## P1.6a — poste macOS
 
@@ -48,6 +48,6 @@ test -d node_modules/wrangler || ln -s ../../../node_modules/wrangler node_modul
 "$cf" deploy --dry-run
 ```
 
-Pour une future version autorisée : contrôler le compte et la version courante, le nom, `previewUrls: false`, les seules liaisons `LAB` et `VERSION` et l’absence de cron. Utiliser le même répertoire, `cf deploy --prebuilt` avec `--secrets-file` privé hors dépôt, clé `LAB_ACCESS` de forme `expiration_epoch_ms:jeton_hex_64` aléatoire, durée ≤ 1 h. Ne jamais passer le secret en argument ou en URL. Tester `POST /verify` sans corps avec `Authorization: Bearer <jeton>` deux fois sans redirection, comparer le numéro de version, puis supprimer la copie temporaire. Ne pas lancer le workflow standard.
+Pour une future version autorisée : contrôler le compte et la version courante, le nom, `previewUrls: false`, les liaisons `LAB`, `VERSION` et, depuis P1.6b, `ARCHIVE` (sondes limitées par le code au préfixe `simulation/`) et l’absence de cron. Utiliser le même répertoire, `cf deploy --prebuilt` avec `--secrets-file` privé hors dépôt, clé `LAB_ACCESS` de forme `expiration_epoch_ms:jeton_hex_64` aléatoire, durée ≤ 1 h. Ne jamais passer le secret en argument ou en URL. Tester `POST /verify` sans corps avec `Authorization: Bearer <jeton>` deux fois sans redirection, comparer le numéro de version, puis supprimer la copie temporaire. Ne pas lancer le workflow standard.
 
-Le [coordinateur P1.7a](../../models/paper-abc-parallel.md) refuse tout autre mode que la simulation. Ses [tests V1–V3](../../models/paper-abc-parallel.machine.test.ts) et le [journal](../../apps/agent/test/paper-lab/journal.ts) valident la synchronisation, pas l’exécution économique. **V4 reste à réaliser** après revue de l’intégration hors Vitest du filtre et du suivi ATR. Les décisions factices `HOLD` et `RISK_REFUSED` ne sont ni des transactions ni des résultats financiers.
+Le [coordinateur P1.7a](../../models/paper-abc-parallel.md) refuse tout autre mode que la simulation. Ses [tests V1–V3](../../models/paper-abc-parallel.machine.test.ts) et le [journal](../../apps/agent/test/paper-lab/journal.ts) valident la synchronisation, pas l’exécution économique. Le [rejeu P1.7b](paper-holdout-cloud-2026-12-19.md) vérifie la fidélité économique hors Vitest, mais pas encore celle de campagnes continues. Les décisions factices `HOLD` et `RISK_REFUSED` ne sont ni des transactions ni des résultats financiers.

@@ -1,12 +1,12 @@
 # P1.6 — Collecte et comparaison indépendante A/B/C
 
-**19 décembre 2026 : `WAITING`.** Collecte manuelle dès le **22 janvier 2027 à 00:00 UTC**. Rien n’est programmé. Sur 5 000 bougies, les 4 808 requises laissent environ 16 h de marge théorique, sans garantie de disponibilité. Ne pas décaler la fenêtre ni compléter une archive trouée. La [collecte P1.1b du 5 janvier](paper-breakout-holdout-2026-12-19.md) reste distincte ; ne pas ajuster P1.6 à ses résultats.
+**19 décembre 2026 : `WAITING`.** Collecte Cloudflare programmée le **22 janvier 2027 à 00:00 UTC**. Sur 5 000 bougies, les 4 808 requises laissent environ 16 h de marge théorique, sans garantie de disponibilité. Ne pas décaler la fenêtre ni compléter une archive trouée. La [collecte P1.1b du 5 janvier](paper-breakout-holdout-2026-12-19.md) reste distincte ; ne pas ajuster P1.6 à ses résultats.
 
 Le [protocole](../../models/paper-abc-holdout.md) et les [paramètres figés](../../models/paper-abc-holdout.json) comparent A (référence), B (A sans ouvertures SHORT breakout seul) et C (B avec suivi ATR uniquement). Trois portefeuilles indépendants de 40 000 USD chacun sur BTC, ETH, SOL et XRP. Échauffement le 5 janvier à 07:20 UTC, puis débuts de bougie du 6 janvier à 00:00 inclus au 22 janvier à 00:00 exclu. Par actif : 200 bougies d’échauffement et 4 608 décisions.
 
-Un [planificateur facultatif](../operations/paper-holdout-automation-2026-12-19.md) est disponible mais non installé. Si la capture est déjà `COMPLETE`, conserver l’archive et exécuter seulement le comparateur.
+**Chemin normal :** [exporter l’archive R2 après `COMPLETE`](../operations/paper-holdout-cloud-2026-12-19.md), puis passer directement à la commande de comparaison. Ne pas lancer la capture locale en parallèle.
 
-## Procédure manuelle depuis la racine
+## Capture locale de secours uniquement, cron arrêté et archive R2 absente
 
 Avant la clôture, préparer `pnpm --filter @dodash/models build` puis `pnpm check`. Choisir deux chemins **inexistants**, avec parent existant hors `evidence-paper-*`. À la clôture :
 
@@ -17,6 +17,8 @@ bun packages/backtest/scripts/collect-abc-holdout.ts "$archive"
 ```
 
 Avant échéance, `WAITING` ne crée rien. Après échéance, seul le collecteur interroge Hyperliquid, sans identifiants. Conserver ensemble `abc-holdout-5m.json` et `abc-holdout-manifest.json`, sans autre fichier. Si la capture échoue, vérifier la cause et les chemins avant tout nouvel essai. Après succès, dans le même terminal, lancer hors ligne :
+
+## Comparaison hors ligne après export R2 ou capture de secours
 
 ```sh
 PAPER_ABC_ARCHIVE="$archive" PAPER_ABC_REPORT="$rapport" \

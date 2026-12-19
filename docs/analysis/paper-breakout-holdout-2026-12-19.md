@@ -1,12 +1,12 @@
 # P1.1b — Collecte et validation indépendante de breakout
 
-**État au 19 décembre 2026 : `WAITING`.** Aucune collecte programmée. Lancer la capture manuellement dès la clôture du **5 janvier 2027 à 00:00 UTC**. Sur une profondeur de 5 000 bougies, les 4 808 nécessaires ne laissent que 192 × 5 min = 16 h de marge théorique, sans garantie de disponibilité. Ne pas déplacer la fenêtre en cas de données manquantes.
+**État au 19 décembre 2026 : `WAITING`.** Collecte Cloudflare programmée le **5 janvier 2027 à 00:00 UTC**. Sur une profondeur de 5 000 bougies, les 4 808 nécessaires ne laissent que 192 × 5 min = 16 h de marge théorique, sans garantie de disponibilité. Ne pas déplacer la fenêtre en cas de données manquantes.
 
 Le [protocole figé](../../models/paper-breakout-holdout.md) compare les deux configurations de [P1.1](paper-breakout-comparison-2026-12-19.md) sur BTC, ETH, SOL et XRP. Après 200 bougies d’échauffement depuis le 19 décembre à 07:20 UTC, retenir les débuts de bougie du 20 décembre 2026 à 00:00 inclus au 5 janvier 2027 à 00:00 exclu. Soit 4 608 décisions par actif et 18 432 par configuration.
 
-Un [planificateur facultatif](../operations/paper-holdout-automation-2026-12-19.md) est disponible mais non installé. Si la capture est déjà `COMPLETE`, conserver l’archive et exécuter seulement le comparateur.
+**Chemin normal :** [exporter l’archive R2 après `COMPLETE`](../operations/paper-holdout-cloud-2026-12-19.md), puis passer directement à la commande de comparaison. Ne pas lancer la capture locale en parallèle.
 
-## Procédure depuis la racine du dépôt
+## Capture locale de secours uniquement, cron arrêté et archive R2 absente
 
 Préparer l’environnement avant la clôture : `pnpm --filter @dodash/models build` puis `pnpm check`. Utiliser un répertoire parent existant, hors des dossiers `evidence-paper-*`. Les deux chemins ci-dessous doivent être nouveaux.
 
@@ -17,6 +17,8 @@ bun packages/backtest/scripts/collect-breakout-holdout.ts "$archive"
 ```
 
 Avant la clôture, `WAITING` ne crée rien. Après la clôture, la capture interroge les prix publics Hyperliquid sans identifiants. Conserver ensemble `holdout-5m.json` et `holdout-manifest.json`, sans ajouter de fichier dans l’archive. Une fois la capture réussie, lancer dans le même terminal le rejeu hors ligne :
+
+## Comparaison hors ligne après export R2 ou capture de secours
 
 ```sh
 PAPER_HOLDOUT_ARCHIVE="$archive" PAPER_HOLDOUT_REPORT="$rapport" \
