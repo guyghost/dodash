@@ -15,6 +15,10 @@ export const endpoint = "https://api.hyperliquid.xyz/info";
 export const encode = (value: unknown) =>
 	Buffer.from(`${JSON.stringify(value)}\n`);
 
+// Frontières explicites pour le planificateur : jamais de décision sur le texte d’une erreur.
+export class CaptureConflict extends Error {}
+export class SourceUnavailable extends Error {}
+
 type Grid = Readonly<{
 	startAt: number;
 	endAt: number;
@@ -107,7 +111,11 @@ export function createHoldoutArchive<
 		};
 	}
 
-	async function captureHoldout(directory: string, fetcher: typeof fetch) {
+	async function captureHoldout(
+		directory: string,
+		fetcher: typeof fetch,
+		beforeRequest?: () => void,
+	) {
 		const fetchedAt = Date.now();
 		requireClosedWindow(fetchedAt);
 		const target = resolve(directory);
@@ -118,7 +126,7 @@ export function createHoldoutArchive<
 		const existing = await lstat(out).catch((error: NodeJS.ErrnoException) => {
 			if (error.code !== "ENOENT") throw error;
 		});
-		if (existing) throw new Error("EXISTS");
+		if (existing) throw new CaptureConflict("EXISTS");
 		const products: Record<string, unknown> = {};
 		for (const product of grid.products) {
 			const req = {
@@ -127,26 +135,35 @@ export function createHoldoutArchive<
 				startTime: grid.archiveStart,
 				endTime: grid.endAt - 1,
 			};
-			const response = await fetcher(endpoint, {
-				method: "POST",
-				redirect: "error",
-				credentials: "omit",
-				headers: {
-					"content-type": "application/json",
-					"user-agent": "dodash-research/0.1 (read-only holdout)",
-				},
-				body: JSON.stringify({ type: "candleSnapshot", req }),
-				signal: AbortSignal.timeout(20_000),
-			});
-			if (!response.ok) throw new Error("HTTP");
-			const raw: unknown = await response.json();
-			validateSnapshot(product, raw);
-			products[product] = raw;
+			beforeRequest?.();
+			try {
+				const response = await fetcher(endpoint, {
+					method: "POST",
+					redirect: "error",
+					credentials: "omit",
+					headers: {
+						"content-type": "application/json",
+						"user-agent": "dodash-research/0.1 (read-only holdout)",
+					},
+					body: JSON.stringify({ type: "candleSnapshot", req }),
+					signal: AbortSignal.timeout(20_000),
+				});
+				if (!response.ok) throw new SourceUnavailable("HTTP");
+				const raw: unknown = await response.json();
+				validateSnapshot(product, raw);
+				products[product] = raw;
+			} catch (error) {
+				if (error instanceof SourceUnavailable) throw error;
+				throw new SourceUnavailable("INPUT");
+			}
 		}
 		const data = encode({ fetchedAt, products, ...marker });
 		const proof = holdoutManifest(data, fetchedAt);
 		// Création exclusive même en cas de captures concurrentes ; manifeste en dernier.
-		await mkdir(out);
+		await mkdir(out).catch((error: NodeJS.ErrnoException) => {
+			if (error.code === "EEXIST") throw new CaptureConflict("EXISTS");
+			throw error;
+		});
 		await writeFile(join(out, dataFile), data, { flag: "wx" });
 		await writeFile(join(out, manifestFile), encode(proof), { flag: "wx" });
 		return proof;
