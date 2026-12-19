@@ -27,3 +27,7 @@ Le [protocole A0](paper-optimization-campaign.md) qualifie de descriptive l’ar
 - V2 : parité complète, répétition et exclusion de breakout dans les deux moteurs ; témoin P1.1 inchangé.
 - V3 : fin à plat, position longue ou courte ouverte, limite non réglée, frais non doublés, PF sans perte, clôture nulle.
 - V4 : 29/30 clôtures, égalité de PnL, drawdown égal ou supérieur, PF à 1,15, Sharpe nul, aucun effet sur l’agent.
+
+## Amendement 2026-12-19 — P1.6a, déclenchement facultatif
+
+Sous réserve d’approbation humaine du [planificateur local](paper-holdout-schedule.md), permettre aussi le déclenchement automatique du collecteur dédié après clôture et sa relecture hors ligne. Cette exception concerne uniquement le déclenchement de la capture : aucune installation implicite, aucun changement de fenêtre, de preuve, de comparaison ou de règle de verdict. Le rejeu reste manuel.

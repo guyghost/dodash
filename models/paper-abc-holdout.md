@@ -32,3 +32,7 @@ Porte des candidats : net positif, profit factor > 1,15 sur clôtures nettes, Sh
 - V2 : reproduction des trois témoins historiques, B commun aux deux études, veto et option ATR effectifs dans les deux moteurs ; aucun état partagé, aucune dépendance aux résultats P1.1b. Tester aussi deux trajectoires identiques et une configuration permutée.
 - V3 : simulation technique de la fenêtre complète, 12 exécutions, parité et répétition, fin ouverte LONG/SHORT et limite non réglée, rapprochement des frais et positions.
 - V4 : 29/30 clôtures, PF absent ou égal à 1,15, Sharpe nul, égalités de net et de drawdown, C supérieur sans confirmation de B, C moins bon que B, succès hiérarchique, aucun effet sur les campagnes.
+
+## Amendement 2026-12-19 — P1.6a, déclenchement facultatif
+
+Sous réserve d’approbation humaine du [planificateur local](paper-holdout-schedule.md), permettre aussi le déclenchement automatique du collecteur dédié après clôture et sa relecture hors ligne. Cette exception concerne uniquement le déclenchement de la capture : aucune installation implicite, aucun changement de fenêtre, de preuve, de comparaison ou de règle de verdict. Le rejeu reste manuel.
