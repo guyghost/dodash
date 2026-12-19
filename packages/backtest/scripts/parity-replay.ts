@@ -132,6 +132,9 @@ export async function runReplay(
 					{
 						paperDiagnostic: {
 							priorStopMode,
+							...(input.breakoutDiagnostic
+								? { breakoutDiagnostic: input.breakoutDiagnostic }
+								: {}),
 							dailyRiskMode,
 							passiveAnchor,
 							marketMode,

@@ -380,6 +380,9 @@ async function cycle(
 			triggeredAt,
 			triggerAlarm: !resume,
 			leaderIndicators,
+			...(input.breakoutDiagnostic
+				? { breakoutDiagnostic: input.breakoutDiagnostic }
+				: {}),
 			effects,
 			artifacts: resume ? agent.loadArtifacts(cycleId, slot) : null,
 		});

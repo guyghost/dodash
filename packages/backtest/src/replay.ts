@@ -31,6 +31,7 @@ import {
   evaluatePaperPassiveLimitFill,
   extractBacktestDiagnosticSamples,
   filterPaperEntrySignals,
+  resolvePaperBreakoutRegime,
   isCalibratedStrategyId,
   isValidProtectiveExitPolicy,
   isValidRegimeConditionalExitPolicy,
@@ -42,6 +43,7 @@ import {
   resolveDailyRiskWindow,
   resolvePaperReplayDailyRisk,
   resolvePaperReplayPriorStop,
+  type BreakoutDiagnostic,
   type ReplayPriorStopMode,
   type DailyRiskAssessment,
   type PaperValuationMark,
@@ -195,6 +197,7 @@ export interface RegimeGatingSummary {
 export interface PaperReplayDiagnostic {
   readonly marketMode?: PaperMarketMode;
   readonly passiveAnchor?: PassiveProtectionMode;
+  readonly breakoutDiagnostic?: BreakoutDiagnostic;
   readonly priorStopMode?: ReplayPriorStopMode;
   readonly dailyRiskMode?: ReplayDailyRiskMode;
   readonly warmup: number;
@@ -1258,6 +1261,18 @@ export const replayBacktest = async (
           });
           const scaled: Signal[] = [];
           for (const entry of filtered) {
+            const experiment = diagnostic?.breakoutDiagnostic;
+            if (experiment && entry.signal.side !== "HOLD" && resolvePaperBreakoutRegime({
+              mode: experiment.mode,
+              strategyId: entry.signal.strategyId,
+              side: entry.signal.side,
+              positionSide: "FLAT",
+              timeframeMs: config.intervalMs,
+              indicators: indicatorResult.value,
+            }) === "SKIP_BREAKOUT") {
+              experiment.record(entry.signal.productId, candle.start + config.intervalMs, entry.signal.side);
+              continue;
+            }
             if (
               entry.sizeMultiplier === 1 &&
               entry.confidenceOverride === undefined

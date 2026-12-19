@@ -10,6 +10,7 @@ import type {
 } from "@dodash/domain";
 import type { IndicatorSnapshot } from "@dodash/indicators-prolog";
 import type {
+	BreakoutDiagnostic,
 	DailyRiskWindow,
 	PaperValuationMark,
 	PaperPositionProtection,
@@ -241,6 +242,7 @@ export interface TradingCycleEffects {
 }
 
 export interface RunTradingCycleInput {
+	readonly breakoutDiagnostic?: BreakoutDiagnostic;
 	readonly session?: TradingMachineSession;
 	readonly agentId: string;
 	readonly configuration: AgentConfiguration;

@@ -1,5 +1,5 @@
 // P1.1b: opt-in, offline. The clock and the window cannot be overridden by CLI arguments.
-import { createHash } from "node:crypto";
+
 import {
 	mkdtempSync,
 	readFileSync,
@@ -17,65 +17,10 @@ import { expect, test, vi } from "vitest";
 import { loadHoldoutInput } from "../../../packages/backtest/scripts/breakout-holdout-input.ts";
 import { captureHoldout } from "../../../packages/backtest/scripts/collect-breakout-holdout.ts";
 import { compareBreakoutArms } from "./breakout-arms.mjs";
+import { breakoutVersions } from "./breakout-versions.mjs";
 
 vi.mock("agents", () => ({ Agent: class {} }));
 const root = new URL("../../../", import.meta.url);
-function versions() {
-	const common = [
-		"packages/backtest/scripts/parity-input.ts",
-		"packages/backtest/scripts/parity-indicators.ts",
-		"packages/backtest/scripts/parity-indicators.pl",
-		"packages/backtest/scripts/breakout-holdout-input.ts",
-		"packages/paper-execution/src/index.ts",
-		"packages/risk/src/risk.ts",
-		"models/paper-signal-policy.ts",
-		"models/paper-position-protection.ts",
-		"models/daily-risk.ts",
-		"models/paper-valuation.ts",
-		"models/paper-passive-order.ts",
-		"models/paper-passive-runtime.ts",
-		"models/multi-product-portfolio.machine.ts",
-		"packages/strategies/src/breakout.ts",
-		"packages/strategies/src/ema-cross.ts",
-		"packages/strategies/src/rsi-reversion.ts",
-		"packages/strategies/src/target-notional.ts",
-		"packages/strategies/src/confidence-calibration.ts",
-	];
-	const hash = (paths) => {
-		const h = createHash("sha256");
-		for (const path of paths)
-			h.update(path).update(readFileSync(new URL(path, root)));
-		return h.digest("hex");
-	};
-	return {
-		agent: hash([
-			...common,
-			"apps/agent/scripts/parity-agent.ts",
-			"apps/agent/src/strategy-registry.ts",
-			"apps/agent/src/interpreter.ts",
-			"apps/agent/src/trading-agent.ts",
-			"apps/agent/src/passive-store.ts",
-			"apps/agent/src/paper-order-store.ts",
-		]),
-		replay: hash([
-			...common,
-			"models/paper-market-execution.ts",
-			"models/paper-replay-daily-risk.ts",
-			"models/paper-replay-prior-stop.ts",
-			"models/paper-passive-protection.ts",
-			"packages/backtest/scripts/parity-replay.ts",
-			"packages/backtest/src/replay.ts",
-			"packages/backtest/src/passive-replay.ts",
-		]),
-		analysis: hash([
-			"models/paper-breakout-holdout.ts",
-			"models/paper-replay-parity.ts",
-			"apps/agent/scripts/breakout-arms.mjs",
-			"apps/agent/scripts/breakout-stats.mjs",
-			"apps/agent/scripts/paper-breakout-holdout.test.mjs",
-		]),
-	};
-}
 async function evaluate(directory) {
 	const asOf = Date.now();
 	if (decide({ asOf }) === "WAITING") return { status: "WAITING" };
@@ -100,7 +45,7 @@ async function evaluate(directory) {
 			dailyRisk: { agent: "PREVIOUS_MARK", replay: "PREVIOUS_MARK" },
 			priorStop: { agent: "STOP_FIRST", replay: "STOP_FIRST" },
 		};
-		const protocol = { manifest, versions: versions() };
+		const protocol = { manifest, versions: breakoutVersions("holdout") };
 		const arms = await compareBreakoutArms(input, protocol, {
 			prospective: true,
 		});

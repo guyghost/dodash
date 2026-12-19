@@ -155,6 +155,21 @@ describe("P0.6e prior stop before evaluation", () => {
 	const endingAtMidnight = (sign: number) =>
 		fixture(sign, 4, [btc], 100, 1_000, 0, midnight - 4 * step);
 
+	it.each([1, -1])(
+		"P1.2 V2 — directional mode preserves exit and priority stop (%i)",
+		async (sign) => {
+			const input = endingAtMidnight(sign);
+			const record = vi.fn();
+			const rows = await replay({
+				...input,
+				breakoutDiagnostic: { mode: "DIRECTIONAL", record },
+			});
+			expect(rows).toEqual(await replay(endingAtMidnight(sign)));
+			expect(rows[3]?.settlements[0]?.reason).toBe("PRIOR_STOP");
+			expect(record).not.toHaveBeenCalled();
+		},
+	);
+
 	it("V1 defaults to EVALUATE_ALWAYS and rejects incompatible modes before evaluation", async () => {
 		const input = fixture(1, 4);
 		const evaluate = vi.spyOn(input.strategies, "evaluateAll");
@@ -544,7 +559,11 @@ describe("P0.6d paper wake UTC daily risk", () => {
 			grossExposure: 0,
 			cash: 10_000,
 			dailyPnl: 0,
-			dailyOpening: { openingEquity: 10_000, beforeRiskPnl: 0, publishedPnl: 0 },
+			dailyOpening: {
+				openingEquity: 10_000,
+				beforeRiskPnl: 0,
+				publishedPnl: 0,
+			},
 		});
 	});
 

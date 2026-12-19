@@ -12,7 +12,10 @@ import type {
 	IndicatorConfig,
 	IndicatorSnapshot,
 } from "@dodash/indicators-prolog";
-import { DEFAULT_PAPER_SIGNAL_POLICY } from "@dodash/models";
+import {
+	type BreakoutDiagnostic,
+	DEFAULT_PAPER_SIGNAL_POLICY,
+} from "@dodash/models";
 import {
 	createBreakoutStrategy,
 	createEmaCrossStrategy,
@@ -122,6 +125,7 @@ type Series = Readonly<Record<string, readonly Candle[]>>;
 type Leaders = Readonly<Record<number, IndicatorSnapshot>>;
 export type ParityRun = Readonly<
 	typeof config & {
+		readonly breakoutDiagnostic?: BreakoutDiagnostic;
 		scope: "PRODUCT" | "PORTFOLIO";
 		datasetHash: string;
 		configHash: string;
@@ -141,8 +145,7 @@ function gated(strategy: Strategy, decisionStart: number): Strategy {
 		id: sized.id,
 		evaluate(context) {
 			const last = context.candles.at(-1);
-			if (last && last.start >= decisionStart)
-				return sized.evaluate(context);
+			if (last && last.start >= decisionStart) return sized.evaluate(context);
 			const hold = createSignal({
 				strategyId: sized.id,
 				productId: context.productId,
@@ -305,7 +308,10 @@ export async function loadParityInput(
 }
 
 /** P1.1b : préparation indépendante, sans lire ni alimenter le cache P0. */
-export function preparePortfolioInput(candles: Series, hash: string): ParityRun {
+export function preparePortfolioInput(
+	candles: Series,
+	hash: string,
+): ParityRun {
 	return parityRun("PORTFOLIO", candles, hash, prepare(candles));
 }
 

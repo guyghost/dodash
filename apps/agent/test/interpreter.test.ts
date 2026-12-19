@@ -329,7 +329,7 @@ describe("runTradingCycle — NEXT_PRIMARY_CLOSE", () => {
     const { input, effects, reduction, intents } = fixture();
     effects.settlePassiveBeforeDecision = async () => ok({ ...ready, reduction });
     effects.proposePortfolioRisk = async () => ({ approved, reasonCode: null });
-    const result = await runTradingCycle(input);
+    const result = await runTradingCycle({ ...input, breakoutDiagnostic: { mode: "DIRECTIONAL", record: () => { throw Error("unexpected entry"); } } });
     expect(result.artifacts?.indicators).toBeUndefined();
     expect(result.artifacts?.order).toEqual(reduction);
     expect(intents).toEqual(approved ? [reduction] : []);

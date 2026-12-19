@@ -10,6 +10,7 @@ import {
   decisionCandlePnl,
   evaluatePaperOpenPositionExit,
   filterPaperEntrySignals,
+  resolvePaperBreakoutRegime,
   planCycleWake,
   planMarketRetry,
   planTargetExposure,
@@ -656,6 +657,18 @@ export const runTradingCycle = async (
                       sizeMultiplier,
                       confidenceOverride,
                     } of scaledEntries) {
+                      const experiment = input.breakoutDiagnostic;
+                      if (experiment && sig.side !== "HOLD" && resolvePaperBreakoutRegime({
+                        mode: experiment.mode,
+                        strategyId: sig.strategyId,
+                        side: sig.side,
+                        positionSide: "FLAT",
+                        timeframeMs: candleDurationMs,
+                        indicators: artifacts.indicators,
+                      }) === "SKIP_BREAKOUT") {
+                        experiment.record(sig.productId, last.start + candleDurationMs, sig.side);
+                        continue;
+                      }
                       if (
                         sizeMultiplier === 1 &&
                         confidenceOverride === undefined

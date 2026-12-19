@@ -259,6 +259,7 @@ test.skipIf(!output)(
 			"packages/backtest/scripts/parity-indicators.pl",
 			"packages/paper-execution/src/index.ts",
 			"models/paper-signal-policy.ts",
+			"models/paper-breakout-regime.ts",
 			"models/paper-position-protection.ts",
 			"models/daily-risk.ts",
 			"models/paper-valuation.ts",
