@@ -25,3 +25,7 @@ Statut : normatif (2026-12-19). Proposition non implémentée, diagnostic local 
 - V1 : OFF, à plat, avant/à/après 15 minutes, LONG/SHORT, équilibre et deux côtés du seuil, rapprochement au broker et données invalides.
 - V2 : règlements, stop prioritaire, sortie ordinaire et limite en attente préservés, pas de double sortie ni de transfert lors d’une réouverture.
 - V3 : contrôle P1.5d identique, 19 196 lignes MATCH par configuration, répétitions des deux moteurs, rapprochement des décisions et des frais.
+
+## Amendement 2026-12-19 — Vérification locale
+
+Implémentation limitée au banc hors ligne après validation humaine. [Résultat P1.5f](../docs/analysis/paper-time-exit-2026-12-19.md) : 51 propositions exécutées, −37,33 USD relativement au témoin. Variante écartée ; aucune activation.
