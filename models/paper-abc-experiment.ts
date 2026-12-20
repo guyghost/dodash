@@ -13,6 +13,7 @@ export type ExperimentSnapshot = Omit<ContinuousSnapshot, "manifest"> & {
 	runId: string;
 };
 const { count, firstClose, intervalMs } = grid;
+export const EXPERIMENT_PUBLICATION_DELAY_MS = 60_000;
 export function experimentClose(cursor: number) {
 	return Number.isSafeInteger(cursor) && cursor >= 0 && cursor < count
 		? firstClose + cursor * intervalMs
@@ -30,7 +31,7 @@ export function experimentFreshness(cursor: number, now: number) {
 		return "INVALID_GRID";
 	return now >= close + 900000
 		? "LAG_LIMIT"
-		: now < close + 60000
+		: now < close + EXPERIMENT_PUBLICATION_DELAY_MS
 			? "WAIT"
 			: "FETCH_DUE";
 }

@@ -2,6 +2,7 @@ import type {
 	ContinuousBatch,
 	ContinuousStages,
 } from "./paper-abc-continuous.types.js";
+import { resolvePaperAbcDispatch } from "./paper-abc-dispatch.js";
 import {
 	ABC_EXPERIMENT_LOCAL_ID,
 	ABC_EXPERIMENT as grid,
@@ -136,7 +137,9 @@ export function resolvePaperAbcExperiment({
 				"NONE",
 				c.cursor,
 			);
-		const f = experimentFreshness(c.cursor, now);
+		const { code: f } = resolvePaperAbcDispatch({ manifest, now, control: c });
+		if (f === "INVALID_CONFIG" || f === "DISABLED" || f === "ENDED")
+			return stop("CONFLICT");
 		if (f === "INVALID_GRID" || f === "LAG_LIMIT")
 			return result("halted", f, "STOP", c.cursor);
 		if (!evidence?.tick)
