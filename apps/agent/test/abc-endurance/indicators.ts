@@ -14,7 +14,7 @@ const { warmup, indicators: config } = abcConfig;
  * never any financial field, and never bootstrap Tau from reference snapshots. */
 export async function enduranceIndicators(
 	batch: ContinuousBatch,
-	previous: ContinuousSnapshot,
+	previous: Pick<ContinuousSnapshot, "control" | "books">,
 ) {
 	const initial = previous.control.cursor === 0;
 	const history = initial ? null : (previous.books.A as PaperAbcBook).candles;
