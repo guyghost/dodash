@@ -12,7 +12,7 @@ import {
 } from "@dodash/strategies";
 import { enduranceProof } from "../../../apps/agent/test/abc-endurance/proof.ts";
 import { replayDemo } from "./abc-demo-replay.mjs";
-import { strategyOptions } from "./parity-config.ts";
+import { abcConfig, strategyOptions } from "./parity-config.ts";
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const read = (path) => readFileSync(new URL(path, import.meta.url));
@@ -65,7 +65,26 @@ function isolate(inputs, previous) {
 	};
 }
 
-async function sample() {
+// The flag is diagnostic only. Do not change the default runtime, oracle or trading code.
+const compatibilityFlag = "--no-use-std-math-pow";
+async function checkTau(windows) {
+	const { computeIndicators } = await import("@dodash/indicators-prolog");
+	assert.equal(windows.length, focus.length * abcConfig.products.length);
+	for (const { candles, expected } of windows) {
+		assert.equal(candles.length, abcConfig.warmup);
+		const computed = await computeIndicators(candles, abcConfig.indicators);
+		assert(computed.ok);
+		assert.deepEqual(computed.value, expected);
+	}
+	return {
+		flag: compatibilityFlag,
+		tauBatches: focus,
+		tauSnapshots: windows.length,
+	};
+}
+async function sample(compat = false) {
+	const windows = [];
+	if (compat) assert.deepEqual(process.execArgv, [compatibilityFlag]);
 	const differences = [],
 		traces = {};
 	let previous,
@@ -85,13 +104,22 @@ async function sample() {
 			operations += r.operations.length;
 			omissions += r.omitted.length;
 		}
-		if (focus.includes(count)) traces[count] = isolate(inputs, previous);
+		if (focus.includes(count)) {
+			traces[count] = isolate(inputs, previous);
+			if (compat)
+				for (const id of abcConfig.products)
+					windows.push({
+						candles: inputs.results.A.next.candles[id],
+						expected: inputs.indicators[id].at(-1),
+					});
+		}
 		previous = inputs.indicators;
 	});
 	assert.equal(count, 144);
 	assert.equal(decisions, 1728);
 	assert.equal(sha256(demo), oracle.demoHash);
 	return {
+		...(compat ? { compatibility: await checkTau(windows) } : {}),
 		node: process.version,
 		v8: process.versions.v8,
 		count,
@@ -150,20 +178,42 @@ function explain(batch, left, right) {
 }
 
 if (process.argv[2] === "--sample") {
-	process.stdout.write(JSON.stringify(await sample()));
+	assert(
+		process.argv.length === 3 ||
+			(process.argv.length === 4 && process.argv[3] === "--compat-v1"),
+	);
+	process.stdout.write(
+		JSON.stringify(await sample(process.argv[3] === "--compat-v1")),
+	);
 } else {
 	assert.equal(process.versions.node.split(".")[0], "22");
-	assert.equal(process.argv.length, 3, "Pass the Node 26 executable");
+	const compat = process.argv[3] === "--compat-v1";
+	assert.equal(
+		process.argv.length,
+		compat ? 4 : 3,
+		"Pass the Node 26 executable and optionally --compat-v1",
+	);
 	const { traces: left, ...baseline } = await sample();
 	assert.deepEqual(baseline.differences, [], "Node 22 is not the V1 reference");
 	const { traces: right, ...target } = JSON.parse(
 		execFileSync(
 			process.argv[2],
-			[fileURLToPath(import.meta.url), "--sample"],
+			[
+				...(compat ? [compatibilityFlag] : []),
+				fileURLToPath(import.meta.url),
+				"--sample",
+				...(compat ? ["--compat-v1"] : []),
+			],
 			{ encoding: "utf8" },
 		),
 	);
 	assert.match(target.node, /^v26\./);
+	if (compat)
+		assert.deepEqual(target.compatibility, {
+			flag: compatibilityFlag,
+			tauBatches: focus,
+			tauSnapshots: 16,
+		});
 	const changes = [];
 	if (target.differences.length) {
 		assert.deepEqual(
