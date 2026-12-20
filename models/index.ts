@@ -805,6 +805,7 @@ export { resolvePaperTimeExit } from "./paper-time-exit.js";
 export { resolvePaperShortEntry, type PaperShortEntryMode } from "./paper-short-entry.js";
 export * from "./paper-asset-entry.js";
 export * from "./paper-immediate-take-profit.js";
+export * from "./paper-confluence.js";
 export { resolvePaperBreakEven, type PaperBreakEvenDiagnostic } from "./paper-break-even.js";
 export {
 	DEFAULT_PAPER_POSITION_PROTECTION_OPTIONS,
