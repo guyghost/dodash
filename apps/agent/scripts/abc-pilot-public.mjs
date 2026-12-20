@@ -2,41 +2,13 @@
 import { createHash } from "node:crypto";
 import { registerHooks } from "node:module";
 import { decodePublicPilot, publicPilotRequests } from "@dodash/models";
+import { readCandleResponses } from "./abc-candles.mjs";
 
 export async function readPublicPilot(now, request = fetch) {
-	const bodies = publicPilotRequests(now);
-	if (!bodies) throw Error("INVALID_GRID");
-	const responses = [];
-	const signal = AbortSignal.timeout(30000);
-	try {
-		for (const body of bodies) {
-			const res = await request("https://api.hyperliquid.xyz/info", {
-				method: "POST",
-				headers: { "content-type": "application/json" },
-				redirect: "error",
-				credentials: "omit",
-				signal,
-				body: JSON.stringify(body),
-			});
-			if (!res.ok || !res.body) throw Error("SOURCE_UNAVAILABLE");
-			const reader = res.body.getReader();
-			const chunks = [];
-			let size = 0;
-			for (;;) {
-				const { value, done } = await reader.read();
-				if (done) break;
-				size += value.byteLength;
-				if (size > 262144) {
-					await reader.cancel();
-					throw Error("SOURCE_UNAVAILABLE");
-				}
-				chunks.push(value);
-			}
-			responses.push(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-		}
-	} catch {
-		throw Error("SOURCE_UNAVAILABLE");
-	}
+	const responses = await readCandleResponses(
+		publicPilotRequests(now),
+		request,
+	);
 	const batch = decodePublicPilot(now, responses);
 	if (typeof batch === "string") throw Error(batch);
 	return batch;
