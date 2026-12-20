@@ -1,7 +1,9 @@
+import { ABC_REHEARSAL_ID } from "./paper-abc-activation.proofs.js";
 import {
 	ABC_CONTINUOUS,
 	resolveContinuousFreshness,
 } from "./paper-abc-continuous.js";
+import { ABC_PILOT } from "./paper-abc-pilot.js";
 import type {
 	WatchEvidence,
 	WatchIncidentCode,
@@ -13,8 +15,8 @@ export type * from "./paper-abc-watch.types.js";
 
 const { runId, version, mode, firstClose, intervalMs, count } = ABC_CONTINUOUS;
 const approved = (run: WatchRun) =>
-	run?.runId === runId &&
-	run.version === version &&
+	((run?.runId === runId && run.version === version) ||
+		(run?.runId === ABC_REHEARSAL_ID && run.version === ABC_PILOT.version)) &&
 	run.mode === mode &&
 	run.approved === true &&
 	run.private === true;
@@ -83,6 +85,7 @@ const severity = {
 } as const;
 
 function alert(
+	runId: string,
 	previous: WatchSnapshot,
 	code: WatchIncidentCode,
 	now: number,
@@ -121,11 +124,17 @@ function alert(
 }
 
 function coherent(
+	expectedRun: WatchRun,
 	e: Exclude<WatchEvidence, string | null>,
 	previous: WatchSnapshot,
 	now: number,
 ) {
-	if (e?.runId !== runId || e.version !== version || !e.control || !e.revisions)
+	if (
+		e?.runId !== expectedRun.runId ||
+		e.version !== expectedRun.version ||
+		!e.control ||
+		!e.revisions
+	)
 		return false;
 	const { cursor, state, stopped } = e.control;
 	const { A, B, C } = e.revisions;
@@ -164,21 +173,23 @@ export function resolvePaperAbcWatch({
 		now < previous.now ||
 		now > 8_640_000_000_000_000
 	)
-		return alert(previous, "INVALID_EVIDENCE", previous.now);
-	if (evidence === "UNAVAILABLE") return alert(previous, "UNAVAILABLE", now);
-	if (!evidence || !coherent(evidence, previous, now))
-		return alert(previous, "INVALID_EVIDENCE", now);
+		return alert(expectedRun.runId, previous, "INVALID_EVIDENCE", previous.now);
+	if (evidence === "UNAVAILABLE")
+		return alert(expectedRun.runId, previous, "UNAVAILABLE", now);
+	if (!evidence || !coherent(expectedRun, evidence, previous, now))
+		return alert(expectedRun.runId, previous, "INVALID_EVIDENCE", now);
 	const { control, revisions } = evidence;
 	const { cursor, state, stopped } = control;
-	if (state === "failed") return alert(previous, "ENGINE_FAILED", now, cursor);
+	if (state === "failed")
+		return alert(expectedRun.runId, previous, "ENGINE_FAILED", now, cursor);
 	if (stopped || state === "halted")
-		return alert(previous, "STOPPED", now, cursor);
+		return alert(expectedRun.runId, previous, "STOPPED", now, cursor);
 	if (
 		revisions.A !== cursor ||
 		revisions.B !== cursor ||
 		revisions.C !== cursor
 	)
-		return alert(previous, "UNSYNCHRONIZED", now, cursor);
+		return alert(expectedRun.runId, previous, "UNSYNCHRONIZED", now, cursor);
 	if (state !== "ended") {
 		const expectedClose = firstClose + cursor * intervalMs;
 		const freshness = resolveContinuousFreshness(
@@ -186,12 +197,18 @@ export function resolvePaperAbcWatch({
 			now,
 		);
 		if (freshness === "LAG_LIMIT")
-			return alert(previous, "LAG_LIMIT", now, cursor);
+			return alert(expectedRun.runId, previous, "LAG_LIMIT", now, cursor);
 		if (now >= expectedClose + 300_000)
-			return alert(previous, "LATE", now, cursor);
+			return alert(expectedRun.runId, previous, "LATE", now, cursor);
 		// La disponibilité du lecteur ne prouve pas une nouvelle transaction.
 		if (previous.incident && cursor === previous.cursor)
-			return alert(previous, previous.incident.code, now, cursor);
+			return alert(
+				expectedRun.runId,
+				previous,
+				previous.incident.code,
+				now,
+				cursor,
+			);
 	}
 	const complete = state === "ended";
 	return {

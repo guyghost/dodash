@@ -115,7 +115,7 @@ export function createWatchJournal(db, runId) {
 		!runId.trim() ||
 		db
 			.prepare(
-				"SELECT 1 FROM sqlite_master WHERE name COLLATE NOCASE IN ('abc_control','abc_books','abc_batches','abc_operations') LIMIT 1",
+				"SELECT 1 FROM sqlite_master WHERE name COLLATE NOCASE IN ('abc_control','abc_books','abc_batches','abc_operations','activation_once','activation_control','activation_books','activation_batches','activation_operations') LIMIT 1",
 			)
 			.get()
 	)
