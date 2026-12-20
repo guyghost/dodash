@@ -100,7 +100,9 @@ const schema = `CREATE TABLE experiment_once(id INTEGER PRIMARY KEY CHECK(id=1),
 
 /** Une base vierge ou cette répétition locale uniquement. Aucun chemin de remise à plat. */
 export class ExperimentStorage {
-	constructor(private readonly db: DatabaseSync) {
+	private readonly db: DatabaseSync;
+	constructor(db: DatabaseSync) {
+		this.db = db;
 		const existing = db
 			.prepare(
 				"SELECT name FROM sqlite_schema WHERE type IN ('table','view') AND name NOT GLOB 'sqlite_*'",

@@ -15,7 +15,8 @@
     "prepare:abc": "node scripts/prepare-abc-pilot.mjs",
     "test:abc-pilot": "ABC_PILOT_TAU=1 vitest run abc-pilot",
     "test:abc-activation": "vitest run test/abc-activation",
-    "test:abc-experiment": "ABC_EXPERIMENT_WEEK=1 vitest run test/abc-experiment"
+    "test:abc-experiment": "ABC_EXPERIMENT_WEEK=1 vitest run test/abc-experiment abc-candles abc-experiment.test.mjs",
+    "abc:experiment": "node scripts/abc-experiment.mjs"
   },
   "dependencies": {
     "@dodash/allocator": "workspace:*",
