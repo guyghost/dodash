@@ -1,0 +1,1579 @@
+{
+  "datasetHash": "f6cf5d65d563e21c216b51777fd36173b0bfc10ad8b2ddda7af23286f34e18cc",
+  "trace": "20ff311a00d1e64cce5c8b3f96228368790533616f5d1c274f1da3271b0db28a",
+  "rows": 19196,
+  "groups": {
+    "DOUBLE:ema-cross": {
+      "count": 4,
+      "wins": 1,
+      "net": -4.223147317214292
+    },
+    "SINGLE:breakout": {
+      "count": 48,
+      "wins": 31,
+      "net": 56.42810844214098
+    },
+    "SINGLE:ema-cross": {
+      "count": 56,
+      "wins": 35,
+      "net": 40.46583294914558
+    },
+    "DOUBLE:breakout+ema-cross": {
+      "count": 5,
+      "wins": 5,
+      "net": 27.18109403186056
+    }
+  },
+  "matches": [
+    {
+      "id": "ETH-USD",
+      "at": 1795905300000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 38.15523896780367,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1795911600000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 26.116580373256824,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "DISTANCE",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1795911600000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 22.93944177205245,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1795917900000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 21.39730157260505,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1795918200000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 40.09673777707964,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1795918200000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 39.26793553508741,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1795929000000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "APPROVED",
+      "adx": 8.807598996202207,
+      "common": [],
+      "breakout": "ADX",
+      "keep": [
+        "ema-cross"
+      ],
+      "stage": "FILLED",
+      "key": "[\"SOL-USD\",\"LONG\",1795929300000,70.542]",
+      "net": 2.7364855147866605
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1795931700000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 22.84249903947123,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1795939500000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 17.047197962379755,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1795973100000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 33.34554798569204,
+      "common": [
+        "COOLDOWN"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1795973100000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 26.426599563831935,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1795976400000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 14.046825068578654,
+      "common": [
+        "STRETCH",
+        "CLIMAX"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1795983600000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 58.948935456424536,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1795995600000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 46.206141529814325,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1795995900000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 41.38535065988716,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "DISTANCE",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1795995900000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 42.09342779207493,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796002800000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 45.682195728535966,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796040000000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 60.56689504896973,
+      "common": [
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796043300000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 42.73951919767695,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796043300000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "APPROVED",
+      "stage": "REDUCTION"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796071500000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 19.336262058535503,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796071500000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "stage": "OPEN"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796090700000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 31.665987030120537,
+      "common": [
+        "STRETCH",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796128500000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 29.757173276092782,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796131500000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 22.067589542245564,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796150400000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 17.104316264113788,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796151000000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 20.214513793789028,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796159100000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 19.814758417786425,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796179500000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 16.34469985171064,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796179500000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 18.882550844196455,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796190900000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 61.921892931097695,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796197800000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 30.69949202998877,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796197800000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 39.03842991108969,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796198700000,
+      "side": "BUY",
+      "rsi": "SELL",
+      "admission": "NO_ACTION",
+      "adx": 27.142501199411964,
+      "common": [
+        "STRETCH",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796212500000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 22.286981957917703,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796230200000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "APPROVED",
+      "stage": "REDUCTION"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796238900000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 28.039969324296184,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796245500000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "APPROVED",
+      "adx": 43.2382105156182,
+      "common": [],
+      "breakout": null,
+      "keep": [
+        "breakout",
+        "ema-cross"
+      ],
+      "stage": "EXPIRED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796245500000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "stage": "OPEN"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796306700000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 20.177597178088142,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "DISTANCE",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796320800000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 38.54359976154945,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796328900000,
+      "side": "BUY",
+      "rsi": "SELL",
+      "admission": "NO_ACTION",
+      "adx": 34.338981903174066,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796328900000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 29.849664370527254,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796340000000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 39.75186334163171,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "DISTANCE",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796340300000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 34.61386439913346,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796346600000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 20.007835306788895,
+      "common": [
+        "STRETCH"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796366400000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 15.545350666579818,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796366400000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 26.519106527157795,
+      "common": [
+        "STRETCH",
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796379900000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 11.547165869220729,
+      "common": [
+        "STRETCH",
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796380200000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 18.291208276059898,
+      "common": [
+        "STRETCH",
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796386800000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 21.48168616684514,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796462400000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 12.511140101793842,
+      "common": [
+        "STRETCH",
+        "CLIMAX"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796462700000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 15.687229915324442,
+      "common": [
+        "STRETCH",
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796466900000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 19.64028618428217,
+      "common": [
+        "STRETCH",
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796479800000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 44.19906350539463,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796479800000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 53.18905877962466,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796490000000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "APPROVED",
+      "adx": 37.65284278458374,
+      "common": [],
+      "breakout": null,
+      "keep": [
+        "breakout",
+        "ema-cross"
+      ],
+      "stage": "FILLED",
+      "key": "[\"SOL-USD\",\"LONG\",1796490300000,55.728]",
+      "net": 8.81920710225707
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796520000000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 19.978297270875874,
+      "common": [
+        "STRETCH",
+        "TREND"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796526300000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 34.11499009521508,
+      "common": [
+        "BTC",
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796579400000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 10.852746068142595,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796586900000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 37.34505801144834,
+      "common": [
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796586900000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 12.70655451582329,
+      "common": [
+        "STRETCH",
+        "CLIMAX"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796586900000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 10.370780261388104,
+      "common": [
+        "STRETCH"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796594700000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 28.196491344406628,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796605500000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 50.2676942548056,
+      "common": [
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796605500000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 36.29359197337329,
+      "common": [
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796609100000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 21.88289565789442,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796609100000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 9.831601491919201,
+      "common": [
+        "STRETCH",
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796639700000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 38.205680802708294,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796667000000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "APPROVED",
+      "adx": 35.29703916038638,
+      "common": [],
+      "breakout": null,
+      "keep": [
+        "breakout",
+        "ema-cross"
+      ],
+      "stage": "FILLED",
+      "key": "[\"XRP-USD\",\"LONG\",1796667300000,0.79383]",
+      "net": 2.716180231245527
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796667900000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 30.97376137772872,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796677200000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 30.82271469381967,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796680500000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "APPROVED",
+      "adx": 13.657905604169475,
+      "common": [],
+      "breakout": "ADX",
+      "keep": [
+        "ema-cross"
+      ],
+      "stage": "FILLED",
+      "key": "[\"BTC-USD\",\"LONG\",1796680800000,47788]",
+      "net": -0.9678451124743113
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796695800000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 26.377104137880902,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796697300000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 30.05312963206316,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796697300000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 39.099416535531944,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796714100000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 24.613044126375126,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "DISTANCE",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796714100000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 29.316251342644488,
+      "common": [
+        "COOLDOWN"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796720100000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 25.414835501436098,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796751600000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 22.296067413502776,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796773800000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "APPROVED",
+      "adx": 16.976924092519955,
+      "common": [],
+      "breakout": "ADX",
+      "keep": [
+        "ema-cross"
+      ],
+      "stage": "FILLED",
+      "key": "[\"ETH-USD\",\"SHORT\",1796774100000,1429.1]",
+      "net": -2.258320392140149
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796782500000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "APPROVED",
+      "adx": 23.506059226417197,
+      "common": [],
+      "breakout": null,
+      "keep": [
+        "breakout",
+        "ema-cross"
+      ],
+      "stage": "FILLED",
+      "key": "[\"SOL-USD\",\"SHORT\",1796782800000,59.65]",
+      "net": 3.530261962736354
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796800200000,
+      "side": "BUY",
+      "rsi": "SELL",
+      "admission": "NO_ACTION",
+      "adx": 30.846501681347956,
+      "common": [
+        "STRETCH",
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796800200000,
+      "side": "BUY",
+      "rsi": "SELL",
+      "admission": "NO_ACTION",
+      "adx": 25.81480031320925,
+      "common": [
+        "STRETCH",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796820000000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "APPROVED",
+      "adx": 44.49470598257834,
+      "common": [],
+      "breakout": null,
+      "keep": [
+        "breakout",
+        "ema-cross"
+      ],
+      "stage": "FILLED",
+      "key": "[\"XRP-USD\",\"LONG\",1796820300000,0.80328]",
+      "net": 7.542418637441234
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796843100000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 10.141625688121879,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796901000000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 29.79586025372913,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1796907900000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 19.881421353373835,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796914800000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 24.470851640553096,
+      "common": [
+        "STRETCH",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796936100000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 44.34464702602683,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796950200000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 47.85211051487346,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "CLOSE_POSITION",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796950500000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 35.92025547201069,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796950500000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 45.60922161392091,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1796962500000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 38.05456441131315,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1796971500000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 34.6253174935052,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1796991900000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 28.641836990930777,
+      "common": [
+        "TREND"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "XRP-USD",
+      "at": 1797004500000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 34.73077757134499,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": "DISTANCE",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1797017100000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 5.661352883931985,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1797079200000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 10.959987677960912,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1797079200000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "APPROVED",
+      "stage": "REDUCTION"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1797116700000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 18.615731678522938,
+      "common": [
+        "CLIMAX"
+      ],
+      "breakout": null,
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "ETH-USD",
+      "at": 1797177900000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 11.24805431357881,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1797228000000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 7.189188495877728,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1797233400000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "APPROVED",
+      "adx": 39.863802835411256,
+      "common": [],
+      "breakout": "CLOSE_POSITION",
+      "keep": [
+        "ema-cross"
+      ],
+      "stage": "FILLED",
+      "key": "[\"BTC-USD\",\"SHORT\",1797233700000,47266]",
+      "net": -3.7334673273864922
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1797254700000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 10.209732668566657,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1797266100000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 7.360364029343294,
+      "common": [
+        "TREND"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    },
+    {
+      "id": "BTC-USD",
+      "at": 1797279300000,
+      "side": "SELL",
+      "rsi": "HOLD",
+      "admission": "APPROVED",
+      "adx": 25.577311661750326,
+      "common": [],
+      "breakout": null,
+      "keep": [
+        "breakout",
+        "ema-cross"
+      ],
+      "stage": "FILLED",
+      "key": "[\"BTC-USD\",\"SHORT\",1797279600000,46585]",
+      "net": 4.573026098180376
+    },
+    {
+      "id": "SOL-USD",
+      "at": 1797324600000,
+      "side": "BUY",
+      "rsi": "HOLD",
+      "admission": "NO_ACTION",
+      "adx": 17.222955019564896,
+      "common": [
+        "TREND",
+        "CLIMAX"
+      ],
+      "breakout": "ADX",
+      "keep": [],
+      "stage": "FILTERED"
+    }
+  ]
+}
