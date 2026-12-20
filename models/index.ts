@@ -809,6 +809,7 @@ export * from "./paper-confluence.js";
 export * from "./paper-atr-distance.js";
 export * from "./paper-atr-break-even.js";
 export * from "./paper-reentry.js";
+export * from "./paper-risk-allocation.js";
 export { resolvePaperBreakEven, type PaperBreakEvenDiagnostic } from "./paper-break-even.js";
 export {
 	DEFAULT_PAPER_POSITION_PROTECTION_OPTIONS,
