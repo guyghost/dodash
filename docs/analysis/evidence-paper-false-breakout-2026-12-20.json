@@ -1,0 +1,2227 @@
+{
+  "datasetHash": "f6cf5d65d563e21c216b51777fd36173b0bfc10ad8b2ddda7af23286f34e18cc",
+  "trace": "20ff311a00d1e64cce5c8b3f96228368790533616f5d1c274f1da3271b0db28a",
+  "hashes": {
+    "entry-regimes": "e9eda634cafecd98469632ce387e79a03bf8031bd8680c916620c459369a6f62",
+    "asset-entry": "ea4e2e69aa29b6f1bdc6317d4cef43a7c67b1a4f37e38fe61b0f5e2285029301"
+  },
+  "total": {
+    "n": 48,
+    "wins": 31,
+    "stops": 15,
+    "net": 56.42810844214098,
+    "stress": 29.139442287063552
+  },
+  "byAsset": {
+    "XRP-USD": {
+      "n": 5,
+      "wins": 4,
+      "stops": 1,
+      "net": 22.755237237481296,
+      "stress": 20.015411633142122
+    },
+    "ETH-USD": {
+      "n": 15,
+      "wins": 10,
+      "stops": 3,
+      "net": 17.735526969213478,
+      "stress": 8.960680115237817
+    },
+    "BTC-USD": {
+      "n": 18,
+      "wins": 9,
+      "stops": 9,
+      "net": -2.1264323738598296,
+      "stress": -12.569055204305318
+    },
+    "SOL-USD": {
+      "n": 10,
+      "wins": 8,
+      "stops": 2,
+      "net": 18.06377660930605,
+      "stress": 12.732405742988933
+    }
+  },
+  "byPeriod": {
+    "rest": {
+      "n": 23,
+      "wins": 20,
+      "stops": 3,
+      "net": 72.27937950793796,
+      "stress": 59.68449082458366
+    },
+    "8-12": {
+      "n": 25,
+      "wins": 11,
+      "stops": 12,
+      "net": -15.851271065796976,
+      "stress": -30.545048537520103
+    }
+  },
+  "volume": {
+    "ordinary": {
+      "n": 21,
+      "wins": 14,
+      "stops": 7,
+      "net": 30.990263254648156,
+      "stress": 20.226530384908013
+    },
+    "spike": {
+      "n": 27,
+      "wins": 17,
+      "stops": 8,
+      "net": 25.43784518749284,
+      "stress": 8.912911902155543
+    }
+  },
+  "first": {
+    "0": {
+      "n": 12,
+      "wins": 5,
+      "stops": 7,
+      "net": -15.000893109264108,
+      "stress": -21.7039977487604
+    },
+    "5": {
+      "n": 8,
+      "wins": 2,
+      "stops": 4,
+      "net": -13.51170765133216,
+      "stress": -17.738828533900136
+    },
+    "10": {
+      "n": 1,
+      "wins": 1,
+      "stops": 0,
+      "net": 11.279754697874253,
+      "stress": 10.926764451954607
+    },
+    "15": {
+      "n": 1,
+      "wins": 0,
+      "stops": 1,
+      "net": -1.2006840340436753,
+      "stress": -1.8277099709076892
+    },
+    "none": {
+      "n": 26,
+      "wins": 23,
+      "stops": 3,
+      "net": 74.86163853890667,
+      "stress": 59.48321408867717
+    }
+  },
+  "beforeExit": {
+    "false": {
+      "n": 26,
+      "wins": 23,
+      "stops": 3,
+      "net": 74.86163853890667,
+      "stress": 59.48321408867717
+    },
+    "true": {
+      "n": 22,
+      "wins": 8,
+      "stops": 12,
+      "net": -18.43353009676569,
+      "stress": -30.343771801613617
+    }
+  },
+  "contrast": {
+    "all": {
+      "excessBp": {
+        "winMedian": 18.404907975460432,
+        "lossMedian": 8.870734826917523,
+        "score": 0.683111954459203,
+        "within": 0.6490066225165563,
+        "samePairs": 151
+      },
+      "excessAtr": {
+        "winMedian": 0.5131889455416543,
+        "lossMedian": 0.4611780704460988,
+        "score": 0.6110056925996205,
+        "within": 0.609271523178808,
+        "samePairs": 151
+      },
+      "limitAtr": {
+        "winMedian": 0.5131889455416543,
+        "lossMedian": 0.4611780704460988,
+        "score": 0.6110056925996205,
+        "within": 0.609271523178808,
+        "samePairs": 151
+      },
+      "relativeVolume": {
+        "winMedian": 2.28828263440239,
+        "lossMedian": 2.432238613183718,
+        "score": 0.4686907020872865,
+        "within": 0.46357615894039733,
+        "samePairs": 151
+      },
+      "rangeAtr": {
+        "winMedian": 1.6687354905294833,
+        "lossMedian": 1.6073439209383646,
+        "score": 0.5502846299810247,
+        "within": 0.5695364238410596,
+        "samePairs": 151
+      },
+      "closePos": {
+        "winMedian": 0.8153846153846154,
+        "lossMedian": 0.7839721254355401,
+        "score": 0.5227703984819735,
+        "within": 0.5596026490066225,
+        "samePairs": 151
+      },
+      "atrBp": {
+        "winMedian": 31.952993282920044,
+        "lossMedian": 24.63084206763326,
+        "score": 0.6736242884250474,
+        "within": 0.6490066225165563,
+        "samePairs": 151
+      }
+    },
+    "XRP-USD": {
+      "excessBp": {
+        "winMedian": 18.413132378538393,
+        "lossMedian": 40.265067844746305,
+        "score": 0.25,
+        "within": 0.25,
+        "samePairs": 4
+      },
+      "excessAtr": {
+        "winMedian": 0.7239511004480643,
+        "lossMedian": 0.6461302224057284,
+        "score": 0.75,
+        "within": 0.75,
+        "samePairs": 4
+      },
+      "limitAtr": {
+        "winMedian": 0.7239511004480643,
+        "lossMedian": 0.6461302224057284,
+        "score": 0.75,
+        "within": 0.75,
+        "samePairs": 4
+      },
+      "relativeVolume": {
+        "winMedian": 1.6750505205262702,
+        "lossMedian": 1.644373434945768,
+        "score": 0.75,
+        "within": 0.75,
+        "samePairs": 4
+      },
+      "rangeAtr": {
+        "winMedian": 1.6669704516773036,
+        "lossMedian": 1.8553457170020253,
+        "score": 0.25,
+        "within": 0.25,
+        "samePairs": 4
+      },
+      "closePos": {
+        "winMedian": 0.8427576512682815,
+        "lossMedian": 0.9072052401746712,
+        "score": 0,
+        "within": 0,
+        "samePairs": 4
+      },
+      "atrBp": {
+        "winMedian": 28.49041879787847,
+        "lossMedian": 62.067349699782454,
+        "score": 0.25,
+        "within": 0.25,
+        "samePairs": 4
+      }
+    },
+    "ETH-USD": {
+      "excessBp": {
+        "winMedian": 22.141903830258023,
+        "lossMedian": 4.809426475892476,
+        "score": 0.92,
+        "within": 0.92,
+        "samePairs": 50
+      },
+      "excessAtr": {
+        "winMedian": 0.5626224041531424,
+        "lossMedian": 0.2414867208755837,
+        "score": 0.74,
+        "within": 0.74,
+        "samePairs": 50
+      },
+      "limitAtr": {
+        "winMedian": 0.5626224041531424,
+        "lossMedian": 0.2414867208755837,
+        "score": 0.74,
+        "within": 0.74,
+        "samePairs": 50
+      },
+      "relativeVolume": {
+        "winMedian": 2.511863233649847,
+        "lossMedian": 3.572140737621137,
+        "score": 0.32,
+        "within": 0.32,
+        "samePairs": 50
+      },
+      "rangeAtr": {
+        "winMedian": 1.936293684143992,
+        "lossMedian": 1.5894158678686798,
+        "score": 0.68,
+        "within": 0.68,
+        "samePairs": 50
+      },
+      "closePos": {
+        "winMedian": 0.8655229662423896,
+        "lossMedian": 0.7666666666666515,
+        "score": 0.7,
+        "within": 0.7,
+        "samePairs": 50
+      },
+      "atrBp": {
+        "winMedian": 35.745879232945285,
+        "lossMedian": 21.1925514647755,
+        "score": 0.94,
+        "within": 0.94,
+        "samePairs": 50
+      }
+    },
+    "BTC-USD": {
+      "excessBp": {
+        "winMedian": 9.62907142259064,
+        "lossMedian": 8.92231215346377,
+        "score": 0.5061728395061729,
+        "within": 0.5061728395061729,
+        "samePairs": 81
+      },
+      "excessAtr": {
+        "winMedian": 0.5354345647328611,
+        "lossMedian": 0.4611780704460988,
+        "score": 0.5432098765432098,
+        "within": 0.5432098765432098,
+        "samePairs": 81
+      },
+      "limitAtr": {
+        "winMedian": 0.5354345647328611,
+        "lossMedian": 0.4611780704460988,
+        "score": 0.5432098765432098,
+        "within": 0.5432098765432098,
+        "samePairs": 81
+      },
+      "relativeVolume": {
+        "winMedian": 4.161286892345005,
+        "lossMedian": 2.100639957272135,
+        "score": 0.5679012345679012,
+        "within": 0.5679012345679012,
+        "samePairs": 81
+      },
+      "rangeAtr": {
+        "winMedian": 2.0294628537911916,
+        "lossMedian": 1.876877479955804,
+        "score": 0.5185185185185185,
+        "within": 0.5185185185185185,
+        "samePairs": 81
+      },
+      "closePos": {
+        "winMedian": 0.8153846153846154,
+        "lossMedian": 0.8864628820960698,
+        "score": 0.4876543209876543,
+        "within": 0.4876543209876543,
+        "samePairs": 81
+      },
+      "atrBp": {
+        "winMedian": 20.47370131939331,
+        "lossMedian": 26.88754072895411,
+        "score": 0.43209876543209874,
+        "within": 0.43209876543209874,
+        "samePairs": 81
+      }
+    },
+    "SOL-USD": {
+      "excessBp": {
+        "winMedian": 18.986838372450176,
+        "lossMedian": 16.027633752458737,
+        "score": 0.625,
+        "within": 0.625,
+        "samePairs": 16
+      },
+      "excessAtr": {
+        "winMedian": 0.43174516358607984,
+        "lossMedian": 0.6531907492353376,
+        "score": 0.5,
+        "within": 0.5,
+        "samePairs": 16
+      },
+      "limitAtr": {
+        "winMedian": 0.43174516358607984,
+        "lossMedian": 0.6531907492353376,
+        "score": 0.5,
+        "within": 0.5,
+        "samePairs": 16
+      },
+      "relativeVolume": {
+        "winMedian": 1.9435279289387317,
+        "lossMedian": 3.21472926439158,
+        "score": 0.3125,
+        "within": 0.3125,
+        "samePairs": 16
+      },
+      "rangeAtr": {
+        "winMedian": 1.4829670851128676,
+        "lossMedian": 1.4570592690699662,
+        "score": 0.5625,
+        "within": 0.5625,
+        "samePairs": 16
+      },
+      "closePos": {
+        "winMedian": 0.7712426390805521,
+        "lossMedian": 0.7281077770973752,
+        "score": 0.625,
+        "within": 0.625,
+        "samePairs": 16
+      },
+      "atrBp": {
+        "winMedian": 43.89309196240342,
+        "lossMedian": 20.27040432943754,
+        "score": 0.9375,
+        "within": 0.9375,
+        "samePairs": 16
+      }
+    },
+    "rest": {
+      "excessBp": {
+        "winMedian": 19.433444225931737,
+        "lossMedian": 19.74983541803791,
+        "score": 0.55,
+        "within": 0.65,
+        "samePairs": 20
+      },
+      "excessAtr": {
+        "winMedian": 0.5243117551372577,
+        "lossMedian": 0.6461302224057284,
+        "score": 0.4666666666666667,
+        "within": 0.55,
+        "samePairs": 20
+      },
+      "limitAtr": {
+        "winMedian": 0.5243117551372577,
+        "lossMedian": 0.6461302224057284,
+        "score": 0.4666666666666667,
+        "within": 0.55,
+        "samePairs": 20
+      },
+      "relativeVolume": {
+        "winMedian": 1.8379701260949135,
+        "lossMedian": 1.644373434945768,
+        "score": 0.5,
+        "within": 0.55,
+        "samePairs": 20
+      },
+      "rangeAtr": {
+        "winMedian": 1.6270029405888944,
+        "lossMedian": 1.6073439209383646,
+        "score": 0.45,
+        "within": 0.45,
+        "samePairs": 20
+      },
+      "closePos": {
+        "winMedian": 0.8130977130977075,
+        "lossMedian": 0.8363636363636612,
+        "score": 0.4666666666666667,
+        "within": 0.6,
+        "samePairs": 20
+      },
+      "atrBp": {
+        "winMedian": 38.84791826753346,
+        "lossMedian": 22.056555036704893,
+        "score": 0.65,
+        "within": 0.75,
+        "samePairs": 20
+      }
+    },
+    "8-12": {
+      "excessBp": {
+        "winMedian": 13.787443578170404,
+        "lossMedian": 8.054390702938047,
+        "score": 0.6558441558441559,
+        "within": 0.5932203389830508,
+        "samePairs": 59
+      },
+      "excessAtr": {
+        "winMedian": 0.5025669236587249,
+        "lossMedian": 0.4376967733930907,
+        "score": 0.6038961038961039,
+        "within": 0.5932203389830508,
+        "samePairs": 59
+      },
+      "limitAtr": {
+        "winMedian": 0.5025669236587249,
+        "lossMedian": 0.4376967733930907,
+        "score": 0.6038961038961039,
+        "within": 0.5932203389830508,
+        "samePairs": 59
+      },
+      "relativeVolume": {
+        "winMedian": 3.328103105039989,
+        "lossMedian": 2.649915992402861,
+        "score": 0.551948051948052,
+        "within": 0.559322033898305,
+        "samePairs": 59
+      },
+      "rangeAtr": {
+        "winMedian": 2.1705335033540174,
+        "lossMedian": 1.6399114569992261,
+        "score": 0.6233766233766234,
+        "within": 0.5932203389830508,
+        "samePairs": 59
+      },
+      "closePos": {
+        "winMedian": 0.8848920863309406,
+        "lossMedian": 0.7753193960510958,
+        "score": 0.5357142857142857,
+        "within": 0.5508474576271186,
+        "samePairs": 59
+      },
+      "atrBp": {
+        "winMedian": 27.396272502087754,
+        "lossMedian": 24.805054605712186,
+        "score": 0.6233766233766234,
+        "within": 0.5423728813559322,
+        "samePairs": 59
+      }
+    }
+  },
+  "events": [
+    {
+      "key": "[\"XRP-USD\",\"LONG\",1795958700000,0.92921]",
+      "id": "XRP-USD",
+      "decision": 1795958400000,
+      "date": "2026-11-29",
+      "before": {
+        "resistance": 0.92761,
+        "close": 0.92921,
+        "limit": 0.92921,
+        "excessBp": 17.248628195038158,
+        "excessAtr": 0.7653193307118491,
+        "limitAtr": 0.7653193307118491,
+        "relativeVolume": 1.6982683703519454,
+        "rangeAtr": 1.946781047498354,
+        "closePos": 0.8108108108107998,
+        "atrBp": 22.499010825304282
+      },
+      "after": {
+        "path": [
+          0.94203,
+          0.94357,
+          0.94252,
+          0.94154
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1795959000000,
+        "reason": "PAPER_TAKE_PROFIT",
+        "net": 11.082480858007274,
+        "stress": 10.425845536620832
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1795970100000,1664.2]",
+      "id": "ETH-USD",
+      "decision": 1795969800000,
+      "date": "2026-11-29",
+      "before": {
+        "resistance": 1663.4,
+        "close": 1664.2,
+        "limit": 1664.2,
+        "excessBp": 4.809426475892476,
+        "excessAtr": 0.21794493843230486,
+        "limitAtr": 0.21794493843230486,
+        "relativeVolume": 1.342307137791457,
+        "rangeAtr": 1.6073439209383646,
+        "closePos": 0.6949152542373005,
+        "atrBp": 22.056555036704893
+      },
+      "after": {
+        "path": [
+          1663,
+          1662.7,
+          1662.3,
+          1662
+        ],
+        "firstMin": 0,
+        "strictlyBeforeExit": true,
+        "exitAt": 1795972800001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -4.6212518073979565,
+        "stress": -5.164561225289042
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1796073000000,1637.3]",
+      "id": "ETH-USD",
+      "decision": 1796072700000,
+      "date": "2026-11-30",
+      "before": {
+        "resistance": 1633.8,
+        "close": 1637.3,
+        "limit": 1637.3,
+        "excessBp": 21.422450728363327,
+        "excessAtr": 0.7998439519770157,
+        "limitAtr": 0.7998439519770157,
+        "relativeVolume": 1.4415472138773826,
+        "rangeAtr": 2.079594275140272,
+        "closePos": 0.8461538461538385,
+        "atrBp": 26.726034044585518
+      },
+      "after": {
+        "path": [
+          1641.4,
+          1640,
+          1638.7,
+          1637
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796076600000,
+        "reason": "SIGNAL",
+        "net": 5.346057113264301,
+        "stress": 4.655407769941577
+      }
+    },
+    {
+      "key": "[\"XRP-USD\",\"LONG\",1796076600000,0.93657]",
+      "id": "XRP-USD",
+      "decision": 1796076300000,
+      "date": "2026-11-30",
+      "before": {
+        "resistance": 0.93474,
+        "close": 0.93657,
+        "limit": 0.93657,
+        "excessBp": 19.577636562038624,
+        "excessAtr": 0.8418027363176823,
+        "limitAtr": 0.8418027363176823,
+        "relativeVolume": 1.1821806815549982,
+        "rangeAtr": 1.6652054128251237,
+        "closePos": 0.7016574585635407,
+        "atrBp": 23.211356087383404
+      },
+      "after": {
+        "path": [
+          0.93865,
+          0.93966,
+          0.94275,
+          0.94022
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796077200000,
+        "reason": "SIGNAL",
+        "net": 2.607435884784376,
+        "stress": 1.9332092863639694
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1796116200000,61029]",
+      "id": "BTC-USD",
+      "decision": 1796115900000,
+      "date": "2026-12-01",
+      "before": {
+        "resistance": 60984,
+        "close": 61029,
+        "limit": 61029,
+        "excessBp": 7.378984651711924,
+        "excessAtr": 0.3787471576755916,
+        "limitAtr": 0.3787471576755916,
+        "relativeVolume": 4.161286892345005,
+        "rangeAtr": 1.4729056131828562,
+        "closePos": 0.9028571428571428,
+        "atrBp": 19.468248343740584
+      },
+      "after": {
+        "path": [
+          60984,
+          60907,
+          60854,
+          60792
+        ],
+        "firstMin": 5,
+        "strictlyBeforeExit": true,
+        "exitAt": 1796123700001,
+        "reason": "PRIOR_STOP",
+        "net": 2.31028069584376,
+        "stress": 1.7817603889459193
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1796239200000,1674.2]",
+      "id": "ETH-USD",
+      "decision": 1796238900000,
+      "date": "2026-12-02",
+      "before": {
+        "resistance": 1670.9,
+        "close": 1674.2,
+        "limit": 1674.2,
+        "excessBp": 19.74983541803791,
+        "excessAtr": 0.9300865322644062,
+        "limitAtr": 0.9300865322644062,
+        "relativeVolume": 26.235845368184055,
+        "rangeAtr": 1.5501442204406983,
+        "closePos": 0.8363636363636612,
+        "atrBp": 21.1925514647755
+      },
+      "after": {
+        "path": [
+          1674.4,
+          1676.5,
+          1677,
+          1677.3
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796245800001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -3.3612776150604304,
+        "stress": -4.1359841790579495
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1796311500000,1599.3]",
+      "id": "ETH-USD",
+      "decision": 1796311200000,
+      "date": "2026-12-03",
+      "before": {
+        "resistance": 1588.5,
+        "close": 1599.3,
+        "limit": 1599.3,
+        "excessBp": 67.98866855524051,
+        "excessAtr": 0.8447012739460649,
+        "limitAtr": 0.8447012739460649,
+        "relativeVolume": 1.507519228346682,
+        "rangeAtr": 1.5407976941423691,
+        "closePos": 0.695431472081219,
+        "atrBp": 79.94488259749963
+      },
+      "after": {
+        "path": [
+          1595.3,
+          1597.1,
+          1605.8,
+          1598.2
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796313900000,
+        "reason": "SIGNAL",
+        "net": 3.0508983992919205,
+        "stress": 2.7154154050898214
+      }
+    },
+    {
+      "key": "[\"SOL-USD\",\"LONG\",1796312400000,67.682]",
+      "id": "SOL-USD",
+      "decision": 1796312100000,
+      "date": "2026-12-03",
+      "before": {
+        "resistance": 67.296,
+        "close": 67.682,
+        "limit": 67.682,
+        "excessBp": 57.358535425581856,
+        "excessAtr": 0.6435062424413666,
+        "limitAtr": 0.6435062424413666,
+        "relativeVolume": 0.9999865997082386,
+        "rangeAtr": 1.4420541443310493,
+        "closePos": 0.8161849710982743,
+        "atrBp": 88.62604251505428
+      },
+      "after": {
+        "path": [
+          67.403,
+          67.471,
+          67.652,
+          67.87
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796313900000,
+        "reason": "SIGNAL",
+        "net": 2.5371005986981703,
+        "stress": 2.2350743159349533
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1796333100000,1632.2]",
+      "id": "ETH-USD",
+      "decision": 1796332800000,
+      "date": "2026-12-03",
+      "before": {
+        "resistance": 1628.2,
+        "close": 1632.2,
+        "limit": 1632.2,
+        "excessBp": 24.567006510256725,
+        "excessAtr": 0.35848339107337845,
+        "limitAtr": 0.35848339107337845,
+        "relativeVolume": 1.971491697115277,
+        "rangeAtr": 2.5183458222904958,
+        "closePos": 0.9750889679715288,
+        "atrBp": 68.3624436931319
+      },
+      "after": {
+        "path": [
+          1657.2,
+          1642.3,
+          1638.2,
+          1635.2
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796333400001,
+        "reason": "PRIOR_STOP",
+        "net": 2.5819716917766904,
+        "stress": 2.189825856413382
+      }
+    },
+    {
+      "key": "[\"SOL-USD\",\"LONG\",1796336700000,70.345]",
+      "id": "SOL-USD",
+      "decision": 1796336400000,
+      "date": "2026-12-03",
+      "before": {
+        "resistance": 70.172,
+        "close": 70.345,
+        "limit": 70.345,
+        "excessBp": 24.653708031693814,
+        "excessAtr": 0.36844418705589316,
+        "limitAtr": 0.36844418705589316,
+        "relativeVolume": 4.105937084438603,
+        "rangeAtr": 0.5835474407706012,
+        "closePos": 0.693430656934296,
+        "atrBp": 66.74844614666694
+      },
+      "after": {
+        "path": [
+          70.259,
+          70.791,
+          70.613,
+          70.307
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796337300000,
+        "reason": "SIGNAL",
+        "net": 3.067722478317876,
+        "stress": 2.666722511937942
+      }
+    },
+    {
+      "key": "[\"XRP-USD\",\"LONG\",1796490300000,0.7272]",
+      "id": "XRP-USD",
+      "decision": 1796490000000,
+      "date": "2026-12-05",
+      "before": {
+        "resistance": 0.7234,
+        "close": 0.7272,
+        "limit": 0.7272,
+        "excessBp": 52.52972076306213,
+        "excessAtr": 0.6825828701842794,
+        "limitAtr": 0.6825828701842794,
+        "relativeVolume": 1.6518326707005953,
+        "rangeAtr": 1.6687354905294833,
+        "closePos": 0.8923573735199127,
+        "atrBp": 76.55513755925863
+      },
+      "after": {
+        "path": [
+          0.7288,
+          0.72521,
+          0.72205,
+          0.72813
+        ],
+        "firstMin": 10,
+        "strictlyBeforeExit": true,
+        "exitAt": 1796491800000,
+        "reason": "PAPER_TAKE_PROFIT",
+        "net": 11.279754697874253,
+        "stress": 10.926764451954607
+      }
+    },
+    {
+      "key": "[\"SOL-USD\",\"LONG\",1796520000000,57.656]",
+      "id": "SOL-USD",
+      "decision": 1796519700000,
+      "date": "2026-12-06",
+      "before": {
+        "resistance": 57.545,
+        "close": 57.656,
+        "limit": 57.656,
+        "excessBp": 19.289251889824847,
+        "excessAtr": 0.4382816645413724,
+        "limitAtr": 0.4382816645413724,
+        "relativeVolume": 2.182607302802913,
+        "rangeAtr": 1.9623962817753848,
+        "closePos": 0.7545271629778674,
+        "atrBp": 43.92635502669337
+      },
+      "after": {
+        "path": [
+          58.033,
+          58.142,
+          57.978,
+          58.12
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796520300000,
+        "reason": "SIGNAL",
+        "net": 4.824389901698851,
+        "stress": 4.213463416966019
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1796523000000,1359.1]",
+      "id": "ETH-USD",
+      "decision": 1796522700000,
+      "date": "2026-12-06",
+      "before": {
+        "resistance": 1356,
+        "close": 1359.1,
+        "limit": 1359.1,
+        "excessBp": 22.86135693215272,
+        "excessAtr": 0.49188306095201473,
+        "limitAtr": 0.49188306095201473,
+        "relativeVolume": 2.7354438328973045,
+        "rangeAtr": 1.7929930931477118,
+        "closePos": 0.743362831858398,
+        "atrBp": 46.37120850303008
+      },
+      "after": {
+        "path": [
+          1358.5,
+          1360.9,
+          1359.8,
+          1360.4
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796525700000,
+        "reason": "SIGNAL",
+        "net": 6.009618229884033,
+        "stress": 5.430293540991897
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1796526900000,44166]",
+      "id": "BTC-USD",
+      "decision": 1796526600000,
+      "date": "2026-12-06",
+      "before": {
+        "resistance": 43898,
+        "close": 44166,
+        "limit": 44166,
+        "excessBp": 61.05061734019773,
+        "excessAtr": 1.2966087598070417,
+        "limitAtr": 1.2966087598070417,
+        "relativeVolume": 5.214711140657704,
+        "rangeAtr": 3.1060553126720927,
+        "closePos": 0.7834890965732088,
+        "atrBp": 46.799129460617564
+      },
+      "after": {
+        "path": [
+          44080,
+          44156,
+          44416,
+          44464
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796527800000,
+        "reason": "SIGNAL",
+        "net": 3.891883581204313,
+        "stress": 3.320019505560445
+      }
+    },
+    {
+      "key": "[\"SOL-USD\",\"LONG\",1796574000000,62.355]",
+      "id": "SOL-USD",
+      "decision": 1796573700000,
+      "date": "2026-12-06",
+      "before": {
+        "resistance": 62.164,
+        "close": 62.355,
+        "limit": 62.355,
+        "excessBp": 30.72517855993749,
+        "excessAtr": 0.6607388399975225,
+        "limitAtr": 0.6607388399975225,
+        "relativeVolume": 1.7044485550745503,
+        "rangeAtr": 1.3214776799950694,
+        "closePos": 0.7879581151832369,
+        "atrBp": 46.35880655775187
+      },
+      "after": {
+        "path": [
+          62.168,
+          62.517,
+          62.648,
+          62.855
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796574900000,
+        "reason": "SIGNAL",
+        "net": 3.247081692123686,
+        "stress": 2.668264741145812
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1796612700000,1469.7]",
+      "id": "ETH-USD",
+      "decision": 1796612400000,
+      "date": "2026-12-07",
+      "before": {
+        "resistance": 1467,
+        "close": 1469.7,
+        "limit": 1469.7,
+        "excessBp": 18.404907975460432,
+        "excessAtr": 0.3807827238547543,
+        "limitAtr": 0.3807827238547543,
+        "relativeVolume": 1.5222259471489172,
+        "rangeAtr": 1.3397910654148537,
+        "closePos": 0.7894736842105263,
+        "atrBp": 48.24561355120088
+      },
+      "after": {
+        "path": [
+          1473,
+          1465.9,
+          1464.3,
+          1469.3
+        ],
+        "firstMin": 5,
+        "strictlyBeforeExit": true,
+        "exitAt": 1796619300001,
+        "reason": "PAPER_TRAILING_STOP",
+        "net": 3.5249171054412827,
+        "stress": 2.9685288011325013
+      }
+    },
+    {
+      "key": "[\"XRP-USD\",\"LONG\",1796624400000,0.7884]",
+      "id": "XRP-USD",
+      "decision": 1796624100000,
+      "date": "2026-12-07",
+      "before": {
+        "resistance": 0.78725,
+        "close": 0.7884,
+        "limit": 0.7884,
+        "excessBp": 14.607812003810535,
+        "excessAtr": 0.4319433897412555,
+        "limitAtr": 0.4319433897412555,
+        "relativeVolume": 7.823259343173829,
+        "rangeAtr": 1.5888004683526649,
+        "closePos": 0.8747044917257631,
+        "atrBp": 33.76948150837354
+      },
+      "after": {
+        "path": [
+          0.78946,
+          0.78952,
+          0.79078,
+          0.79323
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796625600001,
+        "reason": "PRIOR_STOP",
+        "net": 4.271555537726719,
+        "stress": 3.644027474055068
+      }
+    },
+    {
+      "key": "[\"XRP-USD\",\"LONG\",1796658000000,0.79544]",
+      "id": "XRP-USD",
+      "decision": 1796657700000,
+      "date": "2026-12-07",
+      "before": {
+        "resistance": 0.79225,
+        "close": 0.79544,
+        "limit": 0.79544,
+        "excessBp": 40.265067844746305,
+        "excessAtr": 0.6461302224057284,
+        "limitAtr": 0.6461302224057284,
+        "relativeVolume": 1.644373434945768,
+        "rangeAtr": 1.8553457170020253,
+        "closePos": 0.9072052401746712,
+        "atrBp": 62.067349699782454
+      },
+      "after": {
+        "path": [
+          0.80228,
+          0.79812,
+          0.7982,
+          0.79889
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796661000001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -6.485989740911329,
+        "stress": -6.914435115852354
+      }
+    },
+    {
+      "key": "[\"SOL-USD\",\"LONG\",1796706600000,59.872]",
+      "id": "SOL-USD",
+      "decision": 1796706300000,
+      "date": "2026-12-08",
+      "before": {
+        "resistance": 59.693,
+        "close": 59.872,
+        "limit": 59.872,
+        "excessBp": 29.98676561740942,
+        "excessAtr": 1.1679911100222302,
+        "limitAtr": 1.1679911100222302,
+        "relativeVolume": 4.837520171865846,
+        "rangeAtr": 1.8531255600352423,
+        "closePos": 0.7605633802816968,
+        "atrBp": 25.597038869838734
+      },
+      "after": {
+        "path": [
+          59.666,
+          59.759,
+          59.773,
+          59.652
+        ],
+        "firstMin": 0,
+        "strictlyBeforeExit": true,
+        "exitAt": 1796713800001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -6.247338566586976,
+        "stress": -6.993928911944749
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1796709300000,47593]",
+      "id": "BTC-USD",
+      "decision": 1796709000000,
+      "date": "2026-12-08",
+      "before": {
+        "resistance": 47439,
+        "close": 47593,
+        "limit": 47593,
+        "excessBp": 32.46274162608824,
+        "excessAtr": 1.1515503263473856,
+        "limitAtr": 1.1515503263473856,
+        "relativeVolume": 2.100639957272135,
+        "rangeAtr": 1.876877479955804,
+        "closePos": 0.9840637450199203,
+        "atrBp": 28.09924926542349
+      },
+      "after": {
+        "path": [
+          47626,
+          47547,
+          47556,
+          47524
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796714400001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -5.830463499842492,
+        "stress": -6.59222665083219
+      }
+    },
+    {
+      "key": "[\"SOL-USD\",\"LONG\",1796752800000,59.929]",
+      "id": "SOL-USD",
+      "decision": 1796752500000,
+      "date": "2026-12-08",
+      "before": {
+        "resistance": 59.893,
+        "close": 59.929,
+        "limit": 59.929,
+        "excessBp": 6.01071911575666,
+        "excessAtr": 0.14474849850187624,
+        "limitAtr": 0.14474849850187624,
+        "relativeVolume": 3.651715214228341,
+        "rangeAtr": 1.5238800258946859,
+        "closePos": 0.6886543535620167,
+        "atrBp": 41.50031588440125
+      },
+      "after": {
+        "path": [
+          60.061,
+          60.437,
+          60.797,
+          60.875
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796753400000,
+        "reason": "SIGNAL",
+        "net": 5.1832743592555275,
+        "stress": 4.680100131862006
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1796799600000,47706]",
+      "id": "BTC-USD",
+      "decision": 1796799300000,
+      "date": "2026-12-09",
+      "before": {
+        "resistance": 47651,
+        "close": 47706,
+        "limit": 47706,
+        "excessBp": 11.5422551467965,
+        "excessAtr": 0.5631101070022215,
+        "limitAtr": 0.5631101070022215,
+        "relativeVolume": 2.775303930151042,
+        "rangeAtr": 2.1705335033540174,
+        "closePos": 0.9009433962264151,
+        "atrBp": 20.47370131939331
+      },
+      "after": {
+        "path": [
+          47602,
+          47656,
+          48421,
+          48204
+        ],
+        "firstMin": 0,
+        "strictlyBeforeExit": true,
+        "exitAt": 1796800500001,
+        "reason": "PRIOR_STOP",
+        "net": 8.080824792376582,
+        "stress": 7.399055053598878
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1796806800000,48517]",
+      "id": "BTC-USD",
+      "decision": 1796806500000,
+      "date": "2026-12-09",
+      "before": {
+        "resistance": 48474,
+        "close": 48517,
+        "limit": 48517,
+        "excessBp": 8.870734826917523,
+        "excessAtr": 0.2567804600371362,
+        "limitAtr": 0.2567804600371362,
+        "relativeVolume": 1.6702532631382199,
+        "rangeAtr": 1.0032352857264857,
+        "closePos": 0.8869047619047619,
+        "atrBp": 34.515370858778645
+      },
+      "after": {
+        "path": [
+          48518,
+          48447,
+          48400,
+          48420
+        ],
+        "firstMin": 5,
+        "strictlyBeforeExit": true,
+        "exitAt": 1796808600001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -4.203892195776698,
+        "stress": -4.754658315795262
+      }
+    },
+    {
+      "key": "[\"SOL-USD\",\"LONG\",1796819100000,61.009]",
+      "id": "SOL-USD",
+      "decision": 1796818800000,
+      "date": "2026-12-09",
+      "before": {
+        "resistance": 60.925,
+        "close": 61.009,
+        "limit": 61.009,
+        "excessBp": 13.787443578170404,
+        "excessAtr": 0.5025669236587249,
+        "limitAtr": 0.5025669236587249,
+        "relativeVolume": 2.5009370581869153,
+        "rangeAtr": 1.4239396170329972,
+        "closePos": 0.7016806722689156,
+        "atrBp": 27.396272502087754
+      },
+      "after": {
+        "path": [
+          61.064,
+          61.019,
+          61.328,
+          61.682
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796820000000,
+        "reason": "SIGNAL",
+        "net": 3.875651070351786,
+        "stress": 3.2574142888101076
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1796820000000,48998]",
+      "id": "BTC-USD",
+      "decision": 1796819700000,
+      "date": "2026-12-09",
+      "before": {
+        "resistance": 48847,
+        "close": 48998,
+        "limit": 48998,
+        "excessBp": 30.912850328576987,
+        "excessAtr": 1.0790453905720772,
+        "limitAtr": 1.0790453905720772,
+        "relativeVolume": 6.646797322629255,
+        "rangeAtr": 2.0294628537911916,
+        "closePos": 0.7464788732394366,
+        "atrBp": 28.5600445175537
+      },
+      "after": {
+        "path": [
+          49300,
+          49462,
+          49515,
+          49481
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796820300000,
+        "reason": "SIGNAL",
+        "net": 5.624090734206737,
+        "stress": 4.867221113703273
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1796827200000,1489.7]",
+      "id": "ETH-USD",
+      "decision": 1796826900000,
+      "date": "2026-12-09",
+      "before": {
+        "resistance": 1482.1,
+        "close": 1489.7,
+        "limit": 1489.7,
+        "excessBp": 51.27859118817986,
+        "excessAtr": 1.2903028976534479,
+        "limitAtr": 1.2903028976534479,
+        "relativeVolume": 3.328103105039989,
+        "rangeAtr": 2.3598960891292666,
+        "closePos": 0.8848920863309406,
+        "atrBp": 39.53876518297053
+      },
+      "after": {
+        "path": [
+          1494.1,
+          1511.7,
+          1518.6,
+          1523
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796827500000,
+        "reason": "SIGNAL",
+        "net": 2.3318676262044207,
+        "stress": 1.6533233804606482
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1796827500000,49981]",
+      "id": "BTC-USD",
+      "decision": 1796827200000,
+      "date": "2026-12-09",
+      "before": {
+        "resistance": 49890,
+        "close": 49981,
+        "limit": 49981,
+        "excessBp": 18.240128282220887,
+        "excessAtr": 0.41297732737314613,
+        "limitAtr": 0.41297732737314613,
+        "relativeVolume": 4.8597186285542,
+        "rangeAtr": 2.6185485482890694,
+        "closePos": 0.6880415944540728,
+        "atrBp": 44.0869689987319
+      },
+      "after": {
+        "path": [
+          50214,
+          50437,
+          50719,
+          50561
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796827800000,
+        "reason": "SIGNAL",
+        "net": 3.377832709988743,
+        "stress": 2.7707088612623876
+      }
+    },
+    {
+      "key": "[\"SOL-USD\",\"LONG\",1796827800000,62.736]",
+      "id": "SOL-USD",
+      "decision": 1796827500000,
+      "date": "2026-12-09",
+      "before": {
+        "resistance": 62.619,
+        "close": 62.736,
+        "limit": 62.736,
+        "excessBp": 18.684424855075505,
+        "excessAtr": 0.4252086626307872,
+        "limitAtr": 0.4252086626307872,
+        "relativeVolume": 1.5880291275173495,
+        "rangeAtr": 2.2605110098833814,
+        "closePos": 0.9533762057877758,
+        "atrBp": 43.859828898113456
+      },
+      "after": {
+        "path": [
+          63.044,
+          63.155,
+          62.875,
+          62.781
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796828100000,
+        "reason": "SIGNAL",
+        "net": 3.5984173631228416,
+        "stress": 2.9855869903901513
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1796886600000,1488.4]",
+      "id": "ETH-USD",
+      "decision": 1796886300000,
+      "date": "2026-12-10",
+      "before": {
+        "resistance": 1487.8,
+        "close": 1488.4,
+        "limit": 1488.4,
+        "excessBp": 4.032800107542253,
+        "excessAtr": 0.18853129401252391,
+        "limitAtr": 0.18853129401252391,
+        "relativeVolume": 2.432238613183718,
+        "rangeAtr": 0.8483908230561076,
+        "closePos": 0.9259259259259883,
+        "atrBp": 21.381990913470524
+      },
+      "after": {
+        "path": [
+          1488,
+          1485,
+          1484.5,
+          1483.7
+        ],
+        "firstMin": 5,
+        "strictlyBeforeExit": true,
+        "exitAt": 1796887800000,
+        "reason": "PAPER_LEADER_REVERSAL",
+        "net": -1.9031350352557155,
+        "stress": -2.3558922848636685
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1796901300000,1474.4]",
+      "id": "ETH-USD",
+      "decision": 1796901000000,
+      "date": "2026-12-10",
+      "before": {
+        "resistance": 1468.1,
+        "close": 1474.4,
+        "limit": 1474.4,
+        "excessBp": 42.91260813296221,
+        "excessAtr": 1.815993974017513,
+        "limitAtr": 1.815993974017513,
+        "relativeVolume": 3.7006068346415026,
+        "rangeAtr": 2.8825301174880327,
+        "closePos": 0.9900000000000091,
+        "atrBp": 23.52939844859242
+      },
+      "after": {
+        "path": [
+          1472.4,
+          1472.5,
+          1473.1,
+          1472.2
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1796908200001,
+        "reason": "PAPER_TRAILING_STOP",
+        "net": 1.7152168638623593,
+        "stress": 0.8952203310908511
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1796908200000,48486]",
+      "id": "BTC-USD",
+      "decision": 1796907900000,
+      "date": "2026-12-10",
+      "before": {
+        "resistance": 48432,
+        "close": 48486,
+        "limit": 48486,
+        "excessBp": 11.149653121902874,
+        "excessAtr": 0.4142154763400826,
+        "limitAtr": 0.4142154763400826,
+        "relativeVolume": 5.616647944791394,
+        "rangeAtr": 3.075933444673576,
+        "closePos": 0.6758104738154613,
+        "atrBp": 26.88754072895411
+      },
+      "after": {
+        "path": [
+          48359,
+          48414,
+          48529,
+          48471
+        ],
+        "firstMin": 0,
+        "strictlyBeforeExit": true,
+        "exitAt": 1796909700001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -7.7373581833719705,
+        "stress": -8.319209549920265
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1796988300000,47115]",
+      "id": "BTC-USD",
+      "decision": 1796988000000,
+      "date": "2026-12-11",
+      "before": {
+        "resistance": 47073,
+        "close": 47115,
+        "limit": 47115,
+        "excessBp": 8.92231215346377,
+        "excessAtr": 0.356870297004483,
+        "limitAtr": 0.356870297004483,
+        "relativeVolume": 4.9125048473363195,
+        "rangeAtr": 2.549073550032021,
+        "closePos": 1,
+        "atrBp": 24.979267143791112
+      },
+      "after": {
+        "path": [
+          46892,
+          46938,
+          46926,
+          46905
+        ],
+        "firstMin": 0,
+        "strictlyBeforeExit": true,
+        "exitAt": 1796989200001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -3.700979398948353,
+        "stress": -4.252748088787021
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797004800000,46850]",
+      "id": "BTC-USD",
+      "decision": 1797004500000,
+      "date": "2026-12-11",
+      "before": {
+        "resistance": 46675,
+        "close": 46850,
+        "limit": 46850,
+        "excessBp": 37.49330476700589,
+        "excessAtr": 0.7407279653434538,
+        "limitAtr": 0.7407279653434538,
+        "relativeVolume": 2.8675933716220037,
+        "rangeAtr": 2.4295877263265284,
+        "closePos": 0.7839721254355401,
+        "atrBp": 50.42776406052217
+      },
+      "after": {
+        "path": [
+          46684,
+          46616,
+          46727,
+          46579
+        ],
+        "firstMin": 5,
+        "strictlyBeforeExit": true,
+        "exitAt": 1797007800001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -5.7974002432707845,
+        "stress": -6.324117576126181
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797009300000,47008]",
+      "id": "BTC-USD",
+      "decision": 1797009000000,
+      "date": "2026-12-11",
+      "before": {
+        "resistance": 46974,
+        "close": 47008,
+        "limit": 47008,
+        "excessBp": 7.238046578958572,
+        "excessAtr": 0.17299133552460308,
+        "limitAtr": 0.17299133552460308,
+        "relativeVolume": 1.4346528245240775,
+        "rangeAtr": 1.1651475245627678,
+        "closePos": 0.8864628820960698,
+        "atrBp": 41.81025260263742
+      },
+      "after": {
+        "path": [
+          46832,
+          46790,
+          46687,
+          46690
+        ],
+        "firstMin": 0,
+        "strictlyBeforeExit": true,
+        "exitAt": 1797014100001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -3.560878095664581,
+        "stress": -4.084511021640566
+      }
+    },
+    {
+      "key": "[\"SOL-USD\",\"LONG\",1797032400000,57.317]",
+      "id": "SOL-USD",
+      "decision": 1797032100000,
+      "date": "2026-12-11",
+      "before": {
+        "resistance": 57.278,
+        "close": 57.317,
+        "limit": 57.317,
+        "excessBp": 6.80889695869295,
+        "excessAtr": 0.3009209316631882,
+        "limitAtr": 0.3009209316631882,
+        "relativeVolume": 1.4690507129243724,
+        "rangeAtr": 1.5971957142122517,
+        "closePos": 0.9130434782608666,
+        "atrBp": 22.611467962153853
+      },
+      "after": {
+        "path": [
+          57.178,
+          57.187,
+          57.206,
+          57.282
+        ],
+        "firstMin": 0,
+        "strictlyBeforeExit": true,
+        "exitAt": 1797034200001,
+        "reason": "PAPER_TRAILING_STOP",
+        "net": 1.0293207620947555,
+        "stress": 0.5118127173103743
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797033600000,46993]",
+      "id": "BTC-USD",
+      "decision": 1797033300000,
+      "date": "2026-12-11",
+      "before": {
+        "resistance": 46971,
+        "close": 46993,
+        "limit": 46993,
+        "excessBp": 4.683741031700411,
+        "excessAtr": 0.2538351169131663,
+        "limitAtr": 0.2538351169131663,
+        "relativeVolume": 0.9326855935448072,
+        "rangeAtr": 1.0384163873720438,
+        "closePos": 1,
+        "atrBp": 18.443264953399225
+      },
+      "after": {
+        "path": [
+          46948,
+          47001,
+          47245,
+          47120
+        ],
+        "firstMin": 0,
+        "strictlyBeforeExit": true,
+        "exitAt": 1797034500001,
+        "reason": "PRIOR_STOP",
+        "net": 1.0594941257228143,
+        "stress": 0.5881466804200227
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797039000000,47476]",
+      "id": "BTC-USD",
+      "decision": 1797038700000,
+      "date": "2026-12-12",
+      "before": {
+        "resistance": 47406,
+        "close": 47476,
+        "limit": 47476,
+        "excessBp": 14.766063367506224,
+        "excessAtr": 0.5986109533827376,
+        "limitAtr": 0.5986109533827376,
+        "relativeVolume": 3.5800341595205705,
+        "rangeAtr": 3.13843171273521,
+        "closePos": 0.659400544959128,
+        "atrBp": 24.63084206763326
+      },
+      "after": {
+        "path": [
+          47450,
+          47534,
+          47410,
+          47397
+        ],
+        "firstMin": 15,
+        "strictlyBeforeExit": true,
+        "exitAt": 1797063600001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -1.2006840340436753,
+        "stress": -1.8277099709076892
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1797048900000,1459.8]",
+      "id": "ETH-USD",
+      "decision": 1797048600000,
+      "date": "2026-12-12",
+      "before": {
+        "resistance": 1458.8,
+        "close": 1459.8,
+        "limit": 1459.8,
+        "excessBp": 6.854949273375377,
+        "excessAtr": 0.5298052892895599,
+        "limitAtr": 0.5298052892895599,
+        "relativeVolume": 3.572140737621137,
+        "rangeAtr": 1.5894158678686798,
+        "closePos": 0.7666666666666515,
+        "atrBp": 12.929756644301936
+      },
+      "after": {
+        "path": [
+          1458.9,
+          1458.3,
+          1458.1,
+          1459.1
+        ],
+        "firstMin": 5,
+        "strictlyBeforeExit": true,
+        "exitAt": 1797062400000,
+        "reason": "PAPER_LEADER_REVERSAL",
+        "net": -0.6586898708643076,
+        "stress": -1.2539408290500407
+      }
+    },
+    {
+      "key": "[\"SOL-USD\",\"LONG\",1797072900000,58.025]",
+      "id": "SOL-USD",
+      "decision": 1797072600000,
+      "date": "2026-12-12",
+      "before": {
+        "resistance": 58.013,
+        "close": 58.025,
+        "limit": 58.025,
+        "excessBp": 2.068501887508051,
+        "excessAtr": 0.13839038844844495,
+        "limitAtr": 0.13839038844844495,
+        "relativeVolume": 1.5919383569173144,
+        "rangeAtr": 1.06099297810469,
+        "closePos": 0.6956521739130536,
+        "atrBp": 14.943769789036345
+      },
+      "after": {
+        "path": [
+          58.058,
+          57.985,
+          57.944,
+          58.073
+        ],
+        "firstMin": 5,
+        "strictlyBeforeExit": true,
+        "exitAt": 1797079200001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -3.0518430497704685,
+        "stress": -3.492104459423684
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797074400000,47763]",
+      "id": "BTC-USD",
+      "decision": 1797074100000,
+      "date": "2026-12-12",
+      "before": {
+        "resistance": 47734,
+        "close": 47763,
+        "limit": 47763,
+        "excessBp": 6.075334143377885,
+        "excessAtr": 0.4611780704460988,
+        "limitAtr": 0.4611780704460988,
+        "relativeVolume": 1.3026754225582564,
+        "rangeAtr": 0.9382588329765459,
+        "closePos": 0.9830508474576272,
+        "atrBp": 13.165511989836357
+      },
+      "after": {
+        "path": [
+          47763,
+          47721,
+          47710,
+          47717
+        ],
+        "firstMin": 5,
+        "strictlyBeforeExit": true,
+        "exitAt": 1797079200001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -3.731945057679228,
+        "stress": -4.3084042587197215
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797082200000,47818]",
+      "id": "BTC-USD",
+      "decision": 1797081900000,
+      "date": "2026-12-12",
+      "before": {
+        "resistance": 47772,
+        "close": 47818,
+        "limit": 47818,
+        "excessBp": 9.62907142259064,
+        "excessAtr": 0.6936534303534055,
+        "limitAtr": 0.6936534303534055,
+        "relativeVolume": 4.740213900259828,
+        "rangeAtr": 2.2619133598480614,
+        "closePos": 0.74,
+        "atrBp": 13.868321007848449
+      },
+      "after": {
+        "path": [
+          47860,
+          47845,
+          47789,
+          47848
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1797085500001,
+        "reason": "PAPER_TRAILING_STOP",
+        "net": 3.591628785748954,
+        "stress": 3.026296396022011
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797114900000,48117]",
+      "id": "BTC-USD",
+      "decision": 1797114600000,
+      "date": "2026-12-12",
+      "before": {
+        "resistance": 48084,
+        "close": 48117,
+        "limit": 48117,
+        "excessBp": 6.862989767906164,
+        "excessAtr": 0.48159466275594465,
+        "limitAtr": 0.48159466275594465,
+        "relativeVolume": 1.011924514863596,
+        "rangeAtr": 1.3280337669936655,
+        "closePos": 0.7252747252747253,
+        "atrBp": 14.240778533753467
+      },
+      "after": {
+        "path": [
+          48080,
+          48074,
+          48059,
+          48033
+        ],
+        "firstMin": 0,
+        "strictlyBeforeExit": true,
+        "exitAt": 1797116700001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -4.333598134578473,
+        "stress": -4.849983686865384
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1797114900000,1470.1]",
+      "id": "ETH-USD",
+      "decision": 1797114600000,
+      "date": "2026-12-12",
+      "before": {
+        "resistance": 1469.7,
+        "close": 1470.1,
+        "limit": 1470.1,
+        "excessBp": 2.721643872898303,
+        "excessAtr": 0.2414867208755837,
+        "limitAtr": 0.2414867208755837,
+        "relativeVolume": 4.595096255809237,
+        "rangeAtr": 1.6904070461297722,
+        "closePos": 0.7142857142856679,
+        "atrBp": 11.267300040525862
+      },
+      "after": {
+        "path": [
+          1469.3,
+          1468.9,
+          1469.2,
+          1467.9
+        ],
+        "firstMin": 0,
+        "strictlyBeforeExit": true,
+        "exitAt": 1797116700001,
+        "reason": "PAPER_STOP_LOSS",
+        "net": -3.3606848930787763,
+        "stress": -3.7704988775743984
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1797126000000,1466.1]",
+      "id": "ETH-USD",
+      "decision": 1797125700000,
+      "date": "2026-12-13",
+      "before": {
+        "resistance": 1464.9,
+        "close": 1466.1,
+        "limit": 1466.1,
+        "excessBp": 8.19168543927789,
+        "excessAtr": 0.6120558627646304,
+        "limitAtr": 0.6120558627646304,
+        "relativeVolume": 2.28828263440239,
+        "rangeAtr": 1.020093104607872,
+        "closePos": 0.8999999999999773,
+        "atrBp": 13.372930574831383
+      },
+      "after": {
+        "path": [
+          1464,
+          1464.8,
+          1464.9,
+          1465.3
+        ],
+        "firstMin": 0,
+        "strictlyBeforeExit": true,
+        "exitAt": 1797131400000,
+        "reason": "SIGNAL",
+        "net": 3.347339677508856,
+        "stress": 2.7233641207948813
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797131400000,47979]",
+      "id": "BTC-USD",
+      "decision": 1797131100000,
+      "date": "2026-12-13",
+      "before": {
+        "resistance": 47949,
+        "close": 47979,
+        "limit": 47979,
+        "excessBp": 6.2566476881686794,
+        "excessAtr": 0.5354345647328611,
+        "limitAtr": 0.5354345647328611,
+        "relativeVolume": 1.5720870110219618,
+        "rangeAtr": 1.1601082235878657,
+        "closePos": 0.8153846153846154,
+        "atrBp": 11.67787061885383
+      },
+      "after": {
+        "path": [
+          47989,
+          48019,
+          47996,
+          47961
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1797138300001,
+        "reason": "PAPER_TRAILING_STOP",
+        "net": 4.990514431564552,
+        "stress": 4.482240874639154
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1797261000000,1463.6]",
+      "id": "ETH-USD",
+      "decision": 1797260700000,
+      "date": "2026-12-14",
+      "before": {
+        "resistance": 1461.2,
+        "close": 1463.6,
+        "limit": 1463.6,
+        "excessBp": 16.424856282506592,
+        "excessAtr": 0.5131889455416543,
+        "limitAtr": 0.5131889455416543,
+        "relativeVolume": 3.0439153091556186,
+        "rangeAtr": 3.07913367325012,
+        "closePos": 0.7638888888888841,
+        "atrBp": 31.952993282920044
+      },
+      "after": {
+        "path": [
+          1462.4,
+          1462,
+          1469.2,
+          1467.5
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1797261900001,
+        "reason": "PAPER_TRAILING_STOP",
+        "net": 1.6322984723079657,
+        "stress": 0.8905477758021179
+      }
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797334800000,45527]",
+      "id": "BTC-USD",
+      "decision": 1797334500000,
+      "date": "2026-12-15",
+      "before": {
+        "resistance": 45492,
+        "close": 45527,
+        "limit": 45527,
+        "excessBp": 7.69366042381078,
+        "excessAtr": 0.25034267482881245,
+        "limitAtr": 0.25034267482881245,
+        "relativeVolume": 0.9115385763426725,
+        "rangeAtr": 1.7166354845404281,
+        "closePos": 0.8166666666666667,
+        "atrBp": 30.70889027832789
+      },
+      "after": {
+        "path": [
+          45398,
+          45389,
+          45362,
+          45317
+        ],
+        "firstMin": 0,
+        "strictlyBeforeExit": true,
+        "exitAt": 1797338100001,
+        "reason": "PAPER_TRAILING_STOP",
+        "net": 5.0442166126599695,
+        "stress": 4.509065041136868
+      }
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1797338100000,1394.2]",
+      "id": "ETH-USD",
+      "decision": 1797337800000,
+      "date": "2026-12-15",
+      "before": {
+        "resistance": 1392.7,
+        "close": 1394.2,
+        "limit": 1394.2,
+        "excessBp": 10.770445896460114,
+        "excessAtr": 0.472764159135757,
+        "limitAtr": 0.472764159135757,
+        "relativeVolume": 3.3560777200102447,
+        "rangeAtr": 1.512845309234408,
+        "closePos": 0.9791666666666854,
+        "atrBp": 22.757347228250232
+      },
+      "after": {
+        "path": [
+          1405.1,
+          1399.5,
+          1401.7,
+          1402.2
+        ],
+        "firstMin": null,
+        "strictlyBeforeExit": false,
+        "exitAt": 1797338400001,
+        "reason": "PRIOR_STOP",
+        "net": 2.1003810113288353,
+        "stress": 1.5196305293552408
+      }
+    }
+  ],
+  "early": [
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1795970100000,1664.2]",
+      "at": 1795970100000,
+      "firstMin": 0,
+      "mark": 1663,
+      "net": -4.6212518073979565,
+      "immediate": -1.1038128829719596,
+      "delta": 3.517438924425997
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1796116200000,61029]",
+      "at": 1796116500000,
+      "firstMin": 5,
+      "mark": 60907,
+      "net": 2.31028069584376,
+      "immediate": -1.9101048228592825,
+      "delta": -4.220385518703043
+    },
+    {
+      "key": "[\"XRP-USD\",\"LONG\",1796490300000,0.7272]",
+      "at": 1796490900000,
+      "firstMin": 10,
+      "mark": 0.72205,
+      "net": 11.279754697874253,
+      "immediate": -3.4740527182898937,
+      "delta": -14.753807416164147
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1796612700000,1469.7]",
+      "at": 1796613000000,
+      "firstMin": 5,
+      "mark": 1465.9,
+      "net": 3.5249171054412827,
+      "immediate": -2.4156464005062106,
+      "delta": -5.940563505947493
+    },
+    {
+      "key": "[\"SOL-USD\",\"LONG\",1796706600000,59.872]",
+      "at": 1796706600000,
+      "firstMin": 0,
+      "mark": 59.666,
+      "net": -6.247338566586976,
+      "immediate": -4.060336743864635,
+      "delta": 2.1870018227223404
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1796799600000,47706]",
+      "at": 1796799600000,
+      "firstMin": 0,
+      "mark": 47602,
+      "net": 8.080824792376582,
+      "immediate": -2.609883123371992,
+      "delta": -10.690707915748574
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1796806800000,48517]",
+      "at": 1796807100000,
+      "firstMin": 5,
+      "mark": 48447,
+      "net": -4.203892195776698,
+      "immediate": -1.6163954203539224,
+      "delta": 2.5874967754227756
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1796886600000,1488.4]",
+      "at": 1796886900000,
+      "firstMin": 5,
+      "mark": 1485,
+      "net": -1.9031350352557155,
+      "immediate": -1.8039079850031425,
+      "delta": 0.09922705025257295
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1796908200000,48486]",
+      "at": 1796908200000,
+      "firstMin": 0,
+      "mark": 48359,
+      "net": -7.7373581833719705,
+      "immediate": -2.570749484828191,
+      "delta": 5.166608698543779
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1796988300000,47115]",
+      "at": 1796988300000,
+      "firstMin": 0,
+      "mark": 46892,
+      "net": -3.700979398948353,
+      "immediate": -3.891576363167034,
+      "delta": -0.1905969642186811
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797004800000,46850]",
+      "at": 1797005100000,
+      "firstMin": 5,
+      "mark": 46616,
+      "net": -5.7974002432707845,
+      "immediate": -3.8940390715593556,
+      "delta": 1.903361171711429
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797009300000,47008]",
+      "at": 1797009300000,
+      "firstMin": 0,
+      "mark": 46832,
+      "net": -3.560878095664581,
+      "immediate": -3.0448803999510847,
+      "delta": 0.5159976957134962
+    },
+    {
+      "key": "[\"SOL-USD\",\"LONG\",1797032400000,57.317]",
+      "at": 1797032400000,
+      "firstMin": 0,
+      "mark": 57.178,
+      "net": 1.0293207620947555,
+      "immediate": -2.1471679510203203,
+      "delta": -3.176488713115076
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797033600000,46993]",
+      "at": 1797033600000,
+      "firstMin": 0,
+      "mark": 46948,
+      "net": 1.0594941257228143,
+      "immediate": -1.0925737434147855,
+      "delta": -2.1520678691376
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797039000000,47476]",
+      "at": 1797039900000,
+      "firstMin": 15,
+      "mark": 47397,
+      "net": -1.2006840340436753,
+      "immediate": -2.0093154493798147,
+      "delta": -0.8086314153361394
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1797048900000,1459.8]",
+      "at": 1797049200000,
+      "firstMin": 5,
+      "mark": 1458.3,
+      "net": -0.6586898708643076,
+      "immediate": -1.4340013906287281,
+      "delta": -0.7753115197644205
+    },
+    {
+      "key": "[\"SOL-USD\",\"LONG\",1797072900000,58.025]",
+      "at": 1797073200000,
+      "firstMin": 5,
+      "mark": 57.985,
+      "net": -3.0518430497704685,
+      "immediate": -0.8764155068624462,
+      "delta": 2.1754275429080225
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797074400000,47763]",
+      "at": 1797074700000,
+      "firstMin": 5,
+      "mark": 47721,
+      "net": -3.731945057679228,
+      "immediate": -1.2844249471279126,
+      "delta": 2.4475201105513156
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797114900000,48117]",
+      "at": 1797114900000,
+      "firstMin": 0,
+      "mark": 48080,
+      "net": -4.333598134578473,
+      "immediate": -1.0800470461384815,
+      "delta": 3.2535510884399916
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1797114900000,1470.1]",
+      "at": 1797114900000,
+      "firstMin": 0,
+      "mark": 1469.3,
+      "net": -3.3606848930787763,
+      "immediate": -0.7416898349246565,
+      "delta": 2.6189950581541197
+    },
+    {
+      "key": "[\"ETH-USD\",\"LONG\",1797126000000,1466.1]",
+      "at": 1797126000000,
+      "firstMin": 0,
+      "mark": 1464,
+      "net": 3.347339677508856,
+      "immediate": -1.814108035139087,
+      "delta": -5.161447712647943
+    },
+    {
+      "key": "[\"BTC-USD\",\"LONG\",1797334800000,45527]",
+      "at": 1797334800000,
+      "firstMin": 0,
+      "mark": 45398,
+      "net": 5.0442166126599695,
+      "immediate": -2.4855916563213207,
+      "delta": -7.52980826898129
+    }
+  ]
+}
