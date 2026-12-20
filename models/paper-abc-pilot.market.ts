@@ -6,10 +6,22 @@ import {
 	validateContinuousBatch,
 } from "./paper-abc-continuous.js";
 
-const { products, firstClose, count, warmup, intervalMs } = ABC_CONTINUOUS;
+import {
+	ABC_EXPERIMENT,
+	validateExperimentBatch,
+} from "./paper-abc-experiment.calendar.js";
 
-/** Corps publics uniquement. endTime est inclusif ; aucune bougie en cours. */
+const { products, warmup, intervalMs } = ABC_CONTINUOUS;
+type Calendar = typeof ABC_CONTINUOUS | typeof ABC_EXPERIMENT;
+
 export function paperAbcPilotRequests(cursor: number) {
+	return campaignRequests(ABC_CONTINUOUS, cursor);
+}
+export function experimentRequests(cursor: number) {
+	return campaignRequests(ABC_EXPERIMENT, cursor);
+}
+/** Corps publics uniquement. endTime est inclusif ; aucune bougie en cours. */
+function campaignRequests({ firstClose, count }: Calendar, cursor: number) {
 	if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor >= count)
 		return null;
 	const close = firstClose + cursor * intervalMs;
@@ -64,20 +76,29 @@ function decodeRow(value: unknown, coin: string, start: number, now: number) {
 	return { start, open, high, low, close, volume };
 }
 
-/** Ne jamais trier, compléter ou tronquer les réponses pour former un lot. */
-export function decodePaperAbcPilotMarket({
-	cursor,
-	previous,
-	responses,
-	now,
-}: {
+type MarketInput = {
 	cursor: number;
 	previous: ContinuousBatch | null;
 	responses: readonly unknown[];
 	now: number;
-}): ContinuousBatch | "SOURCE_UNAVAILABLE" | "INVALID_GRID" {
-	const requests = paperAbcPilotRequests(cursor);
-	const close = firstClose + cursor * intervalMs;
+};
+export function decodePaperAbcPilotMarket(input: MarketInput) {
+	return decodeCampaign(ABC_CONTINUOUS, input);
+}
+export function decodeExperimentMarket(input: MarketInput) {
+	return decodeCampaign(ABC_EXPERIMENT, input);
+}
+/** Ne jamais trier, compléter ou tronquer les réponses pour former un lot. */
+function decodeCampaign(
+	calendar: Calendar,
+	{ cursor, previous, responses, now }: MarketInput,
+): ContinuousBatch | "SOURCE_UNAVAILABLE" | "INVALID_GRID" {
+	const validate =
+		calendar === ABC_CONTINUOUS
+			? validateContinuousBatch
+			: validateExperimentBatch;
+	const requests = campaignRequests(calendar, cursor);
+	const close = calendar.firstClose + cursor * intervalMs;
 	if (
 		!requests ||
 		!Number.isSafeInteger(now) ||
@@ -87,14 +108,13 @@ export function decodePaperAbcPilotMarket({
 		responses.length > products.length ||
 		(cursor === 0
 			? previous !== null
-			: !previous ||
-				validateContinuousBatch(previous, close - intervalMs) !== "BATCH_READY")
+			: !previous || validate(previous, close - intervalMs) !== "BATCH_READY")
 	)
 		return "INVALID_GRID";
 
 	const batch = decodeSeries(requests, previous, responses, now);
 	if (typeof batch === "string") return batch;
-	const status = validateContinuousBatch(batch, close, previous);
+	const status = validate(batch, close, previous);
 	return status === "BATCH_READY" ? batch : status;
 }
 
