@@ -1,9 +1,4 @@
-import {
-	ABC_CONTINUOUS,
-	ABC_PILOT,
-	createPaperAbcWatch,
-	paperAbcPilotRequests,
-} from "@dodash/models";
+import { ABC_CONTINUOUS, ABC_PILOT, createPaperAbcWatch } from "@dodash/models";
 import { expect, it } from "vitest";
 import type { PaperAbcBook } from "../../../packages/backtest/scripts/abc-book.js";
 import {
@@ -14,30 +9,12 @@ import { syntheticReference } from "./abc-lab/indicators.js";
 import { AbcJournal } from "./abc-lab/journal.js";
 import { fixtureBatch } from "./abc-lab/probe.js";
 import { runLocalPilotWake } from "./abc-pilot.js";
+import { responses } from "./abc-pilot-replies.js";
 import { createSqliteStorage } from "./sqlite-storage.js";
 
 const { products, firstClose, intervalMs, runId, version, mode } =
 	ABC_CONTINUOUS;
 const minute = 60_000;
-// Simulate just the C2 observations, including the connector candle. No transport.
-function responses(index: number) {
-	const requests = paperAbcPilotRequests(index)!;
-	return fixtureBatch(index).series.map(({ candles }, i) =>
-		candles.map(({ start, open, high, low, close, volume }) => ({
-			t: start,
-			T: start + intervalMs - 1,
-			s: requests[i]!.req.coin,
-			i: requests[i]!.req.interval,
-			o: String(open),
-			h: String(high),
-			l: String(low),
-			c: String(close),
-			v: String(volume),
-			n: 1,
-		})),
-	);
-}
-
 function setup() {
 	const { storage, db } = createSqliteStorage();
 	const cold = () => new AbcJournal(storage);
