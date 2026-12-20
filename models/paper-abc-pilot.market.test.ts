@@ -6,6 +6,8 @@ import {
 } from "./paper-abc-continuous.js";
 import {
 	decodePaperAbcPilotMarket as decode,
+	decodePublicPilot,
+	publicPilotRequests,
 	paperAbcPilotRequests as requests,
 } from "./paper-abc-pilot.market.js";
 
@@ -170,4 +172,33 @@ describe("P1.9 V2 — requêtes et réponses Hyperliquid injectées", () => {
 		Object.assign(rows[0]![0]!, patch);
 		expect(first(rows)).toBe("INVALID_GRID");
 	});
+});
+
+it("P1.9b — observe une clôture réelle distincte du calendrier de campagne après une minute", () => {
+	const close = Date.UTC(2026, 11, 20, 1, 10),
+		now = close + 60000;
+	expect(publicPilotRequests(now - 1)?.[0]?.req.endTime).toBe(
+		close - intervalMs - 1,
+	);
+	expect(publicPilotRequests(now)?.[0]?.req).toEqual({
+		coin: "BTC",
+		interval: "5m",
+		startTime: close - 201 * intervalMs,
+		endTime: close - 1,
+	});
+	const raw = snapshots().map((rows) =>
+		rows.map((r) => ({
+			...r,
+			t: r.t - firstClose + close,
+			T: r.T - firstClose + close,
+		})),
+	);
+	expect(ready(decodePublicPilot(now, raw)).close).toBe(close);
+	expect(first(raw)).toBe("INVALID_GRID");
+	expect(decodePublicPilot(now - 1, raw)).toBe("INVALID_GRID");
+	expect(decodePublicPilot(now, raw.slice(1))).toBe("INVALID_GRID");
+	expect(decodePublicPilot(now, raw.slice(0, 3))).toBe("SOURCE_UNAVAILABLE");
+	expect(decodePublicPilot(NaN, raw)).toBe("INVALID_GRID");
+	raw[2]!.pop();
+	expect(decodePublicPilot(now, raw)).toBe("SOURCE_UNAVAILABLE");
 });

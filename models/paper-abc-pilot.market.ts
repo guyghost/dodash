@@ -13,7 +13,10 @@ export function paperAbcPilotRequests(cursor: number) {
 	if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor >= count)
 		return null;
 	const close = firstClose + cursor * intervalMs;
-	const startTime = close - (cursor === 0 ? warmup + 1 : 2) * intervalMs;
+	return requestsAt(close, cursor === 0 ? warmup + 1 : 2);
+}
+function requestsAt(close: number, length: number) {
+	const startTime = close - length * intervalMs;
 	return products.map((product) => ({
 		type: "candleSnapshot" as const,
 		req: {
@@ -89,6 +92,38 @@ export function decodePaperAbcPilotMarket({
 	)
 		return "INVALID_GRID";
 
+	const batch = decodeSeries(requests, previous, responses, now);
+	if (typeof batch === "string") return batch;
+	const status = validateContinuousBatch(batch, close, previous);
+	return status === "BATCH_READY" ? batch : status;
+}
+
+// One public observation only. Never move the campaign clock or a candle timestamp.
+export function publicPilotRequests(now: number) {
+	if (!Number.isSafeInteger(now) || now > 8640000000000000) return null;
+	const close = Math.floor((now - 60000) / intervalMs) * intervalMs;
+	return close >= (warmup + 1) * intervalMs
+		? requestsAt(close, warmup + 1)
+		: null;
+}
+export function decodePublicPilot(now: number, responses: readonly unknown[]) {
+	const requests = publicPilotRequests(now);
+	if (
+		!requests ||
+		!Array.isArray(responses) ||
+		responses.length > products.length
+	)
+		return "INVALID_GRID";
+	return decodeSeries(requests, null, responses, now);
+}
+function decodeSeries(
+	requests: ReturnType<typeof requestsAt>,
+	previous: ContinuousBatch | null,
+	responses: readonly unknown[],
+	now: number,
+): ContinuousBatch | "SOURCE_UNAVAILABLE" | "INVALID_GRID" {
+	const close = requests[0]!.req.endTime + 1;
+	let missing = false;
 	const series: ContinuousSeries[] = [];
 	for (const [i, productId] of products.entries()) {
 		const raw: unknown = responses[i];
@@ -101,6 +136,7 @@ export function decodePaperAbcPilotMarket({
 			raw.length > expected
 		)
 			return "INVALID_GRID";
+		if (raw.length !== expected) missing = true;
 		const candles = [];
 		for (let n = 0; n < raw.length; n++) {
 			const bar = decodeRow(raw[n], coin, startTime + n * intervalMs, now);
@@ -121,8 +157,7 @@ export function decodePaperAbcPilotMarket({
 		}
 		series.push({ productId, candles });
 	}
-	if (series.length !== products.length) return "SOURCE_UNAVAILABLE";
-	const batch = continuousBatch(series);
-	const status = validateContinuousBatch(batch, close, previous);
-	return status === "BATCH_READY" ? batch : status;
+	return missing || series.length !== products.length
+		? "SOURCE_UNAVAILABLE"
+		: continuousBatch(series);
 }
