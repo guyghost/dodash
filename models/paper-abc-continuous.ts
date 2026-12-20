@@ -1,9 +1,13 @@
+import { validateMarketGrid } from "./paper-abc-market-grid.js";
+
+export { continuousBatch } from "./paper-abc-market-grid.js";
+
+import { validateBookStages, validBook } from "./paper-abc-book-validation.js";
 import type {
 	ContinuousBatch,
 	ContinuousControl,
 	ContinuousEvent,
 	ContinuousResult,
-	ContinuousSeries,
 	ContinuousSnapshot,
 	ContinuousStage,
 	ContinuousStages,
@@ -73,25 +77,6 @@ export function resolveContinuousFreshness(
 	return now >= close + 900_000 ? "LAG_LIMIT" : "FRESH";
 }
 
-type Candle = ContinuousSeries["candles"][number];
-const values = ({ start, open, high, low, close, volume }: Candle) => [
-	start,
-	open,
-	high,
-	low,
-	close,
-	volume,
-];
-// Clé canonique sans perte comme P1.7a, réservée à la comparaison interne.
-export function continuousBatch(
-	series: readonly ContinuousSeries[],
-): ContinuousBatch {
-	const close = (series[0]?.candles.at(-1)?.start ?? NaN) + intervalMs;
-	const fingerprint = JSON.stringify(
-		series.map((s) => [s.productId, s.candles.map(values)]),
-	);
-	return { close, series, fingerprint };
-}
 export function continuousStage(
 	arm: PaperAbcArm,
 	cursor: number,
@@ -110,125 +95,26 @@ export function continuousStage(
 	};
 }
 
-function validCandle(c: Candle, start: number) {
-	return (
-		!!c &&
-		Object.keys(c).length === 6 &&
-		c.start === start &&
-		values(c).every(Number.isFinite) &&
-		c.low > 0 &&
-		c.volume >= 0 &&
-		c.low <= Math.min(c.open, c.close) &&
-		c.high >= Math.max(c.open, c.close)
-	);
-}
 export function validateContinuousBatch(
 	batch: ContinuousBatch,
 	close: number,
 	last?: ContinuousBatch | null,
 ) {
-	if (
-		close < firstClose ||
-		close > endAt ||
-		close % intervalMs !== 0 ||
-		(last && last.close !== close - intervalMs)
-	)
-		return "INVALID_GRID";
-	const length = close === firstClose ? warmup + 1 : 2;
-	const from = close - length * intervalMs;
-	let missing = false;
-	if (!batch || !Array.isArray(batch.series) || batch.series.length !== 4)
-		return "INVALID_GRID";
-	for (const [i, product] of products.entries()) {
-		const row = batch.series[i];
-		if (
-			row?.productId !== product ||
-			Object.keys(row).length !== 2 ||
-			!Array.isArray(row.candles)
-		)
-			return "INVALID_GRID";
-		const candles = row.candles;
-		if (candles.length === length - 1) missing = true;
-		else if (candles.length !== length) return "INVALID_GRID";
-		for (let n = 0; n < candles.length; n++)
-			if (!validCandle(candles[n], from + n * intervalMs))
-				return "INVALID_GRID";
-		if (
-			last &&
-			JSON.stringify(values(last.series[i]!.candles.at(-1)!)) !==
-				JSON.stringify(values(candles[0]))
-		)
-			return "INVALID_GRID";
-	}
-	if (batch.fingerprint !== continuousBatch(batch.series).fingerprint)
-		return "INVALID_GRID";
-	if (missing) return "SOURCE_UNAVAILABLE";
-	return batch.close === close && Object.keys(batch).length === 3
-		? "BATCH_READY"
-		: "INVALID_GRID";
+	return validateMarketGrid(ABC_CONTINUOUS, batch, close, last);
 }
-
-function validBook(book: unknown, arm: PaperAbcArm, revision: number) {
-	return (
-		!!book &&
-		typeof book === "object" &&
-		"arm" in book &&
-		book.arm === arm &&
-		"revision" in book &&
-		book.revision === revision
-	);
-}
-
 export function validateContinuousStages(
 	stages: ContinuousStages,
 	batch: ContinuousBatch,
 	cursor: number,
 ) {
 	if (!validCursor(cursor) || batch.close !== next(cursor)) return "CONFLICT";
-	if (!stages || Object.keys(stages).length !== 3) return "ARM_FAILED";
-	for (const arm of ids) {
-		const r = stages[arm];
-		if (
-			!r ||
-			r.next == null ||
-			!Array.isArray(r.decisions) ||
-			r.decisions.length !== 4 ||
-			!Array.isArray(r.operations)
-		)
-			return "ARM_FAILED";
-		if (
-			!validBook(r.next, arm, cursor + 1) ||
-			r.arm !== arm ||
-			r.runId !== ABC_CONTINUOUS.runId ||
-			r.configHash !== arms[arm].configHash ||
-			r.close !== batch.close ||
-			r.fingerprint !== batch.fingerprint ||
-			r.previousRevision !== cursor ||
-			r.revision !== cursor + 1
-		)
-			return "CONFLICT";
-		if (
-			!products.every(
-				(p, i) =>
-					r.decisions[i]?.productId === p && r.decisions[i]?.decision != null,
-			)
-		)
-			return "ARM_FAILED";
-		const keys = new Set<string>();
-		for (const op of r.operations) {
-			if (
-				!op ||
-				!products.some((p) => p === op.product) ||
-				typeof op.id !== "string" ||
-				!op.id.length
-			)
-				return "ARM_FAILED";
-			const key = `${op.product}:${op.id}`;
-			if (keys.has(key)) return "CONFLICT";
-			keys.add(key);
-		}
-	}
-	return "ALL_STAGED";
+	return validateBookStages(
+		ABC_CONTINUOUS.runId,
+		products,
+		stages,
+		batch,
+		cursor,
+	);
 }
 
 export function validContinuousSnapshot(s: ContinuousSnapshot) {
