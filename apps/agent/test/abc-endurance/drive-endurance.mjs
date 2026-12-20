@@ -152,6 +152,8 @@ export async function drive({ version, issued, token, query, save }) {
 		operations += r.operations;
 		if (i !== 48) snapshots += r.snapshots;
 		samples.push({ ...fields, clientMs, invocation: ray, version });
+		// Preserve verified counters even if the next response fails before polling.
+		save({ samples, operations, snapshots, pauseMs });
 		if (i === 73) {
 			const start = performance.now();
 			await sleep(91000);
