@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
+import { ABC_REHEARSAL_ID } from "./paper-abc-activation.proofs.js";
 import { ABC_CONTINUOUS as pilot } from "./paper-abc-continuous.js";
+import {
+	ABC_EXPERIMENT,
+	ABC_EXPERIMENT_LOCAL_ID,
+} from "./paper-abc-experiment.calendar.js";
+import { ABC_PILOT } from "./paper-abc-pilot.js";
 import {
 	enablePaperAbcWatch,
 	failPaperAbcWatch,
@@ -7,6 +13,7 @@ import {
 	resetPaperAbcWatch,
 	resolvePaperAbcWatch,
 	type WatchEvidence,
+	type WatchRun,
 	type WatchSnapshot,
 } from "./paper-abc-watch.js";
 
@@ -14,10 +21,25 @@ const { runId, mode, version, firstClose, intervalMs, endAt, count } = pilot;
 const expectedRun = { runId, mode, version, approved: true, private: true };
 const idle = initialPaperAbcWatch();
 const enabled = enablePaperAbcWatch(expectedRun, idle);
-function evidence(cursor: number): Exclude<WatchEvidence, null | string> {
+const rehearsal = {
+	...expectedRun,
+	runId: ABC_REHEARSAL_ID,
+	version: ABC_PILOT.version,
+};
+const experiment = {
+	...expectedRun,
+	runId: ABC_EXPERIMENT_LOCAL_ID,
+	version: ABC_EXPERIMENT.version,
+};
+function evidence(
+	cursor: number,
+	run: WatchRun = expectedRun,
+): Exclude<WatchEvidence, null | string> {
+	const { firstClose, intervalMs, count } =
+		run.runId === ABC_EXPERIMENT_LOCAL_ID ? ABC_EXPERIMENT : pilot;
 	return {
-		runId,
-		version,
+		runId: run.runId,
+		version: run.version,
 		control: {
 			cursor,
 			state: cursor === count ? "ended" : "waiting",
@@ -31,8 +53,14 @@ function tick(
 	sample: WatchEvidence,
 	now: number,
 	previous: WatchSnapshot = enabled,
+	run: WatchRun = expectedRun,
 ) {
-	return resolvePaperAbcWatch({ expectedRun, previous, evidence: sample, now });
+	return resolvePaperAbcWatch({
+		expectedRun: run,
+		previous,
+		evidence: sample,
+		now,
+	});
 }
 
 it("V1 — désactivé sans configuration, identité stricte du manifeste privé", () => {
@@ -70,33 +98,131 @@ it("V1 — désactivé sans configuration, identité stricte du manifeste privé
 	expect(enabled).toMatchObject({ state: "waiting", code: "WAITING" });
 });
 
-it.each([0, 2])(
-	"V1 — seuils sur la clôture suivante, curseur %i, y compris absence de premier lot",
-	(cursor) => {
-		const due = firstClose + cursor * intervalMs;
-		const proof = evidence(cursor);
-		const before = tick(proof, due - 1);
+it("P1.9d V4 — les trois identités privées sont disjointes, seule la répétition locale de janvier est admise", () => {
+	const runs = [expectedRun, rehearsal, experiment];
+	for (const run of runs) {
+		const start = enablePaperAbcWatch(run, idle);
+		expect(start.code).toBe("WAITING");
+		for (const other of runs) {
+			if (run === other) continue;
+			expect(
+				enablePaperAbcWatch({ ...run, version: other.version }, idle).code,
+			).toBe("INVALID_CONFIG");
+			expect(tick(evidence(0, other), firstClose, start, run).code).toBe(
+				"INVALID_EVIDENCE",
+			);
+		}
+	}
+	for (const change of [
+		{ runId: ABC_EXPERIMENT.runId },
+		{ mode: "REAL" },
+		{ private: false },
+		{ approved: false },
+	]) {
+		expect(enablePaperAbcWatch({ ...experiment, ...change }, idle).code).toBe(
+			"INVALID_CONFIG",
+		);
+	}
+	for (const run of [expectedRun, rehearsal]) {
+		const start = enablePaperAbcWatch(run, idle);
+		expect(
+			tick(evidence(2016, run), firstClose + 2015 * intervalMs, start, run)
+				.code,
+		).toBe("ON_TIME");
+		expect(tick(evidence(8064, run), endAt, start, run).code).toBe("COMPLETE");
+		expect(
+			tick(
+				{ ...evidence(1, run), lastClose: ABC_EXPERIMENT.firstClose },
+				firstClose,
+				start,
+				run,
+			).code,
+		).toBe("INVALID_EVIDENCE");
+	}
+});
+
+const experimentStart = enablePaperAbcWatch(experiment, idle);
+function observe(
+	sample: WatchEvidence,
+	now: number,
+	previous = experimentStart,
+) {
+	return tick(sample, now, previous, experiment);
+}
+
+it("P1.9d V4 — 2 016 clôtures de janvier, ni fin anticipée ni dépassement des révisions", () => {
+	let previous = experimentStart;
+	for (let i = 1; i <= 2016; i++) {
+		const now = Date.UTC(2027, 0, 23, 0, 5 * i);
+		previous = observe(evidence(i, experiment), now, previous);
+		expect(previous.code).toBe(i === 2016 ? "COMPLETE" : "ON_TIME");
+	}
+	expect(previous).toMatchObject({
+		state: "ended",
+		now: Date.UTC(2027, 0, 30),
+		cursor: 2016,
+	});
+	expect(observe("UNAVAILABLE", endAt, previous)).toEqual(previous);
+	const last = evidence(2016, experiment);
+	for (const sample of [
+		{ ...evidence(1, experiment), lastClose: firstClose },
+		{ ...last, control: { ...last.control, state: "waiting" as const } },
+		{
+			...last,
+			control: { ...last.control, cursor: 2015 },
+			lastClose: ABC_EXPERIMENT.endAt - intervalMs,
+		},
+		{ ...last, revisions: { ...last.revisions, C: 2017 } },
+		evidence(2017, experiment),
+	])
+		expect(observe(sample, endAt).code).toBe("INVALID_EVIDENCE");
+});
+
+it.each([
+	{ run: expectedRun, cursor: 0 },
+	{ run: expectedRun, cursor: 2 },
+	{ run: rehearsal, cursor: 2016 },
+	{ run: experiment, cursor: 0 },
+	{ run: experiment, cursor: 287 },
+	{ run: experiment, cursor: 2015 },
+])(
+	"V1 / P1.9d V4 — seuils sur la clôture suivante et reprise, $run.runId, curseur $cursor",
+	({ run, cursor }) => {
+		const january = run.runId === ABC_EXPERIMENT_LOCAL_ID;
+		const due = january
+			? Date.UTC(2027, 0, 23, 0, 5 * (cursor + 1))
+			: firstClose + cursor * intervalMs;
+		const proof = evidence(cursor, run);
+		const start = enablePaperAbcWatch(run, idle);
+		const at = (delay: number, previous = start) =>
+			tick(proof, due + delay, previous, run);
+		const before = at(-1);
 		expect(before).toMatchObject({
 			state: cursor ? "healthy" : "waiting",
 			code: cursor ? "ON_TIME" : "WAITING",
 			effect: "NONE",
 		});
-		expect(tick(proof, due + 299_999).code).toBe(before.code);
-		const warning = tick(proof, due + 300_000);
+		expect(at(299_999).code).toBe(before.code);
+		const warning = at(300_000);
 		expect(warning).toMatchObject({
 			state: "warning",
 			code: "LATE",
 			effect: "INCIDENT_OPENED",
 			sequence: 1,
-			incident: { family: "DELAY", cursor, openedAt: due + 300_000 },
+			incident: {
+				id: `${run.runId}:DELAY:1`,
+				family: "DELAY",
+				cursor,
+				openedAt: due + 300_000,
+			},
 		});
-		const repeated = tick(proof, due + 899_999, warning);
+		const repeated = at(899_999, warning);
 		expect(repeated).toMatchObject({
 			code: "LATE",
 			effect: "NONE",
 			incident: warning.incident,
 		});
-		const escalated = tick(proof, due + 900_000, repeated);
+		const escalated = at(900_000, repeated);
 		expect(escalated).toMatchObject({
 			state: "critical",
 			code: "LAG_LIMIT",
@@ -107,7 +233,14 @@ it.each([0, 2])(
 				openedAt: warning.incident!.openedAt,
 			},
 		});
-		expect(tick(proof, due + 900_000, escalated).effect).toBe("NONE");
+		expect(at(900_000, escalated).effect).toBe("NONE");
+		const next = Math.min(cursor + 4, january ? 2016 : 8064);
+		expect(
+			tick(evidence(next, run), escalated.now, escalated, run),
+		).toMatchObject({
+			effect: "RESOLVED",
+			code: next === 2016 ? "COMPLETE" : "ON_TIME",
+		});
 	},
 );
 

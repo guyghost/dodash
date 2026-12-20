@@ -1,8 +1,9 @@
 import { ABC_REHEARSAL_ID } from "./paper-abc-activation.proofs.js";
+import { ABC_CONTINUOUS } from "./paper-abc-continuous.js";
 import {
-	ABC_CONTINUOUS,
-	resolveContinuousFreshness,
-} from "./paper-abc-continuous.js";
+	ABC_EXPERIMENT,
+	ABC_EXPERIMENT_LOCAL_ID,
+} from "./paper-abc-experiment.calendar.js";
 import { ABC_PILOT } from "./paper-abc-pilot.js";
 import type {
 	WatchEvidence,
@@ -13,14 +14,22 @@ import type {
 
 export type * from "./paper-abc-watch.types.js";
 
-const { runId, version, mode, firstClose, intervalMs, count } = ABC_CONTINUOUS;
-const approved = (run: WatchRun) =>
-	((run?.runId === runId && run.version === version) ||
-		(run?.runId === ABC_REHEARSAL_ID && run.version === ABC_PILOT.version)) &&
-	run.mode === mode &&
-	run.approved === true &&
-	run.private === true;
-const revision = (n: number) => Number.isSafeInteger(n) && n >= 0 && n <= count;
+// Only the explicitly registered identity selects a calendar. Never take dates
+// from the evidence or authorize the experiment's non-local run ID.
+const calendars = [
+	[ABC_CONTINUOUS.runId, ABC_CONTINUOUS],
+	[ABC_REHEARSAL_ID, ABC_PILOT],
+	[ABC_EXPERIMENT_LOCAL_ID, ABC_EXPERIMENT],
+] as const;
+function approvedCalendar(run: WatchRun) {
+	if (run?.approved !== true || run.private !== true) return;
+	return calendars.find(
+		([id, calendar]) =>
+			run.runId === id &&
+			run.version === calendar.version &&
+			run.mode === calendar.mode,
+	)?.[1];
+}
 const terminal = (s: WatchSnapshot) =>
 	s.state === "failed" || s.state === "halted" || s.state === "ended";
 const quiet = (s: WatchSnapshot): WatchSnapshot =>
@@ -45,7 +54,7 @@ export function enablePaperAbcWatch(
 	if (terminal(previous)) return quiet(previous);
 	if (expectedRun === null)
 		return { ...previous, state: "idle", code: "DISABLED", effect: "NONE" };
-	if (!approved(expectedRun))
+	if (!approvedCalendar(expectedRun))
 		return {
 			...previous,
 			state: "failed",
@@ -125,6 +134,11 @@ function alert(
 
 function coherent(
 	expectedRun: WatchRun,
+	{
+		firstClose,
+		intervalMs,
+		count,
+	}: Pick<typeof ABC_CONTINUOUS, "firstClose" | "intervalMs" | "count">,
 	e: Exclude<WatchEvidence, string | null>,
 	previous: WatchSnapshot,
 	now: number,
@@ -138,6 +152,8 @@ function coherent(
 		return false;
 	const { cursor, state, stopped } = e.control;
 	const { A, B, C } = e.revisions;
+	const revision = (n: number) =>
+		Number.isSafeInteger(n) && n >= 0 && n <= count;
 	return (
 		revision(cursor) &&
 		cursor >= previous.cursor &&
@@ -167,7 +183,8 @@ export function resolvePaperAbcWatch({
 	now: number;
 }): WatchSnapshot {
 	if (terminal(previous) || previous.state === "idle") return quiet(previous);
-	if (!approved(expectedRun)) return enablePaperAbcWatch(expectedRun, previous);
+	const calendar = approvedCalendar(expectedRun);
+	if (!calendar) return enablePaperAbcWatch(expectedRun, previous);
 	if (
 		!Number.isSafeInteger(now) ||
 		now < previous.now ||
@@ -176,7 +193,7 @@ export function resolvePaperAbcWatch({
 		return alert(expectedRun.runId, previous, "INVALID_EVIDENCE", previous.now);
 	if (evidence === "UNAVAILABLE")
 		return alert(expectedRun.runId, previous, "UNAVAILABLE", now);
-	if (!evidence || !coherent(expectedRun, evidence, previous, now))
+	if (!evidence || !coherent(expectedRun, calendar, evidence, previous, now))
 		return alert(expectedRun.runId, previous, "INVALID_EVIDENCE", now);
 	const { control, revisions } = evidence;
 	const { cursor, state, stopped } = control;
@@ -191,12 +208,8 @@ export function resolvePaperAbcWatch({
 	)
 		return alert(expectedRun.runId, previous, "UNSYNCHRONIZED", now, cursor);
 	if (state !== "ended") {
-		const expectedClose = firstClose + cursor * intervalMs;
-		const freshness = resolveContinuousFreshness(
-			{ state: "waiting", cursor, stopped: false },
-			now,
-		);
-		if (freshness === "LAG_LIMIT")
+		const expectedClose = calendar.firstClose + cursor * calendar.intervalMs;
+		if (now >= expectedClose + 900_000)
 			return alert(expectedRun.runId, previous, "LAG_LIMIT", now, cursor);
 		if (now >= expectedClose + 300_000)
 			return alert(expectedRun.runId, previous, "LATE", now, cursor);
