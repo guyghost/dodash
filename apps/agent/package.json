@@ -11,7 +11,9 @@
     "types": "cf workers types",
     "test": "vitest run",
     "test:runtime": "node scripts/paper-runtime.mjs",
-    "test:abc-watch": "ABC_ENDURANCE_SWI=1 vitest run abc-watch test/abc-endurance/run.test.ts"
+    "test:abc-watch": "ABC_ENDURANCE_SWI=1 vitest run abc-watch test/abc-endurance/run.test.ts",
+    "prepare:abc": "node scripts/prepare-abc-pilot.mjs",
+    "test:abc-pilot": "ABC_PILOT_TAU=1 vitest run abc-pilot"
   },
   "dependencies": {
     "@dodash/allocator": "workspace:*",
