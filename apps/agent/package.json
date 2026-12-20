@@ -10,7 +10,8 @@
     "dev": "cf dev -- --port 8787",
     "types": "cf workers types",
     "test": "vitest run",
-    "test:runtime": "node scripts/paper-runtime.mjs"
+    "test:runtime": "node scripts/paper-runtime.mjs",
+    "test:abc-watch": "ABC_ENDURANCE_SWI=1 vitest run abc-watch test/abc-endurance/run.test.ts"
   },
   "dependencies": {
     "@dodash/allocator": "workspace:*",

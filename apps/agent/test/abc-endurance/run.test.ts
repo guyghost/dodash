@@ -1,7 +1,16 @@
-import { ABC_ENDURANCE } from "@dodash/models";
+import {
+	ABC_CONTINUOUS,
+	ABC_ENDURANCE,
+	createPaperAbcWatch,
+} from "@dodash/models";
 import { expect, it } from "vitest";
 import { abcConfig } from "../../../../packages/backtest/scripts/parity-config.js";
 import { rollingIndicators } from "../../../../packages/backtest/scripts/parity-indicators.js";
+import {
+	createWatchJournal,
+	readWatchEvidence,
+} from "../../scripts/abc-watch-storage.mjs";
+import { createSqliteStorage } from "../sqlite-storage.js";
 import { enduranceCandles } from "./fixture.js";
 import { createEnduranceStorage } from "./guard-fixture.js";
 import { manifestFor, runEndurance } from "./run.js";
@@ -55,6 +64,17 @@ it.skipIf(process.env.ABC_ENDURANCE_SWI !== "1")(
 			};
 		};
 		const run = () => runEndurance(storage, manifest, () => now, compute);
+		// The watch follows simulated close times, not the accelerated guard clock.
+		const { runId, version, mode, startAt, intervalMs } = ABC_CONTINUOUS;
+		let observedAt = startAt;
+		const journal = createWatchJournal(createSqliteStorage().db, runId);
+		const watch = createPaperAbcWatch({
+			expectedRun: { runId, version, mode, private: true, approved: true },
+			now: () => observedAt,
+			read: () => readWatchEvidence(db),
+			journal,
+		});
+		await watch.send("ENABLE");
 		for (let i = 1; i <= 144; i++) {
 			if (i === 48)
 				expect(await run()).toMatchObject({ code: "INTERRUPTED", cursor: 47 });
@@ -64,6 +84,12 @@ it.skipIf(process.env.ABC_ENDURANCE_SWI !== "1")(
 				cursor: i,
 				proofHash: manifest.hashes[i - 1],
 				state: i === 144 ? "draining" : "waiting",
+			});
+			observedAt = startAt + i * intervalMs + 60000;
+			expect(await watch.send("TICK")).toMatchObject({
+				state: "healthy",
+				cursor: i,
+				effect: "NONE",
 			});
 			if (i === 72) {
 				await expect(run()).rejects.toThrow("PAUSE");
@@ -77,6 +103,12 @@ it.skipIf(process.env.ABC_ENDURANCE_SWI !== "1")(
 			attempt: 147,
 		});
 		await expect(run()).rejects.toThrow("COMPLETED");
+		expect(await watch.send("TICK")).toMatchObject({
+			state: "halted",
+			code: "STOPPED",
+			cursor: 144,
+		});
+		expect(journal.events().map((e) => e.code)).toEqual(["STOPPED"]);
 		expect(db.prepare("SELECT COUNT(*) AS n FROM abc_batches").get()?.n).toBe(
 			144,
 		);
