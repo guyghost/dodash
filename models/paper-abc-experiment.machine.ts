@@ -13,7 +13,7 @@ import {
 } from "./paper-abc-experiment.resolve.js";
 import { decodeExperimentMarket } from "./paper-abc-pilot.market.js";
 
-/** One actor per local journal. Only the injected stage runs asynchronously. */
+/** One actor per local journal. Leaving fetching or applying discards late results. */
 export function createPaperAbcExperiment(io: ExperimentEffects) {
 	type Context = {
 		result: ExperimentResult;
@@ -111,11 +111,17 @@ export function createPaperAbcExperiment(io: ExperimentEffects) {
 	const machine = setup({
 		types: { context: {} as Context, events: {} as ExperimentCommand },
 		actors: {
+			collect: fromPromise<readonly unknown[], number>(
+				async ({ input, signal }) => io.responses(input, signal),
+			),
 			stage: fromPromise<ContinuousStages, Context>(({ input }) =>
 				io.stage(input.previous!, input.batch!),
 			),
 		},
 		actions: {
+			sourceUnavailable: assign(({ context }) =>
+				decide(context, "SOURCE_UNAVAILABLE"),
+			),
 			command: assign(({ context: c, event }) => {
 				if (c.pending === "STOP")
 					return {
@@ -158,24 +164,6 @@ export function createPaperAbcExperiment(io: ExperimentEffects) {
 				);
 			}),
 			read: assign(({ context }) => read(context)),
-			fetch: assign(({ context: c }) => {
-				const cursor = c.result.cursor;
-				let responses: readonly unknown[];
-				try {
-					responses = io.responses(cursor);
-				} catch {
-					return decide(c, "SOURCE_UNAVAILABLE");
-				}
-				const batch = decodeExperimentMarket({
-					cursor,
-					previous: c.previous!.last,
-					responses,
-					now: clock(),
-				});
-				return typeof batch === "string"
-					? decide(c, batch)
-					: decide({ ...c, batch }, "BATCH_READY");
-			}),
 			commit: assign(({ context: c }) => {
 				let code: ReturnType<ExperimentEffects["commit"]>;
 				try {
@@ -272,7 +260,29 @@ export function createPaperAbcExperiment(io: ExperimentEffects) {
 			checking: { entry: "check", always: "route" },
 			initializing: { entry: "initialize", always: "route" },
 			recovering: { entry: "read", always: "route" },
-			fetching: { entry: "fetch", always: "route" },
+			fetching: {
+				on: { STOP: { actions: "command", target: "route" } },
+				invoke: {
+					src: "collect",
+					input: ({ context }) => context.result.cursor,
+					onDone: {
+						target: "route",
+						actions: assign(({ context: c, event }) => {
+							const batch = decodeExperimentMarket({
+								cursor: c.result.cursor,
+								previous: c.previous!.last,
+								responses: event.output,
+								now: clock(),
+							});
+							return typeof batch === "string"
+								? decide(c, batch)
+								: decide({ ...c, batch }, "BATCH_READY");
+						}),
+					},
+					onError: { actions: "sourceUnavailable", target: "route" },
+				},
+				after: { 30000: { actions: "sourceUnavailable", target: "route" } },
+			},
 			committing: { entry: "commit", always: "route" },
 			stopping: { entry: "stop", always: "stable" },
 			applying: {
@@ -302,12 +312,13 @@ export function createPaperAbcExperiment(io: ExperimentEffects) {
 	});
 	const actor = createActor(machine).start();
 	const snapshot = () => ({ ...actor.getSnapshot().context.result });
+	const busy = () => !actor.getSnapshot().matches("stable");
 	async function send(event: ExperimentCommand): Promise<ExperimentResult> {
-		if (actor.getSnapshot().matches("applying") && event.type !== "STOP")
+		if (busy() && event.type !== "STOP")
 			return { ...snapshot(), code: "BUSY", effect: "NONE" };
 		actor.send(event);
-		if (actor.getSnapshot().matches("applying"))
-			await waitFor(actor, (s) => s.matches("stable"), { timeout: 35000 });
+		if (busy())
+			await waitFor(actor, (s) => s.matches("stable"), { timeout: 65000 });
 		return snapshot();
 	}
 	return { snapshot, send };

@@ -58,9 +58,17 @@ it("V2: lost init ack, early wake, source outage, one Tau batch and revised conn
 it("V2: concurrent wake is busy; durable STOP cancels the in-flight stage", async () => {
 	const { io, send, start, storage } = setup();
 	await start();
-	io.stage = () => new Promise(() => {});
+	let started!: () => void;
+	const applying = new Promise<void>((resolve) => {
+		started = resolve;
+	});
+	io.stage = () =>
+		new Promise(() => {
+			started();
+		});
 	io.commit = vi.fn(io.commit);
 	const running = send({ type: "TICK" });
+	await applying;
 	expect((await send({ type: "TICK" })).code).toBe("BUSY");
 	await send({ type: "STOP" });
 	expect((await running).state).toBe("halted");
@@ -101,6 +109,75 @@ it("V2: lag at recovery or after calculation halts without any decision", async 
 		expect((await send({ type: "TICK" })).code).toBe("LAG_LIMIT");
 		expect(storage.history(1)).toEqual({ cursor: 0, batches: [] });
 	}
+}, 30000);
+it("V3: STOP aborts collection, ignores late data and vetoes a concurrent tick", async () => {
+	const { io, start, send, storage } = setup();
+	await start();
+	let finish!: (value: readonly unknown[]) => void;
+	const pending = new Promise<readonly unknown[]>((resolve) => {
+		finish = resolve;
+	});
+	const aborted = vi.fn();
+	io.responses = vi.fn((_cursor: number, signal: AbortSignal) => {
+		signal.addEventListener("abort", aborted);
+		return pending;
+	});
+	io.stage = vi.fn(io.stage);
+	const waking = send({ type: "TICK" });
+	expect((await send({ type: "TICK" })).code).toBe("BUSY");
+	expect((await send({ type: "STOP" })).state).toBe("halted");
+	expect(aborted).toHaveBeenCalledOnce();
+	finish(experimentReplies(0));
+	await waking;
+	await new Promise((resolve) => setImmediate(resolve));
+	expect(io.responses).toHaveBeenCalledOnce();
+	expect(io.stage).not.toHaveBeenCalled();
+	expect(storage.read()).toMatchObject({
+		control: { cursor: 0, state: "halted" },
+	});
+});
+it("V3: the collection deadline aborts even an uncooperative source with no automatic retry", async () => {
+	vi.useFakeTimers();
+	try {
+		const { io, start, send, storage } = setup();
+		await start();
+		const aborted = vi.fn();
+		io.responses = vi.fn((_cursor: number, signal: AbortSignal) => {
+			signal.addEventListener("abort", aborted);
+			return new Promise<readonly unknown[]>(() => {});
+		});
+		const waking = send({ type: "TICK" });
+		await vi.advanceTimersByTimeAsync(30000);
+		expect(await waking).toMatchObject({
+			code: "SOURCE_UNAVAILABLE",
+			state: "waiting",
+			cursor: 0,
+		});
+		expect(aborted).toHaveBeenCalledOnce();
+		await vi.advanceTimersByTimeAsync(60000);
+		expect(io.responses).toHaveBeenCalledOnce();
+		expect(storage.history(1)).toEqual({ cursor: 0, batches: [] });
+	} finally {
+		vi.useRealTimers();
+	}
+});
+it("V3: asynchronous source failure then a delayed response rechecks lag without staging", async () => {
+	const { io, start, send, storage } = setup();
+	await start();
+	io.stage = vi.fn(io.stage);
+	io.responses = async () => {
+		throw Error("transport");
+	};
+	expect((await send({ type: "TICK" })).code).toBe("SOURCE_UNAVAILABLE");
+	io.responses = async (cursor) => {
+		io.now = () => grid.firstClose + 900000;
+		return experimentReplies(cursor);
+	};
+	expect((await send({ type: "TICK" })).code).toBe("LAG_LIMIT");
+	expect(io.stage).not.toHaveBeenCalled();
+	expect(storage.read()).toMatchObject({
+		control: { cursor: 0, state: "halted" },
+	});
 });
 it("V2: STOP before initialization survives human reset", async () => {
 	const { send, storage } = setup();

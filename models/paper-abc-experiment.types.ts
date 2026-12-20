@@ -66,7 +66,10 @@ export interface ExperimentEffects {
 	initialize(now: () => number): ExperimentInit;
 	read(expected?: ContinuousStages): ExperimentRead;
 	stop(state: "failed" | "halted"): void;
-	responses(cursor: number): readonly unknown[];
+	responses(
+		cursor: number,
+		signal: AbortSignal,
+	): readonly unknown[] | Promise<readonly unknown[]>;
 	stage(
 		previous: ExperimentSnapshot,
 		batch: ContinuousBatch,
