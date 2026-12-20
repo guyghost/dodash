@@ -124,6 +124,10 @@ for (let pass = 1; pass <= 2; pass++) {
 			trace,
 			omissions,
 			pnl: portfolio.pnl,
+			// Already reconciled against the frozen evidence and, for --incremental,
+			// the full trace of restored decisions. Never sum capital across arms.
+			portfolio,
+			byProduct,
 		});
 	}
 }
