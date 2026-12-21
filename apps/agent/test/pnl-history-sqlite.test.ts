@@ -16,7 +16,7 @@ const cycleTime = (index: number) => 1_800_000_000_000 + Math.floor(index / 4) *
 const setup = () => {
 	const { db, sql, storage } = createSqliteStorage();
 	const agent: TradingAgent = Object.assign(Object.create(TradingAgent.prototype), {
-		name: "history-fixture", env: {}, sql, ctx: { storage },
+		name: "history-fixture", env: {}, sql, paperSql: sql, ctx: { storage },
 	});
 	const token = "x".repeat(32);
 	const env = {

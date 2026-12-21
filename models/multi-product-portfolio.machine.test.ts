@@ -104,6 +104,83 @@ describe("multiProductPortfolioMachine", () => {
     expect(snapshot(actor).context.exposure["ETH-USD"]).toBe(0);
   });
 
+  it("applique une seule fois le plus grand du plancher passif et du réalisé, puis le libère (INV-P1)", () => {
+    const actor = createPortfolioActor();
+    start(actor);
+    const proposal = {
+      type: "RISK_PROPOSED",
+      productId: "ETH-USD",
+      proposedGrossExposure: 1_000,
+      passiveFloors: { "BTC-USD": 9_000 },
+    } as const;
+    send(actor, {
+      type: "PRODUCT_EXPOSURE_REPORTED",
+      productId: "BTC-USD",
+      grossExposure: 6_000,
+      dailyPnl: 0,
+    }, proposal);
+    expect(lastDecision(actor)?.approved).toBe(true);
+    send(actor, { ...proposal, proposedGrossExposure: 1_001 });
+    expect(lastDecision(actor)?.reasonCode).toBe("CONSOLIDATED_GROSS_EXPOSURE_LIMIT");
+    expect(snapshot(actor).context.exposure).toEqual({ "BTC-USD": 6_000, "ETH-USD": 1_000 });
+    expect(snapshot(actor).context).not.toHaveProperty("passiveFloors");
+    send(actor, { ...proposal, proposedGrossExposure: 4_001, passiveFloors: { "BTC-USD": 5_000 } });
+    expect(lastDecision(actor)?.approved).toBe(false);
+    send(actor, { ...proposal, proposedGrossExposure: 4_000, passiveFloors: {} });
+    expect(lastDecision(actor)?.approved).toBe(true);
+  });
+
+  it("bloque le produit réservé, préserve la réduction ailleurs et donne priorité au coupe-circuit", () => {
+    const actor = createPortfolioActor();
+    start(actor);
+    const proposal = {
+      type: "RISK_PROPOSED",
+      productId: "ETH-USD",
+      proposedGrossExposure: 100,
+      positionChange: { currentQuantity: -2, projectedQuantity: -1 },
+      passiveFloors: { "BTC-USD": 11_000 },
+    } as const;
+    send(actor, {
+      type: "PRODUCT_EXPOSURE_REPORTED",
+      productId: "ETH-USD",
+      grossExposure: 200,
+      dailyPnl: -1_000,
+    }, { ...proposal, passiveFloors: { "ETH-USD": 0 } });
+    expect(lastDecision(actor)?.reasonCode).toBe("PASSIVE_ORDER_PENDING");
+    send(actor, proposal);
+    expect(lastDecision(actor)?.approved).toBe(true);
+    send(actor, { ...proposal, positionChange: { currentQuantity: -1, projectedQuantity: 0.5 } });
+    expect(lastDecision(actor)?.reasonCode).toBe("CONSOLIDATED_DAILY_LOSS_LIMIT");
+    send(actor, { type: "KILL_SWITCH_ENGAGED", controlId: "stop" }, { ...proposal, passiveFloors: null });
+    expect(lastDecision(actor)?.reasonCode).toBe("CONSOLIDATED_KILL_SWITCH");
+  });
+
+  it("refuse même une réduction si le journal ou sa somme sont invalides", () => {
+    const actor = createPortfolioActor(["BTC-USD", "ETH-USD", "SOL-USD"]);
+    start(actor);
+    const invalid: (Record<string, number> | null)[] = [
+      null,
+      { "UNKNOWN-USD": 1 },
+      { "BTC-USD": -1 },
+      { "BTC-USD": Number.NaN },
+      { "BTC-USD": Number.MAX_VALUE, "SOL-USD": Number.MAX_VALUE },
+    ];
+    for (const passiveFloors of invalid) {
+      send(actor, {
+        type: "RISK_PROPOSED",
+        productId: "ETH-USD",
+        proposedGrossExposure: 100,
+        positionChange: { currentQuantity: 2, projectedQuantity: 1 },
+        passiveFloors,
+      });
+      expect(lastDecision(actor)).toMatchObject({
+        approved: false,
+        reasonCode: "INVALID_PASSIVE_RESERVATIONS",
+      });
+      expect(snapshot(actor).context.exposure["ETH-USD"]).toBe(0);
+    }
+  });
+
   it("admets une réduction d'exposition même au plafond, puis borne la marge restante (INV-P1)", () => {
     const actor = createPortfolioActor();
     start(actor);

@@ -24,6 +24,8 @@ export type PortfolioConsolidatedReasonCode =
   | "CONSOLIDATED_DAILY_LOSS_LIMIT"
   | "CONSOLIDATED_GROSS_EXPOSURE_LIMIT"
   | "CONSOLIDATED_KILL_SWITCH"
+  | "PASSIVE_ORDER_PENDING"
+  | "INVALID_PASSIVE_RESERVATIONS"
   | "UNKNOWN_PRODUCT";
 
 export interface PortfolioRiskDecisionRecord {
@@ -73,6 +75,8 @@ export type MultiProductPortfolioEvent =
       productId: string;
       proposedGrossExposure: number;
       positionChange?: { readonly currentQuantity: number; readonly projectedQuantity: number };
+      /** Projection éphémère du journal. Null signale une lecture incertaine. */
+      passiveFloors?: Readonly<Record<string, number>> | null;
     }
   | { type: "KILL_SWITCH_ENGAGED"; controlId: string }
   | { type: "RESET" };
@@ -87,16 +91,63 @@ const sortedKeys = (
 const sumOverSorted = (record: Readonly<Record<string, number>>): number =>
   sortedKeys(record).reduce((total, key) => total + (record[key] ?? 0), 0);
 
-const sumWithReplacement = (
-  record: Readonly<Record<string, number>>,
-  key: string,
-  value: number,
-): number =>
-  sortedKeys(record).reduce(
-    (total, current) =>
-      total + (current === key ? value : (record[current] ?? 0)),
-    0,
-  );
+type RiskProposal = Extract<MultiProductPortfolioEvent, { type: "RISK_PROPOSED" }>;
+
+// INV-P1. Les créneaux sont triés à la création. Une intention en attente
+// impose un plancher, sans additionner deux fois la position déjà détenue.
+const proposedExposure = (
+  context: MultiProductPortfolioContext,
+  event: RiskProposal,
+): number | null => {
+  const { passiveFloors: floors } = event;
+  if (floors !== undefined) {
+    if (floors === null || typeof floors !== "object" || Array.isArray(floors)) return null;
+    for (const [id, floor] of Object.entries(floors)) {
+      if (!Object.hasOwn(context.statuses, id) || !Number.isFinite(floor) || floor < 0) return null;
+    }
+  }
+  let total = 0;
+  for (const id of context.products) {
+    const gross = id === event.productId ? event.proposedGrossExposure : context.exposure[id];
+    if (gross === undefined || !Number.isFinite(gross) || gross < 0) return null;
+    const floor = floors !== undefined && Object.hasOwn(floors, id) ? floors[id]! : 0;
+    total += Math.max(gross, floor);
+  }
+  return Number.isFinite(total) ? total : null;
+};
+
+const admissionFailure = (
+  context: MultiProductPortfolioContext,
+  event: RiskProposal,
+): PortfolioConsolidatedReasonCode | null => {
+  const { productId, proposedGrossExposure, positionChange: change, passiveFloors } = event;
+  if (!Object.hasOwn(context.statuses, productId)) return "UNKNOWN_PRODUCT";
+  if (context.killSwitchActive) return "CONSOLIDATED_KILL_SWITCH";
+  if (
+    context.statuses[productId] !== "running" ||
+    !Number.isFinite(proposedGrossExposure) ||
+    proposedGrossExposure < 0
+  ) {
+    return "CONSOLIDATED_GROSS_EXPOSURE_LIMIT";
+  }
+  const total = proposedExposure(context, event);
+  if (total === null) return "INVALID_PASSIVE_RESERVATIONS";
+  if (passiveFloors && Object.hasOwn(passiveFloors, productId)) return "PASSIVE_ORDER_PENDING";
+  const projected = change === undefined || !Number.isFinite(change.projectedQuantity)
+    ? Number.NaN
+    : Math.abs(change.projectedQuantity) <= 1e-12 ? 0 : change.projectedQuantity;
+  const reducing = change === undefined
+    ? proposedGrossExposure < (context.exposure[productId] ?? 0)
+    : Number.isFinite(change.currentQuantity) &&
+      Math.abs(projected) < Math.abs(change.currentQuantity) &&
+      (projected === 0 || Math.sign(projected) === Math.sign(change.currentQuantity));
+  if (reducing) return null;
+  const dailyPnl = sumOverSorted(context.dailyPnl);
+  if (!Number.isFinite(dailyPnl) || dailyPnl <= -context.limits.maxDailyLoss) {
+    return "CONSOLIDATED_DAILY_LOSS_LIMIT";
+  }
+  return total <= context.limits.maxGrossExposure ? null : "CONSOLIDATED_GROSS_EXPOSURE_LIMIT";
+};
 
 const validLimits = (limits: PortfolioRiskLimits): boolean =>
   Number.isFinite(limits.maxGrossExposure) &&
@@ -142,42 +193,9 @@ export const multiProductPortfolioMachine = setup({
     },
     controlIdPresent: ({ event }) =>
       event.type === "KILL_SWITCH_ENGAGED" && event.controlId.trim().length > 0,
-    // Admission consolidée d'une proposition : produit connu et en cours
-    // (INV-P3), kill switch inactif, perte quotidienne sous le plafond
-    // (INV-P2) et exposition brute consolidée sous le plafond (INV-P1).
-    admissible: ({ context, event }) => {
-      if (event.type !== "RISK_PROPOSED") return false;
-      const known = Object.hasOwn(context.statuses, event.productId);
-      const change = event.positionChange;
-      const snappedProjected =
-        change !== undefined && Number.isFinite(change.projectedQuantity)
-          ? Math.abs(change.projectedQuantity) <= 1e-12
-            ? 0
-            : change.projectedQuantity
-          : Number.NaN;
-      const reducing =
-        change === undefined
-          ? event.proposedGrossExposure < (context.exposure[event.productId] ?? 0)
-          : Number.isFinite(change.currentQuantity) &&
-            Number.isFinite(snappedProjected) &&
-            Math.abs(snappedProjected) < Math.abs(change.currentQuantity) &&
-            (snappedProjected === 0 ||
-              Math.sign(snappedProjected) === Math.sign(change.currentQuantity));
-      return (
-        known &&
-        context.statuses[event.productId] === "running" &&
-        !context.killSwitchActive &&
-        Number.isFinite(event.proposedGrossExposure) &&
-        event.proposedGrossExposure >= 0 &&
-        (reducing ||
-          (sumOverSorted(context.dailyPnl) > -context.limits.maxDailyLoss &&
-            sumWithReplacement(
-              context.exposure,
-              event.productId,
-              event.proposedGrossExposure,
-            ) <= context.limits.maxGrossExposure))
-      );
-    },
+    // INV-P1 à INV-P3. La garde et le motif de rejet utilisent le même calcul.
+    admissible: ({ context, event }) =>
+      event.type === "RISK_PROPOSED" && admissionFailure(context, event) === null,
     // INV-P3 : quiescence — aucun produit pending/running restant.
     portfolioQuiescent: ({ context }) =>
       context.products.every(
@@ -242,14 +260,7 @@ export const multiProductPortfolioMachine = setup({
     }),
     rejectProposal: assign(({ context, event }) => {
       if (event.type !== "RISK_PROPOSED") return {};
-      const known = Object.hasOwn(context.statuses, event.productId);
-      const reasonCode: PortfolioConsolidatedReasonCode = !known
-        ? "UNKNOWN_PRODUCT"
-        : context.killSwitchActive
-          ? "CONSOLIDATED_KILL_SWITCH"
-          : sumOverSorted(context.dailyPnl) <= -context.limits.maxDailyLoss
-            ? "CONSOLIDATED_DAILY_LOSS_LIMIT"
-            : "CONSOLIDATED_GROSS_EXPOSURE_LIMIT";
+      const reasonCode = admissionFailure(context, event);
       return {
         lastDecision: {
           productId: event.productId,

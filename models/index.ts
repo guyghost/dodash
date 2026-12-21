@@ -730,7 +730,7 @@ export {
 	targetExposureRiskGate,
 } from "./target-exposure.js";
 export { tradingCycleMachine } from "./trading-cycle.machine.js";
-export { resolvePassiveOrder } from "./paper-passive-order.js";
+export { resolvePassiveOrder, validatePassiveOrder } from "./paper-passive-order.js";
 export type {
 	PassiveObservation,
 	PassiveOrder,

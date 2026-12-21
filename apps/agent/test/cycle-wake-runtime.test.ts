@@ -91,6 +91,7 @@ describe("TradingAgent grid wake continuation", () => {
       const sink = { writeDataPoint: vi.fn<TradingTelemetrySink["writeDataPoint"]>() };
       const agent = Object.assign(Object.create(TradingAgent.prototype), {
         name: "paper", env: { TRADING_TELEMETRY: sink },
+        paperSql: () => [],
         state: { ...INITIAL_AGENT_STATE, configuration, machine: pendingCycle(), enabled: true,
           portfolioSession: portfolio ? portfolioSession : null,
         } as TradingAgentState,
