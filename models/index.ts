@@ -813,6 +813,7 @@ export * from "./paper-risk-allocation.js";
 export * from "./paper-stop-overshoot.js";
 export * from "./paper-stop-observer.js";
 export * from "./paper-stop-observer.machine.js";
+export * from "./paper-stop-market.js";
 export { resolvePaperBreakEven, type PaperBreakEvenDiagnostic } from "./paper-break-even.js";
 export {
 	DEFAULT_PAPER_POSITION_PROTECTION_OPTIONS,
