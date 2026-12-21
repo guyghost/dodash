@@ -98,7 +98,7 @@ export function createPaperStopFeed(productId) {
 
 // An archive only proves trades and protections, not the instant at which they
 // became observable. Never synthesize a quote or publication time from a close.
-function project({ cursor, batches }) {
+function project({ cursor, batches }, publications) {
 	if (!cursor || cursor !== batches.length) throw Error("INVALID_HISTORY");
 	const products = ABC_EXPERIMENT.products;
 	const feeds = new Map(products.map((id) => [id, createPaperStopFeed(id)]));
@@ -114,7 +114,7 @@ function project({ cursor, batches }) {
 				const close = batch.series
 					.find((s) => s.productId === row.productId)
 					.candles.at(-1).close;
-				const summary = feed.publish({
+				const event = {
 					type: "PUBLISH",
 					runId,
 					arm: "C",
@@ -122,7 +122,9 @@ function project({ cursor, batches }) {
 					row,
 					close,
 					publishedAt: null,
-				});
+				};
+				publications?.push(event);
+				const summary = feed.publish(event);
 				const current = feed.state();
 				if (current.status === "failed" || current.revision !== revision)
 					throw Error("INVALID_PUBLICATION");
@@ -169,7 +171,15 @@ function project({ cursor, batches }) {
 	}
 }
 
+export function readStopPublications(file) {
+	const publications = [];
+	const control = readHistory(file, publications);
+	return control ? { control, publications } : null;
+}
 export function readPaperStopHistory(file) {
+	return readHistory(file);
+}
+function readHistory(file, publications) {
 	try {
 		if (!file.endsWith(".sqlite") || !lstatSync(file).isFile()) return null;
 		const db = new DatabaseSync(file, { readOnly: true });
@@ -183,7 +193,7 @@ export function readPaperStopHistory(file) {
 			)
 				return null;
 			const history = new ExperimentStorage(db).history(ABC_EXPERIMENT.count);
-			return history ? project(history) : null;
+			return history ? project(history, publications) : null;
 		} finally {
 			db.close();
 		}
