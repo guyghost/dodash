@@ -816,6 +816,7 @@ export * from "./paper-stop-observer.machine.js";
 export * from "./paper-stop-market.js";
 export * from "./paper-stop-bridge.js";
 export * from "./paper-stop-bridge.machine.js";
+export * from "./paper-stop-comparison.js";
 export { resolvePaperBreakEven, type PaperBreakEvenDiagnostic } from "./paper-break-even.js";
 export {
 	DEFAULT_PAPER_POSITION_PROTECTION_OPTIONS,

@@ -61,6 +61,7 @@ type Summary = Entry &
 		fast: Result;
 		slow: Result;
 	}>;
+export type PaperStopBridgeSummary = Summary;
 type Failure =
 	| "IDENTITY_MISMATCH"
 	| "INVALID_REVISION"
