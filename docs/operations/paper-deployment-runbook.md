@@ -1,5 +1,7 @@
 # Runbook — Déploiement paper production 24/7 (préfixe isolé)
 
+> [Publication du 22 décembre 2026](paper-release-2026-12-22.md) : versions actives et précédentes, vérifications et périmètre des campagnes. L’inventaire de septembre ci-dessous est historique, pas une procédure de réinitialisation.
+
 **Date** : 2026-09-04 · **Proposition** : swarm-dao #42 · **Compte Cloudflare** :
 Guyghost@gmail.com's Account (`bab940ffcf652079ec6172c267afa11e`, OAuth).
 
