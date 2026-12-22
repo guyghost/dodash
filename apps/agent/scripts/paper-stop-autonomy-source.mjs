@@ -22,5 +22,6 @@ export async function autonomySource(file) {
 	);
 	if (missing < 0 || plan.length !== report.after.reads + report.decisions)
 		throw Error("INVALID_TRACE");
-	return { head: report.head, plan, missing, reference };
+	const cancelled = report.events.filter((event) => event.action === "CANCEL");
+	return { head: report.head, plan, missing, reference, cancelled };
 }
