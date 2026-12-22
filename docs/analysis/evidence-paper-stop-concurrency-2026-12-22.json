@@ -1,0 +1,323 @@
+{
+  "scope": "LOCAL_SYNTHETIC_CONCURRENCY",
+  "node": "v22.23.3",
+  "trace": {
+    "phases": [
+      {
+        "name": "BLOCK_5",
+        "startMs": 141.831167,
+        "endMs": 5142.982875
+      },
+      {
+        "name": "BLOCK_10",
+        "startMs": 5142.999167,
+        "endMs": 15148.182458
+      },
+      {
+        "name": "BLOCK_30",
+        "startMs": 15148.189333,
+        "endMs": 45157.297958
+      },
+      {
+        "name": "ENGINE",
+        "startMs": 45179.050875,
+        "endMs": 63851.514583
+      }
+    ],
+    "engineOk": true,
+    "publishedMs": 90002.125,
+    "ticks": [
+      {
+        "productId": "SOL-USD",
+        "slotMs": 0,
+        "actualMs": 1.0229170000000067,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 0,
+        "actualMs": 2.0056670000000025,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 5000,
+        "actualMs": 5001.249083,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 5000,
+        "actualMs": 5002.727042,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 10000,
+        "actualMs": 10002.710375,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 10000,
+        "actualMs": 10004.082583,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 15000,
+        "actualMs": 15005.626583,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 15000,
+        "actualMs": 15006.799375,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 20000,
+        "actualMs": 20002.337167,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 20000,
+        "actualMs": 20003.111375,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 25000,
+        "actualMs": 25005.760458,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 25000,
+        "actualMs": 25008.083875,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 30000,
+        "actualMs": 30002.466667,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 30000,
+        "actualMs": 30002.902375,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 35000,
+        "actualMs": 35003.772375,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 35000,
+        "actualMs": 35004.68675,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 40000,
+        "actualMs": 40004.543792,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 40000,
+        "actualMs": 40006.027542,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 45000,
+        "actualMs": 45007.290542,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 45000,
+        "actualMs": 45008.42775,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 50000,
+        "actualMs": 50001.561083,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 50000,
+        "actualMs": 50002.15925,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 55000,
+        "actualMs": 55002.090542,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 55000,
+        "actualMs": 55003.050917,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 60000,
+        "actualMs": 60002.215458,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 60000,
+        "actualMs": 60002.642792,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 65000,
+        "actualMs": 65001.408792,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 65000,
+        "actualMs": 65002.021167,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 70000,
+        "actualMs": 70006.624917,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 70000,
+        "actualMs": 70007.182833,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 75000,
+        "actualMs": 75001.112083,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 75000,
+        "actualMs": 75001.47799999999,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 80000,
+        "actualMs": 80003.63020799999,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 80000,
+        "actualMs": 80003.96662499999,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 85000,
+        "actualMs": 85001.50858299999,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 85000,
+        "actualMs": 85002.484208,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 90000,
+        "actualMs": 90001.64287499999,
+        "read": true
+      },
+      {
+        "productId": "ETH-USD",
+        "slotMs": 90000,
+        "actualMs": 90002.08041699999,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 95000,
+        "actualMs": 95001.52312499999,
+        "read": true
+      },
+      {
+        "productId": "SOL-USD",
+        "slotMs": 105000,
+        "actualMs": 105002.240708,
+        "read": true
+      }
+    ],
+    "tracks": [
+      {
+        "productId": "SOL-USD",
+        "flat": false,
+        "fast": {
+          "samples": 20,
+          "misses": 0,
+          "contactMs": 95000
+        },
+        "slow": {
+          "samples": 8,
+          "misses": 0,
+          "contactMs": 105000
+        }
+      },
+      {
+        "productId": "ETH-USD",
+        "flat": true,
+        "fast": {
+          "samples": 19,
+          "misses": 0,
+          "contactMs": null
+        },
+        "slow": {
+          "samples": 7,
+          "misses": 0,
+          "contactMs": null
+        }
+      }
+    ],
+    "cleaned": true,
+    "endedMs": 105006.66475
+  },
+  "verdict": {
+    "status": "PASS",
+    "overlaps": {
+      "BLOCK_5": 2,
+      "BLOCK_10": 4,
+      "BLOCK_30": 12,
+      "ENGINE": 6
+    },
+    "reads": 40,
+    "misses": 0,
+    "preReads": 38,
+    "postReads": 2,
+    "publicationMisses": {
+      "fast": 0,
+      "slow": 0
+    },
+    "maxLagMs": 8.427750000002561,
+    "medianLagMs": 2.6765834999996514
+  }
+}
