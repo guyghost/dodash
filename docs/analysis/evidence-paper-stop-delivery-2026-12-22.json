@@ -1,0 +1,258 @@
+{
+  "scope": "LOCAL_NODE_WORKERD_DELIVERY",
+  "node": "v22.23.1",
+  "bundleSha256": "c613931b1e81825244b966a6e53930896cf33438989a0a8b6355a99e72f2f32e",
+  "head": "083d0c05f6284732cc71d39c7d63e2fff8c8d79f2f540ce1f3f31d0c333701aa",
+  "phases": [
+    {
+      "computed": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "writes": [
+        [
+          10,
+          "BTC-USD"
+        ],
+        [
+          10,
+          "ETH-USD"
+        ],
+        [
+          10,
+          "SOL-USD"
+        ],
+        [
+          10,
+          "XRP-USD"
+        ]
+      ],
+      "receipts": [
+        {
+          "revision": 10,
+          "appended": 4,
+          "reconciled": 0
+        }
+      ],
+      "remote": {
+        "BTC-USD": 1,
+        "ETH-USD": 1,
+        "SOL-USD": 1,
+        "XRP-USD": 1
+      },
+      "revision": 11,
+      "confirmed": 0,
+      "status": "pending"
+    },
+    {
+      "computed": [
+        12
+      ],
+      "writes": [
+        [
+          11,
+          "BTC-USD"
+        ],
+        [
+          11,
+          "ETH-USD"
+        ],
+        [
+          11,
+          "SOL-USD"
+        ],
+        [
+          11,
+          "XRP-USD"
+        ],
+        [
+          12,
+          "BTC-USD"
+        ],
+        [
+          12,
+          "ETH-USD"
+        ],
+        [
+          12,
+          "SOL-USD"
+        ]
+      ],
+      "receipts": [
+        {
+          "revision": 11,
+          "appended": 4,
+          "reconciled": 0
+        }
+      ],
+      "remote": {
+        "BTC-USD": 3,
+        "ETH-USD": 3,
+        "SOL-USD": 3,
+        "XRP-USD": 2
+      },
+      "revision": 12,
+      "confirmed": 2,
+      "status": "pending"
+    },
+    {
+      "computed": [
+        13
+      ],
+      "writes": [
+        [
+          12,
+          "XRP-USD"
+        ],
+        [
+          13,
+          "BTC-USD"
+        ],
+        [
+          13,
+          "ETH-USD"
+        ],
+        [
+          13,
+          "SOL-USD"
+        ],
+        [
+          13,
+          "XRP-USD"
+        ]
+      ],
+      "receipts": [
+        {
+          "revision": 12,
+          "appended": 1,
+          "reconciled": 1
+        },
+        {
+          "revision": 13,
+          "appended": 4,
+          "reconciled": 0
+        }
+      ],
+      "remote": {
+        "BTC-USD": 4,
+        "ETH-USD": 4,
+        "SOL-USD": 4,
+        "XRP-USD": 4
+      },
+      "revision": 13,
+      "confirmed": 4,
+      "status": "ended"
+    }
+  ],
+  "results": [
+    {
+      "revision": 1,
+      "bookSha256": "0a7421439861171d081a6b4d763377d9f0cf269251f2fdf999eb53e494e8a627",
+      "operations": [],
+      "protected": []
+    },
+    {
+      "revision": 2,
+      "bookSha256": "a46ddac0f429219afe939775babfd15a75652113bd79e0d07ac17a97d6227395",
+      "operations": [],
+      "protected": []
+    },
+    {
+      "revision": 3,
+      "bookSha256": "eb690437cfb4ab72e553e5368f4f22704e8e3d74d32693be1e0cfcec09f068dd",
+      "operations": [],
+      "protected": []
+    },
+    {
+      "revision": 4,
+      "bookSha256": "6f83400262e5cde308befaf8b0b1360a503ebef36f76610e838933e007ca14dd",
+      "operations": [],
+      "protected": []
+    },
+    {
+      "revision": 5,
+      "bookSha256": "25845eed8ae27e6bc5730a88fffb3dffc0fabbf6afbd33102c9b614a210ae607",
+      "operations": [],
+      "protected": []
+    },
+    {
+      "revision": 6,
+      "bookSha256": "2b7fc7458b632a008ea7a454eae6a74508ea510d5fbd0e5aefebdf0b01d8a14b",
+      "operations": [],
+      "protected": []
+    },
+    {
+      "revision": 7,
+      "bookSha256": "685aec36b1ac4646d1c4ec4d2b647bff2c2a15bbffb18c58724e049dd472e21a",
+      "operations": [],
+      "protected": []
+    },
+    {
+      "revision": 8,
+      "bookSha256": "6300aee0330cc1a112103c1dd5a472d035f9ea3901905cd981b7c62d269f5856",
+      "operations": [],
+      "protected": []
+    },
+    {
+      "revision": 9,
+      "bookSha256": "ac979031a2399c99d711e297f9cf5d56b1fdfdbfa51105659fdb7af6b3d8644c",
+      "operations": [],
+      "protected": []
+    },
+    {
+      "revision": 10,
+      "bookSha256": "e2a9d231317c0406e4ecbce4714f691eb576ebf2945f8a26abf26778ab1f598c",
+      "operations": [],
+      "protected": []
+    },
+    {
+      "revision": 11,
+      "bookSha256": "761ea9fe0c6cf6c83bf9f968af2b50f52823d0eba769eb02f5ec544de323eac2",
+      "operations": [
+        [
+          "SOL-USD",
+          "ADMISSION"
+        ]
+      ],
+      "protected": []
+    },
+    {
+      "revision": 12,
+      "bookSha256": "b03252e72c95bc9b7c366c78282abc8468281869c95a6a7176d5dd73507c56dc",
+      "operations": [
+        [
+          "SOL-USD",
+          "SETTLEMENT"
+        ]
+      ],
+      "protected": [
+        "SOL-USD"
+      ]
+    },
+    {
+      "revision": 13,
+      "bookSha256": "5ddb89e171e5709686f7c31cbfa27bee11f89d1654222abbe250db2e5e56fa9d",
+      "operations": [
+        [
+          "SOL-USD",
+          "SETTLEMENT"
+        ],
+        [
+          "SOL-USD",
+          "ADMISSION"
+        ]
+      ],
+      "protected": []
+    }
+  ],
+  "divergenceRejected": true
+}
