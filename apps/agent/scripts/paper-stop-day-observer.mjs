@@ -3,15 +3,18 @@ import {
 	nextPaperStopContinuitySlot,
 	normalizePaperPositionProtection,
 	resolveDayStopContinuity,
+	resolveHandoffStopContinuity,
+	resolvePaperStopHandoff,
 	STOP_DAY,
+	STOP_HANDOFF_DELAY_MS,
 } from "@dodash/models";
 import { syntheticStopFrame } from "./paper-stop-comparison.mjs";
 
 const scenarios = ["SUSTAINED", "REBOUND", "CLEAR", "GAP", "THIN"];
 const { products, startAt, endAt, intervalMs, count, publicationDelayMs } =
 	STOP_DAY;
-function apply(state, event) {
-	const next = resolveDayStopContinuity(state, event);
+function apply(state, event, progress) {
+	const next = progress.resolve(state, event);
 	if (next.status === "failed") throw Error(next.code);
 	return next;
 }
@@ -22,6 +25,13 @@ function observe({ relay, active }, until, counters) {
 		const slotAt = nextPaperStopContinuitySlot(relay);
 		if (slotAt === null || slotAt >= until) return relay;
 		const { revision, productId, position, slow } = relay;
+		// Do not generate a quote until dispatch. Only consult the new publication
+		// when its timestamp is already reached at the planned departure.
+		const transfer = counters.boundaries;
+		const timing = { slotAt, publishedAt: until, renewed: false };
+		if (transfer && slotAt + STOP_HANDOFF_DELAY_MS >= until) {
+			return relay;
+		}
 		const frame = syntheticStopFrame({
 			...position,
 			productId,
@@ -36,11 +46,31 @@ function observe({ relay, active }, until, counters) {
 			if (slow.nextAt === slotAt) counters.shared++;
 		}
 		const identity = { revision, productId, slotAt };
-		if (frame && frame.receivedAt < until)
-			relay = apply(relay, { type: "BOOK", ...identity, ...frame });
+		let usable = frame && frame.receivedAt < until;
+		if (transfer) {
+			if (frame && frame.sentAt !== slotAt + STOP_HANDOFF_DELAY_MS)
+				throw Error("INVALID_DISPATCH");
+			const disposition = resolvePaperStopHandoff({
+				...timing,
+				receivedAt: frame?.receivedAt ?? null,
+			});
+			if (disposition !== "BEFORE" && disposition !== "MISS")
+				throw Error("INVALID_BOUNDARY");
+			usable = disposition === "BEFORE";
+			counters.attempts.push({
+				...identity,
+				shared: slow.nextAt === slotAt,
+				sentAt: slotAt + STOP_HANDOFF_DELAY_MS,
+				bookAt: frame?.raw.time ?? null,
+				receivedAt: frame?.receivedAt ?? null,
+				stop: position.stop,
+			});
+		}
+		if (usable)
+			relay = apply(relay, { type: "BOOK", ...identity, ...frame }, counters);
 		else {
 			counters.missing++;
-			relay = apply(relay, { type: "MISS", ...identity });
+			relay = apply(relay, { type: "MISS", ...identity }, counters);
 		}
 	}
 }
@@ -98,7 +128,7 @@ function publish(relay, active, row, progress) {
 			const position =
 				relay.position ??
 				positionOf(entry.protection, entry.quantity, entry.executedAt);
-			relay = apply(relay, { ...publication, position: null });
+			relay = apply(relay, { ...publication, position: null }, progress);
 			progress.trades.push({
 				productId,
 				position,
@@ -127,12 +157,23 @@ function publish(relay, active, row, progress) {
 			throw Error("INVALID_POSITION");
 	} else if (active || row.protection !== null) throw Error("INVALID_POSITION");
 	if (relay.revision !== publication.revision)
-		relay = apply(relay, { ...publication, position });
+		relay = apply(relay, { ...publication, position }, progress);
 	else if (position) throw Error("INVALID_SETTLEMENT");
 	return { relay, active };
 }
 
 export function createDayObserver() {
+	return createObserver(false);
+}
+export function createHandoffObserver() {
+	return createObserver(true);
+}
+function createObserver(handoff) {
+	const resolve = handoff
+		? resolveHandoffStopContinuity
+		: resolveDayStopContinuity;
+	const boundaries = [],
+		attempts = [];
 	let contexts = products.map((id) => ({
 		relay: initialPaperStopContinuity(id),
 		active: null,
@@ -155,12 +196,45 @@ export function createDayObserver() {
 			)
 		)
 			throw Error("INVALID_STEP");
-		const progress = { rank, trades: [], reads: 0, shared: 0, missing: 0 };
+		const progress = {
+			resolve,
+			rank,
+			trades: [],
+			reads: 0,
+			shared: 0,
+			missing: 0,
+			boundaries: handoff ? [] : null,
+			attempts: [],
+		};
 		const until = Math.min(closeAt + publicationDelayMs, endAt);
 		const previous = contexts.map((ctx) => observe(ctx, until, progress));
 		const next = previous.map((relay, i) =>
 			publish(relay, contexts[i].active, decisions[i], progress),
 		);
+		if (handoff)
+			previous.forEach((relay, i) => {
+				const slotAt = nextPaperStopContinuitySlot(relay);
+				if (slotAt === null || slotAt >= until) return;
+				const published = next[i].relay;
+				const action = resolvePaperStopHandoff({
+					slotAt,
+					publishedAt: until,
+					renewed: published.position !== null,
+				});
+				if (
+					(action !== "RENEW" && action !== "CANCEL") ||
+					(action === "RENEW" &&
+						nextPaperStopContinuitySlot(published) !== slotAt)
+				)
+					throw Error("INVALID_BOUNDARY");
+				progress.boundaries.push({
+					productId: relay.productId,
+					slotAt,
+					action,
+					revision,
+					publishedAt: until,
+				});
+			});
 		pending = decisions
 			.filter((row) => row.dueAt !== null)
 			.map(({ productId, order, dueAt }) => ({
@@ -171,6 +245,10 @@ export function createDayObserver() {
 		contexts = next;
 		rank = progress.rank;
 		trades.push(...progress.trades);
+		if (handoff) {
+			boundaries.push(...progress.boundaries);
+			attempts.push(...progress.attempts);
+		}
 		for (const key of Object.keys(totals)) totals[key] += progress[key];
 		return { reads: progress.reads, shared: progress.shared };
 	}
@@ -184,7 +262,13 @@ export function createDayObserver() {
 				fast: relay.fast,
 				slow: relay.slow,
 			}));
-		return structuredClone({ trades, open, pending, ...totals });
+		return structuredClone({
+			trades,
+			open,
+			pending,
+			...totals,
+			...(handoff ? { boundaries, attempts } : {}),
+		});
 	}
 	return { push, snapshot };
 }

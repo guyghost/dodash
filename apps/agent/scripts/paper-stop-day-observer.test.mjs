@@ -1,6 +1,13 @@
-import { resolvePaperStopDayMetrics, STOP_DAY } from "@dodash/models";
+import {
+	resolvePaperStopDayMetrics,
+	resolvePaperStopHandoffMetrics,
+	STOP_DAY,
+} from "@dodash/models";
 import { expect, it } from "vitest";
-import { createDayObserver } from "./paper-stop-day-observer.mjs";
+import {
+	createDayObserver,
+	createHandoffObserver,
+} from "./paper-stop-day-observer.mjs";
 
 const { startAt, intervalMs, products } = STOP_DAY;
 function step(revision) {
@@ -168,6 +175,58 @@ it("V3: global opening order, one read per useful slot, both sides, gap, rebound
 	expect(thin.fast.contact.vwap).toBeNull();
 	expect(thin.slow.contact.vwap).toBeNull();
 	expect(resolvePaperStopDayMetrics(trades).ok).toBe(true);
+});
+
+it("P2.1f V2: share renewed slots, cancel revoked ones and preserve the injected gap", () => {
+	const watch = createHandoffObserver();
+	const first = step(1);
+	for (const [i, row] of first.decisions.entries())
+		enter(row, i % 2 ? "SHORT" : "LONG");
+	watch.push(first);
+	const second = step(2);
+	second.decisions = first.decisions.map((row) => ({
+		...row,
+		closeAt: second.book.closeAt,
+		settlements: [],
+		protection: {
+			...row.protection,
+			stopLossPrice: row.positionQuantity > 0 ? 96 : 104,
+		},
+	}));
+	expect(watch.push(second)).toEqual({ reads: 84, shared: 40 });
+	const third = step(3);
+	third.decisions.forEach(exit);
+	expect(watch.push(third)).toEqual({ reads: 80, shared: 40 });
+	const { attempts, boundaries, trades, missing } = watch.snapshot();
+	expect(missing).toBe(1);
+	expect(boundaries.map((b) => b.action)).toEqual([
+		"RENEW",
+		"RENEW",
+		"CANCEL",
+		"CANCEL",
+	]);
+	const slotAt = second.book.closeAt + 60000;
+	expect(attempts.filter((a) => a.slotAt === slotAt)).toMatchObject(
+		[104, 96].map((stop) => ({
+			revision: 2,
+			stop,
+			shared: true,
+			sentAt: slotAt + 5,
+			bookAt: slotAt + 10,
+			receivedAt: slotAt + 75,
+		})),
+	);
+	expect(attempts.some((a) => a.slotAt === third.book.closeAt + 60000)).toBe(
+		false,
+	);
+	expect(trades[1].fast.contact.revision).toBe(1);
+	expect(resolvePaperStopHandoffMetrics(trades)).toMatchObject({
+		ok: true,
+		closed: 4,
+		paired: { count: 1 },
+		fast: { INCOMPLETE: 1, NO_CONTACT: 1 },
+		slow: { NO_CONTACT: 2 },
+	});
 });
 
 it("V3: a passive fill and immediate full exit never expose an unpublished position", () => {
