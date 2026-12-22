@@ -6,6 +6,8 @@ import {
 	STOP_DELIVERY,
 } from "@dodash/models";
 
+import { replayFeedPrefix } from "./feed-prefix.mjs";
+
 // Only the rehearsal writer may produce events in these four isolated journals.
 // Derive the entire expected snapshot, never trust a cursor or a successful RPC alone.
 function prefix(steps, index) {
@@ -44,10 +46,18 @@ function current(journal, expected) {
 }
 // Transport exceptions deliberately leave a pending outbox. Only an explicit
 // new call may reconcile a response lost after the remote transaction.
-export async function deliverStopBatch(journal, transport) {
+export async function deliverStopBatch(journal, transport, readings) {
 	const { state: initial, steps } = journal.snapshot();
 	if (initial.status !== "pending") throw Error("NOT_PENDING");
-	const batch = STOP_DELIVERY.products.map((_, i) => prefix(steps, i));
+	let batch;
+	try {
+		batch = readings
+			? replayFeedPrefix(steps, readings.snapshot(), true)
+			: STOP_DELIVERY.products.map((_, i) => prefix(steps, i));
+	} catch (error) {
+		journal.fail();
+		throw error;
+	}
 	let state = initial,
 		appended = 0,
 		reconciled = 0;
@@ -85,7 +95,8 @@ export async function deliverStopBatch(journal, transport) {
 			revision: state.revision,
 			productId,
 			digest,
-			seq: after.seq,
+			// Economic ACKs count publications, RPC sequences also count reads.
+			seq: state.revision - STOP_DELIVERY.firstDelivery + 1,
 		});
 		if (!["pending", "ready", "ended"].includes(state.status))
 			throw Error("ACK_REFUSED");
