@@ -1,0 +1,228 @@
+{
+  "scope": "SYNTHETIC_ONLY",
+  "node": "v22.23.3",
+  "timing": {
+    "validationMs": 10.701499999999996,
+    "loadingMs": 40.863917,
+    "steps": [
+      {
+        "revision": 1,
+        "indicatorsMs": 2602.869084,
+        "portfolioMs": 8.077833000000282,
+        "totalMs": 2610.946917
+      },
+      {
+        "revision": 2,
+        "indicatorsMs": 1207.5237080000002,
+        "portfolioMs": 3.502875000000131,
+        "totalMs": 1211.0265830000003
+      },
+      {
+        "revision": 3,
+        "indicatorsMs": 1228.0845410000006,
+        "portfolioMs": 1.9557089999998425,
+        "totalMs": 1230.0402500000005
+      },
+      {
+        "revision": 4,
+        "indicatorsMs": 1198.3735830000005,
+        "portfolioMs": 1.2069590000000971,
+        "totalMs": 1199.5805420000006
+      },
+      {
+        "revision": 5,
+        "indicatorsMs": 1209.4982499999996,
+        "portfolioMs": 1.1175419999999576,
+        "totalMs": 1210.6157919999996
+      },
+      {
+        "revision": 6,
+        "indicatorsMs": 1364.6092090000002,
+        "portfolioMs": 1.0154160000001866,
+        "totalMs": 1365.6246250000004
+      },
+      {
+        "revision": 7,
+        "indicatorsMs": 1401.5414999999994,
+        "portfolioMs": 1.2382500000003347,
+        "totalMs": 1402.7797499999997
+      },
+      {
+        "revision": 8,
+        "indicatorsMs": 1391.3352909999994,
+        "portfolioMs": 1.0129589999996824,
+        "totalMs": 1392.348249999999
+      },
+      {
+        "revision": 9,
+        "indicatorsMs": 1397.0819170000013,
+        "portfolioMs": 1.4119159999991098,
+        "totalMs": 1398.4938330000004
+      },
+      {
+        "revision": 10,
+        "indicatorsMs": 1385.161,
+        "portfolioMs": 1.1715000000003783,
+        "totalMs": 1386.3325000000004
+      },
+      {
+        "revision": 11,
+        "indicatorsMs": 1604.654292000001,
+        "portfolioMs": 3.0713749999995343,
+        "totalMs": 1607.7256670000006
+      },
+      {
+        "revision": 12,
+        "indicatorsMs": 2002.3778329999986,
+        "portfolioMs": 11.639125000001513,
+        "totalMs": 2014.0169580000002
+      }
+    ],
+    "bootstrapMs": 2610.946917,
+    "medianIncrementMs": 1386.3325000000004,
+    "maxIncrementMs": 2014.0169580000002,
+    "totalMs": 18081.097084,
+    "exactParity": true
+  },
+  "relay": {
+    "start": {
+      "type": "PUBLISH",
+      "revision": 12,
+      "closeAt": 1801527000000,
+      "publishedAt": 1801527090000,
+      "productId": "SOL-USD",
+      "position": {
+        "side": "LONG",
+        "quantity": 5.183766069736804,
+        "enteredAt": 1801527000000,
+        "stop": 165.1895926307038
+      }
+    },
+    "boundary": 1801527300000,
+    "replacementAt": 1801527390000,
+    "cases": [
+      {
+        "scenario": "REPLACE",
+        "reads": 61,
+        "carryReads": 18,
+        "before": {
+          "fast": 60,
+          "slow": 20
+        },
+        "status": "watching",
+        "fast": {
+          "nextAt": null,
+          "samples": 61,
+          "misses": 0,
+          "contact": {
+            "requestAt": 1801527390000,
+            "bookAt": 1801527390050,
+            "receivedAt": 1801527390100,
+            "ageMs": 50,
+            "roundTripMs": 100,
+            "bid": 165.3547822233,
+            "ask": 165.6851614086,
+            "quantity": 5.183766069736804,
+            "misses": 0,
+            "vwap": 165.3547822233,
+            "slippageBps": 9.980039922245524,
+            "stop": 165.51997181596522,
+            "revision": 13
+          }
+        },
+        "slow": {
+          "nextAt": null,
+          "samples": 21,
+          "misses": 0,
+          "contact": {
+            "requestAt": 1801527390000,
+            "bookAt": 1801527390050,
+            "receivedAt": 1801527390100,
+            "ageMs": 50,
+            "roundTripMs": 100,
+            "bid": 165.3547822233,
+            "ask": 165.6851614086,
+            "quantity": 5.183766069736804,
+            "misses": 0,
+            "vwap": 165.3547822233,
+            "slippageBps": 9.980039922245524,
+            "stop": 165.51997181596522,
+            "revision": 13
+          }
+        }
+      },
+      {
+        "scenario": "PRIOR_CONTACT",
+        "reads": 49,
+        "carryReads": 7,
+        "before": {
+          "fast": 49,
+          "slow": 17
+        },
+        "status": "watching",
+        "fast": {
+          "nextAt": null,
+          "samples": 49,
+          "misses": 0,
+          "contact": {
+            "requestAt": 1801527330000,
+            "bookAt": 1801527330050,
+            "receivedAt": 1801527330100,
+            "ageMs": 50,
+            "roundTripMs": 100,
+            "bid": 165.0244030381,
+            "ask": 165.6851614086,
+            "quantity": 5.183766069736804,
+            "misses": 0,
+            "vwap": 165.0244030381,
+            "slippageBps": 9.999999998371905,
+            "stop": 165.1895926307038,
+            "revision": 12
+          }
+        },
+        "slow": {
+          "nextAt": null,
+          "samples": 17,
+          "misses": 0,
+          "contact": {
+            "requestAt": 1801527330000,
+            "bookAt": 1801527330050,
+            "receivedAt": 1801527330100,
+            "ageMs": 50,
+            "roundTripMs": 100,
+            "bid": 165.0244030381,
+            "ask": 165.6851614086,
+            "quantity": 5.183766069736804,
+            "misses": 0,
+            "vwap": 165.0244030381,
+            "slippageBps": 9.999999998371905,
+            "stop": 165.1895926307038,
+            "revision": 12
+          }
+        }
+      },
+      {
+        "scenario": "REVOKE",
+        "reads": 60,
+        "carryReads": 18,
+        "before": {
+          "fast": 60,
+          "slow": 20
+        },
+        "status": "flat",
+        "fast": {
+          "nextAt": null,
+          "samples": 60,
+          "misses": 0,
+          "contact": null
+        },
+        "slow": {
+          "nextAt": null,
+          "samples": 20,
+          "misses": 0,
+          "contact": null
+        }
+      }
+    ]
+  }
+}
