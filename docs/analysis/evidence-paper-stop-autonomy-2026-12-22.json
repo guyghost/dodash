@@ -1,0 +1,53 @@
+{
+  "completed": {
+    "version": "P2.1g-v1",
+    "runId": "LOCAL-STOP-C-20270131-v1:transport",
+    "transport": "SYNTHETIC_ONLY",
+    "reference": "8cc6a387691a455e24cf415a8c60569e27ff7057490d762820c2a52650d642be",
+    "head": "47ef2bb1a24ed8e857dfe5218704be3b24e3de58d53cab3e7a43d8629edc89a3",
+    "tip": "c1fc734697a2aef531ede38ef1a40c26cf64e7937471cfdbe1ef83ff29ac6ba1",
+    "seq": 5202,
+    "status": "ended",
+    "batches": 288,
+    "candleRows": 3100,
+    "attempts": 2600,
+    "totals": {
+      "candles": 1152,
+      "reads": 1448,
+      "shared": 722,
+      "skipped": 0,
+      "ok": 2599,
+      "missing": 1
+    },
+    "inFlight": 0,
+    "finishedAt": 1801440061243
+  },
+  "watch": [
+    "STALE",
+    "COMPLETE"
+  ],
+  "stopped": {
+    "code": "STOPPED",
+    "charged": 1,
+    "unresolved": 1,
+    "missing": 0
+  },
+  "lost": {
+    "code": "LOST",
+    "charged": 1,
+    "unresolved": 1,
+    "missing": 0
+  },
+  "rateLimit": {
+    "code": "RATE_LIMIT",
+    "charged": 1,
+    "unresolved": 0,
+    "missing": 1
+  },
+  "timeout": {
+    "code": "MISSING",
+    "charged": 1,
+    "unresolved": 0,
+    "missing": 1
+  }
+}
