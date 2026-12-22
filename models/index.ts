@@ -823,6 +823,7 @@ export {
 	initialPaperStopContinuity,
 	nextPaperStopContinuitySlot,
 	resolveDayStopContinuity,
+	resolveHandoffStopContinuity,
 	resolvePaperStopContinuity,
 } from "./paper-stop-continuity.js";
 export * from "./paper-stop-cloud.types.js";
@@ -840,6 +841,7 @@ export * from "./paper-stop-day.types.js";
 export * from "./paper-stop-day.js";
 export * from "./paper-stop-day.machine.js";
 export * from "./paper-stop-day-metrics.js";
+export * from "./paper-stop-handoff.js";
 export { validateMarketGrid } from "./paper-abc-market-grid.js";
 export * from "./paper-stop-continuity.machine.js";
 export * from "./paper-stop-concurrency.js";

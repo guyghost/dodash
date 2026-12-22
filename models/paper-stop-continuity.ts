@@ -7,6 +7,10 @@ import type {
 	PaperStopContinuityTrack as Track,
 } from "./paper-stop-continuity.types.js";
 import { STOP_DAY } from "./paper-stop-day.js";
+import {
+	resolvePaperStopHandoff,
+	STOP_HANDOFF_DELAY_MS,
+} from "./paper-stop-handoff.js";
 import { resolvePaperStopMarket } from "./paper-stop-market.js";
 import {
 	initialPaperStopObserver,
@@ -106,6 +110,7 @@ function publish(
 	state: State,
 	event: Publication,
 	windows: 2 | 4 | "DAY",
+	dispatchDelay: number,
 ): State {
 	const { closeAt, publishedAt, revision, position: p } = event;
 	if (!time(revision) || revision === 0) return fail(state, "INVALID_REVISION");
@@ -175,7 +180,9 @@ function publish(
 				? Object.freeze({ ...empty, nextAt: first })
 				: empty;
 		}
-		const advanced = skip(track, publishedAt, cadence, endAt);
+		// Seuls les départs strictement antérieurs sont perdus. Si la position
+		// est révoquée, le créneau non envoyé est annulé, sans trou.
+		const advanced = skip(track, publishedAt - dispatchDelay, cadence, endAt);
 		return p ? advanced : Object.freeze({ ...advanced, nextAt: null });
 	};
 	const position =
@@ -247,15 +254,37 @@ function advance(
 			}),
 	});
 }
-function observe(state: State, event: Frame): State {
+function observe(state: State, event: Frame, dispatchDelay: number): State {
 	if (event.revision !== state.revision) return fail(state, "INVALID_REVISION");
 	const { productId, slotAt } = event;
 	if (!time(slotAt) || slotAt !== nextPaperStopContinuitySlot(state))
 		return fail(state, "INVALID_SLOT");
-	let lastAt = slotAt,
+	const dispatchAt = slotAt + dispatchDelay;
+	let lastAt = dispatchAt,
 		lastBookAt = state.lastBookAt;
+	let discarded = false;
+	if (dispatchDelay) {
+		if (
+			dispatchAt < state.lastAt! ||
+			(event.type === "BOOK" &&
+				(event.sentAt !== dispatchAt || !time(event.receivedAt)))
+		)
+			return fail(state, "INVALID_TIME");
+		const publishedAt = state.publishedAt! + intervalMs;
+		const disposition = resolvePaperStopHandoff({
+			slotAt,
+			publishedAt,
+			renewed: true,
+			receivedAt: event.type === "BOOK" ? event.receivedAt : null,
+		});
+		if (disposition !== "BEFORE" && disposition !== "MISS")
+			return fail(state, "INVALID_TIME");
+		// En vol à la frontière : la réponse est écartée, sans relance.
+		discarded = disposition === "MISS" && event.type === "BOOK";
+		if (discarded) lastAt = Math.min(publishedAt, STOP_DAY.endAt);
+	}
 	let input: Sample = { type: "MISS", productId, requestAt: slotAt };
-	if (event.type === "BOOK") {
+	if (event.type === "BOOK" && !discarded) {
 		const { raw, sentAt, receivedAt } = event;
 		if (
 			!time(sentAt) ||
@@ -296,8 +325,8 @@ function observe(state: State, event: Frame): State {
 		lastAt,
 		lastBookAt,
 		code: input.type === "MISS" ? "MISSED" : "WATCHING",
-		fast: skip(fast, lastAt, fastMs, state.endAt!),
-		slow: skip(slow, lastAt, slowMs, state.endAt!),
+		fast: skip(fast, lastAt - dispatchDelay, fastMs, state.endAt!),
+		slow: skip(slow, lastAt - dispatchDelay, slowMs, state.endAt!),
 	});
 }
 export function resolvePaperStopContinuity(state: State, event: Event): State {
@@ -318,10 +347,17 @@ export function resolveBoundedPaperStopContinuity(
 export function resolveDayStopContinuity(state: State, event: Event): State {
 	return resolveWindows(state, event, "DAY");
 }
+export function resolveHandoffStopContinuity(
+	state: State,
+	event: Event,
+): State {
+	return resolveWindows(state, event, "DAY", STOP_HANDOFF_DELAY_MS);
+}
 function resolveWindows(
 	state: State,
 	event: Event,
 	windows: 2 | 4 | "DAY",
+	dispatchDelay = 0,
 ): State {
 	if (state.status === "failed" || state.status === "halted")
 		return event.type === "RESET"
@@ -332,8 +368,9 @@ function resolveWindows(
 	if (event.type === "RESET") return fail(state, "INVALID_SEQUENCE");
 	if (event.productId !== state.productId)
 		return fail(state, "IDENTITY_MISMATCH");
-	if (event.type === "PUBLISH") return publish(state, event, windows);
+	if (event.type === "PUBLISH")
+		return publish(state, event, windows, dispatchDelay);
 	if (event.type === "BOOK" || event.type === "MISS")
-		return observe(state, event);
+		return observe(state, event, dispatchDelay);
 	return fail(state, "INVALID_SEQUENCE");
 }
