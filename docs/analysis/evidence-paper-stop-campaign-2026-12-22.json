@@ -1,0 +1,351 @@
+{
+  "preflight": {
+    "scope": "OFFLINE_PREFLIGHT",
+    "state": "blocked",
+    "code": "MISSING_EVIDENCE",
+    "runId": "STOP-C-20270303-v1",
+    "arm": "NOT_AUTHORIZED",
+    "missing": [
+      "MANIFEST",
+      "NUMERIC_PARITY",
+      "WATCH",
+      "STOP",
+      "BUDGET",
+      "APPROVAL"
+    ],
+    "archiveStart": 1803972000000,
+    "startAt": 1804032000000,
+    "endAt": 1804636800000,
+    "firstDueAt": 1804032360000,
+    "lastDueAt": 1804636860000,
+    "intervalMs": 300000,
+    "volumes": {
+      "batches": 2016,
+      "candlePosts": 8064,
+      "candleRows": 16924,
+      "decisions": 8064,
+      "l2Reads": 483840,
+      "slowSlots": 161280,
+      "totalPosts": 491904
+    },
+    "candidateSha256": "752beb3e5d94020b2ba9c05409ac89b2c7bc3f7ca4a2942a67f91086247d095a",
+    "utc": {
+      "archiveStart": "2027-03-02T07:20:00.000Z",
+      "start": "2027-03-03T00:00:00.000Z",
+      "end": "2027-03-10T00:00:00.000Z",
+      "firstDue": "2027-03-03T00:06:00.000Z",
+      "lastDue": "2027-03-10T00:01:00.000Z"
+    }
+  },
+  "rehearsal": {
+    "scope": "LOCAL_CAPACITY_SIMULATION",
+    "runId": "LOCAL-STOP-C-20270303-v1",
+    "arm": "NOT_AUTHORIZED",
+    "status": "ended",
+    "code": "ENDED",
+    "head": "0a77d30876ded3c5733b209bf1ea3b6a74a972d24f00b82988af36b2da03848e",
+    "events": 4033,
+    "cursor": 2016,
+    "nextDueAt": null,
+    "candlePosts": 8064,
+    "candleRows": 16924,
+    "decisions": 8064,
+    "totalPosts": 249756,
+    "fast": {
+      "eligible": 241740,
+      "attempts": 241692,
+      "valid": 239559,
+      "skipped": 48,
+      "failed": 2133,
+      "coverage": 0.9909779101514024
+    },
+    "slow": {
+      "eligible": 80580,
+      "attempts": 80564,
+      "valid": 79853,
+      "skipped": 16,
+      "failed": 711,
+      "coverage": 0.9909779101514024
+    },
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-03-03",
+        "batches": 288,
+        "complete": true,
+        "fast": {
+          "eligible": 34320,
+          "attempts": 34320,
+          "valid": 34018,
+          "skipped": 0,
+          "failed": 302,
+          "coverage": 0.9912004662004662
+        },
+        "slow": {
+          "eligible": 11440,
+          "attempts": 11440,
+          "valid": 11338,
+          "skipped": 0,
+          "failed": 102,
+          "coverage": 0.9910839160839161
+        }
+      },
+      {
+        "day": 2,
+        "date": "2027-03-04",
+        "batches": 288,
+        "complete": true,
+        "fast": {
+          "eligible": 34620,
+          "attempts": 34620,
+          "valid": 34313,
+          "skipped": 0,
+          "failed": 307,
+          "coverage": 0.9911322934719815
+        },
+        "slow": {
+          "eligible": 11540,
+          "attempts": 11540,
+          "valid": 11440,
+          "skipped": 0,
+          "failed": 100,
+          "coverage": 0.9913344887348353
+        }
+      },
+      {
+        "day": 3,
+        "date": "2027-03-05",
+        "batches": 288,
+        "complete": true,
+        "fast": {
+          "eligible": 34560,
+          "attempts": 34560,
+          "valid": 34257,
+          "skipped": 0,
+          "failed": 303,
+          "coverage": 0.9912326388888889
+        },
+        "slow": {
+          "eligible": 11520,
+          "attempts": 11520,
+          "valid": 11417,
+          "skipped": 0,
+          "failed": 103,
+          "coverage": 0.9910590277777778
+        }
+      },
+      {
+        "day": 4,
+        "date": "2027-03-06",
+        "batches": 288,
+        "complete": true,
+        "fast": {
+          "eligible": 34500,
+          "attempts": 34452,
+          "valid": 34148,
+          "skipped": 48,
+          "failed": 304,
+          "coverage": 0.9897971014492754
+        },
+        "slow": {
+          "eligible": 11500,
+          "attempts": 11484,
+          "valid": 11384,
+          "skipped": 16,
+          "failed": 100,
+          "coverage": 0.9899130434782609
+        }
+      },
+      {
+        "day": 5,
+        "date": "2027-03-07",
+        "batches": 288,
+        "complete": true,
+        "fast": {
+          "eligible": 34740,
+          "attempts": 34740,
+          "valid": 34433,
+          "skipped": 0,
+          "failed": 307,
+          "coverage": 0.9911629245826137
+        },
+        "slow": {
+          "eligible": 11580,
+          "attempts": 11580,
+          "valid": 11477,
+          "skipped": 0,
+          "failed": 103,
+          "coverage": 0.9911053540587219
+        }
+      },
+      {
+        "day": 6,
+        "date": "2027-03-08",
+        "batches": 288,
+        "complete": true,
+        "fast": {
+          "eligible": 34380,
+          "attempts": 34380,
+          "valid": 34075,
+          "skipped": 0,
+          "failed": 305,
+          "coverage": 0.9911285631180919
+        },
+        "slow": {
+          "eligible": 11460,
+          "attempts": 11460,
+          "valid": 11359,
+          "skipped": 0,
+          "failed": 101,
+          "coverage": 0.9911867364746946
+        }
+      },
+      {
+        "day": 7,
+        "date": "2027-03-09",
+        "batches": 288,
+        "complete": true,
+        "fast": {
+          "eligible": 34620,
+          "attempts": 34620,
+          "valid": 34315,
+          "skipped": 0,
+          "failed": 305,
+          "coverage": 0.9911900635470826
+        },
+        "slow": {
+          "eligible": 11540,
+          "attempts": 11540,
+          "valid": 11438,
+          "skipped": 0,
+          "failed": 102,
+          "coverage": 0.9911611785095321
+        }
+      }
+    ]
+  },
+  "diagnostics": {
+    "standard": {
+      "status": "NUMERIC_MISMATCH",
+      "version": "P1.7f-v1",
+      "profile": "POWER_QUARTER",
+      "swi": "SWI-Prolog version 11.0.3 for arm64-darwin",
+      "demoHash": "81d5279326ad5727cba28d965f20ae2d4e5d6c2577e1059d2407d7e15e2c669c",
+      "baseline": {
+        "node": "v22.23.3",
+        "v8": "12.4.254.21-node.57",
+        "count": 144,
+        "decisions": 1728,
+        "operations": 152,
+        "omissions": 14,
+        "differences": []
+      },
+      "target": {
+        "node": "v26.15.1",
+        "v8": "14.6.202.34-node.59",
+        "count": 144,
+        "decisions": 1728,
+        "operations": 152,
+        "omissions": 14,
+        "differences": [
+          {
+            "batch": 4,
+            "field": "decisions"
+          },
+          {
+            "batch": 46,
+            "field": "decisions"
+          },
+          {
+            "batch": 63,
+            "field": "decisions"
+          },
+          {
+            "batch": 110,
+            "field": "decisions"
+          }
+        ]
+      },
+      "summary": "15 confidence differences (5 × A/B/C); all NO_ACTION. Inputs, indicators, operations, omissions, books and public projection match V1 on all 144 batches.",
+      "changes": [
+        {
+          "batch": 4,
+          "key": "BTC-USD:ema-cross",
+          "x": 0.0001091008273478415,
+          "node22": 0.10220143906498039,
+          "node26": 0.1022014390649804,
+          "ulps": 1
+        },
+        {
+          "batch": 4,
+          "key": "XRP-USD:breakout",
+          "x": 0.0007326007326007326,
+          "node22": 0.16451929399933107,
+          "node26": 0.1645192939993311,
+          "ulps": 1
+        },
+        {
+          "batch": 46,
+          "key": "XRP-USD:breakout",
+          "x": 0.0012612991381122556,
+          "node22": 0.18845363758518963,
+          "node26": 0.1884536375851896,
+          "ulps": -1
+        },
+        {
+          "batch": 63,
+          "key": "ETH-USD:breakout",
+          "x": 0.00010498687664041995,
+          "node22": 0.10122406033928494,
+          "node26": 0.10122406033928495,
+          "ulps": 1
+        },
+        {
+          "batch": 110,
+          "key": "ETH-USD:breakout",
+          "x": 0.0011333195961261075,
+          "node22": 0.18347973302972437,
+          "node26": 0.1834797330297244,
+          "ulps": 1
+        }
+      ]
+    },
+    "compat": {
+      "status": "MATCH",
+      "version": "P1.7f-v1",
+      "profile": "POWER_QUARTER",
+      "swi": "SWI-Prolog version 11.0.3 for arm64-darwin",
+      "demoHash": "81d5279326ad5727cba28d965f20ae2d4e5d6c2577e1059d2407d7e15e2c669c",
+      "baseline": {
+        "node": "v22.23.3",
+        "v8": "12.4.254.21-node.57",
+        "count": 144,
+        "decisions": 1728,
+        "operations": 152,
+        "omissions": 14,
+        "differences": []
+      },
+      "target": {
+        "compatibility": {
+          "flag": "--no-use-std-math-pow",
+          "tauBatches": [
+            4,
+            46,
+            63,
+            110
+          ],
+          "tauSnapshots": 16
+        },
+        "node": "v26.15.1",
+        "v8": "14.6.202.34-node.59",
+        "count": 144,
+        "decisions": 1728,
+        "operations": 152,
+        "omissions": 14,
+        "differences": []
+      },
+      "summary": "All 144 batches match V1.",
+      "changes": []
+    }
+  }
+}
