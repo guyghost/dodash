@@ -1,0 +1,28 @@
+# P2.1g — Préparation de la collecte autonome C, journal des tentatives et arrêt
+
+Statut : normatif (2026-12-22). Répétition locale sans transport public.
+
+## Constat
+
+[La journée](paper-stop-day.md) réserve quatre demandes de bougies ensemble. [Le rejeu synchronisé](paper-stop-handoff.md) identifie les créneaux utiles mais ses départs à +5 ms ne constituent ni une réservation de réseau ni un contrôle durable. Le témoin contient 1 152 demandes de bougies et 1 448 lectures physiques, dont 722 partagées. Une panne entre réservation et réponse ne doit jamais provoquer une seconde émission. La [veille A/B/C](paper-abc-watch.md) ne surveille pas ce journal.
+
+## Résolution pure et machine XState v5
+
+`resolvePaperStopAutonomy(state,event) → state`, `paperStopAutonomyMachine`. Contrôle local distinct `LOCAL-STOP-C-20270131-v1:transport`, horloge injectée en millisecondes UTC entières croissantes. Ce banc qualifie le transport **sur un plan préétabli**, pas la stratégie ni un nouvel historique économique. Le rejeu P2.1f doit reproduire son rapport avant de construire le plan. Reprendre les identités de créneau et de produit issues de l’observateur, pas les prix. Ajouter exactement les 4 demandes de chaque échéance de bougies. Trier par départ projeté puis identité stable ; conserver le même ordre en reprise. Lier le journal à la tête C, au plan complet et à la version du protocole par empreinte. Jamais de plan externe fourni au CLI.
+
+- `idle + SIMULATE → running` avant la première échéance. `ARM` refusé sans effet. Plan borné et validé par le cœur : quatre produits, grilles et maxima de STOP_DAY, une demande par produit et créneau et par famille. Bougies à échéance +0..500 ms (201 lignes puis 2), L2 sur multiple UTC 5 s avant minuit, après publication pertinente ; départ dans les 500 ms, FAST_15 strictement partagé. Une seule réservation par identité, aucun rattrapage. En cas de départ L2 trop tardif : `SKIP` explicite sans coût, jamais de seconde chance. Aucune bougie sautée.
+- `RESERVE` au départ projeté pour la prochaine identité du plan : inscrire et facturer durablement avant toute invocation du faux transport. Autoriser les chevauchements entre produits et familles, au plus une demande en vol par produit et famille. Fenêtre glissante des départs `(now−60 s,now]` : maximum interne 48 L2 et 4 bougies ; plafonds absolus 69 120 et 1 152. Dépassement → `halted/BUDGET`, sans nouvel envoi. Compter les tentatives, pas seulement les succès. Ce n’est ni le barème pondéré Hyperliquid ni une validation d’IP partagée.
+- `RESULT` lié à une réservation en vol unique : succès borné à 30 s depuis le départ bougie, 2 s depuis le créneau L2. Réponse L2 absente, périmée ou après changement de protection → manque facturé, sans réattribution. Bougie indisponible → `halted`. `RATE_LIMIT` simulé (429) ou `STOP` prioritaire → `halted` durable, aucune nouvelle réservation, aucun résultat tardif admis ; les réservations non résolues restent visibles et facturées. Après une coupure, réouverture en écriture avec tentative incertaine → `RECOVER` puis `halted/LOST` sans répétition ; sans tentative en vol, reprise au prochain élément après validation intégrale. `FINISH → ended` uniquement après épuisement du plan et sans envoi en vol. Identité, séquence, horloge ou compteurs incohérents → `failed`. Veto stables jusqu’à `RESET` hors session, aucun recyclage du journal ; `ended` terminal.
+- `inspectPaperStopAutonomy(...)` : contrôle pur de progression sur preuve durable et heure injectée. `WAITING` avant la prochaine échéance, `HEALTHY` si progression cohérente, `STALE` si prochaine réservation en retard de plus de 500 ms ou réponse en vol hors délai, `STOPPED`, `FAILED`, `COMPLETE` selon état ; preuve absente ou illisible → `UNAVAILABLE`, jamais verte. Une inspection ne modifie pas le journal et n’émet pas de STOP.
+
+## Effets et invariants
+
+1. SQLite séparé créé exclusivement, transactions, contrôle de concurrence et empreintes chaînées. Lors de chaque reprise ou rapport, vérifier le plan, les événements et l’état. Le lecteur ne doit jamais provoquer `RECOVER`. Vérifier une commande STOP locale par un second accès pendant un envoi et le refus du rédacteur obsolète. Pas de service permanent, de point d’entrée distant ni de canal d’alerte.
+2. Rejouer le plan en temps virtuel, départs et délais variables déterministes, conserver la panne L2 volontaire. Probes distinctes pour dépassement, perte, arrêt et 429. Contrôle depuis un second processus local en lecture seule sur journal figé puis terminé. Aucun accès aux archives réservées, ordre, réseau public, secret, déploiement, minuteur permanent ni changement des agents actifs. Les simulations ne prouvent pas la disponibilité d’un surveillant distant.
+3. Les preuves P2.1e/f restent intactes. Pas de PnL sous ces nouvelles latences : les créneaux ont été choisis par le témoin, pas recalculés en temps réel. Le départ projeté précède un effet fictif ; une activation demande encore une horloge réelle, une validation au départ effectif et une nouvelle revue des six preuves de la journée. Le 31 janvier n’est pas programmé.
+
+## Vérification requise
+
+- V1 — parité acteur/cœur, grille et unicité, limites exactes des délais et de la minute glissante, partage, collisions, ordre, STOP, 429, perte et fin prématurée.
+- V2 — SQLite : aucune invocation avant validation durable, reprise propre et incertaine, conflit, STOP concurrent, corruption, absence et lecture sans écriture ; contrôle de retard par processus séparé.
+- V3 — relecture des 288 lots du témoin, rapprochement indépendant des identités, volumes, délais et empreintes, interruption entre tentatives, rapport reproductible, limites et régressions.
