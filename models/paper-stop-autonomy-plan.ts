@@ -61,6 +61,17 @@ function delay(phase: number, productId: string) {
 	const index = phase * grid.products.length + rank.get(productId)!;
 	return 5 + Math.floor((445 * index) / (grid.maxL2PerMinute - 1));
 }
+/** Reuse the same dispatch clock for counterfactual, never issued slots. */
+export function autonomyL2Delay(slotAt: number, productId: string) {
+	if (
+		!Number.isSafeInteger(slotAt) ||
+		slotAt < 0 ||
+		slotAt % grid.observers.FAST_5 !== 0 ||
+		!rank.has(productId)
+	)
+		throw Error("INVALID_PLAN");
+	return delay((slotAt % 60000) / grid.observers.FAST_5, productId);
+}
 export function buildAutonomyPlan(
 	attempts: readonly WitnessSlot[],
 ): readonly AutonomyAttempt[] {
@@ -87,13 +98,13 @@ export function buildAutonomyPlan(
 		if (!attempt || !Number.isSafeInteger(attempt.slotAt))
 			throw Error("INVALID_PLAN");
 		const { productId, slotAt, shared, revision } = attempt;
-		const phase = (slotAt % 60000) / grid.observers.FAST_5;
+
 		plan.push(
 			Object.freeze({
 				kind: "L2",
 				productId,
 				slotAt,
-				sendAt: slotAt + delay(phase, productId),
+				sendAt: slotAt + autonomyL2Delay(slotAt, productId),
 				shared,
 				revision,
 			}),

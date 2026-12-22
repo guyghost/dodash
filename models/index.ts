@@ -847,6 +847,7 @@ export * from "./paper-stop-autonomy.js";
 export * from "./paper-stop-autonomy.machine.js";
 export * from "./paper-stop-autonomy-plan.js";
 export * from "./paper-stop-autonomy-watch.js";
+export * from "./paper-stop-publication.js";
 export { validateMarketGrid } from "./paper-abc-market-grid.js";
 export * from "./paper-stop-continuity.machine.js";
 export * from "./paper-stop-concurrency.js";
