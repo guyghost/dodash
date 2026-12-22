@@ -1,0 +1,434 @@
+{
+  "runId": "LOCAL-STOP-C-20270131-v1",
+  "transport": "SYNTHETIC_ONLY",
+  "manifestSha256": "24e116bc8e670f652cc002ed631eae37287d351a70e6e9ea351c62b1c7286ef5",
+  "head": "47ef2bb1a24ed8e857dfe5218704be3b24e3de58d53cab3e7a43d8629edc89a3",
+  "state": {
+    "status": "ended",
+    "code": "ENDED",
+    "cursor": 288,
+    "dueAt": null,
+    "lastAt": 1801440060001,
+    "publishedAt": 1801440060001,
+    "totals": {
+      "candlePosts": 1152,
+      "candleRows": 3100,
+      "decisions": 1152,
+      "reads": 1414,
+      "shared": 688
+    }
+  },
+  "missing": 37,
+  "initial": 40000,
+  "cash": 39958.79285931197,
+  "equity": 39958.79285931197,
+  "fees": 3.224658946095932,
+  "markedNet": -41.20714068802772,
+  "open": [],
+  "pending": [],
+  "metrics": {
+    "ok": true,
+    "scope": "SYNTHETIC_ONLY",
+    "closed": 6,
+    "paperNet": -41.207140688027685,
+    "entryFees": 0.4639212050201559,
+    "exitFees": 2.7607377410757756,
+    "fast": {
+      "INCOMPLETE": 2,
+      "NO_CONTACT": 0,
+      "INSUFFICIENT_DEPTH": 1,
+      "AT_OR_AFTER_EXIT": 0,
+      "PRICED": 3
+    },
+    "slow": {
+      "INCOMPLETE": 2,
+      "NO_CONTACT": 0,
+      "INSUFFICIENT_DEPTH": 1,
+      "AT_OR_AFTER_EXIT": 0,
+      "PRICED": 3
+    },
+    "pairs": {
+      "INCOMPLETE": {
+        "INCOMPLETE": 1,
+        "NO_CONTACT": 0,
+        "INSUFFICIENT_DEPTH": 0,
+        "AT_OR_AFTER_EXIT": 0,
+        "PRICED": 1
+      },
+      "NO_CONTACT": {
+        "INCOMPLETE": 0,
+        "NO_CONTACT": 0,
+        "INSUFFICIENT_DEPTH": 0,
+        "AT_OR_AFTER_EXIT": 0,
+        "PRICED": 0
+      },
+      "INSUFFICIENT_DEPTH": {
+        "INCOMPLETE": 0,
+        "NO_CONTACT": 0,
+        "INSUFFICIENT_DEPTH": 1,
+        "AT_OR_AFTER_EXIT": 0,
+        "PRICED": 0
+      },
+      "AT_OR_AFTER_EXIT": {
+        "INCOMPLETE": 0,
+        "NO_CONTACT": 0,
+        "INSUFFICIENT_DEPTH": 0,
+        "AT_OR_AFTER_EXIT": 0,
+        "PRICED": 0
+      },
+      "PRICED": {
+        "INCOMPLETE": 1,
+        "NO_CONTACT": 0,
+        "INSUFFICIENT_DEPTH": 0,
+        "AT_OR_AFTER_EXIT": 0,
+        "PRICED": 2
+      }
+    },
+    "paired": {
+      "count": 2,
+      "paperNet": -18.0227116745763,
+      "entryFees": 0.1596677744944066,
+      "exitFees": 0.9478575351474791,
+      "fastDelta": 6.655562214871779,
+      "slowDelta": 6.021310683206825,
+      "difference": 0.6342515316649542,
+      "fast": {
+        "advantage": 9.97006808621204,
+        "sacrificed": 3.3145058713402604,
+        "better": 1,
+        "worse": 1,
+        "equal": 0,
+        "fees": 0.9518532699172638
+      },
+      "slow": {
+        "advantage": 9.627751917351105,
+        "sacrificed": 3.60644123414428,
+        "better": 1,
+        "worse": 1,
+        "equal": 0,
+        "fees": 0.951472490530633
+      },
+      "spread": {
+        "advantage": 0.6342515316649542,
+        "sacrificed": 0,
+        "better": 2,
+        "worse": 0,
+        "equal": 0
+      }
+    },
+    "details": [
+      {
+        "productId": "SOL-USD",
+        "side": "LONG",
+        "quantity": 5.183766069736804,
+        "enteredAt": 1801357200000,
+        "entryId": "2e3252ad-b4e7-5e29-a19b-bcf38838b9bd",
+        "entryPrice": 166.015625,
+        "entryFee": 0.08605861639211491,
+        "exitedAt": 1801357500001,
+        "exitId": "d69176d5-3f7f-5991-a904-2bcb23f2d9e5",
+        "exitPrice": 163.24859375,
+        "exitFee": 0.5077455127280986,
+        "paperNet": -14.937446836771642,
+        "paired": true,
+        "fast": {
+          "category": "PRICED",
+          "contact": {
+            "requestAt": 1801357265000,
+            "bookAt": 1801357265010,
+            "receivedAt": 1801357265075,
+            "ageMs": 65,
+            "roundTripMs": 75,
+            "bid": 165.1730736714,
+            "ask": 165.1895926307,
+            "quantity": 5.183766069736804,
+            "misses": 0,
+            "vwap": 165.1730736714,
+            "slippageBps": 1.0000000024653322,
+            "stop": 165.1895926307038,
+            "revision": 12
+          },
+          "samples": 1,
+          "misses": 0,
+          "fee": 0.5137311449591644,
+          "netDelta": 9.97006808621204
+        },
+        "slow": {
+          "category": "PRICED",
+          "contact": {
+            "requestAt": 1801357275000,
+            "bookAt": 1801357275010,
+            "receivedAt": 1801357275075,
+            "ageMs": 65,
+            "roundTripMs": 75,
+            "bid": 165.1069978344,
+            "ask": 165.1235167937,
+            "quantity": 5.183766069736804,
+            "misses": 0,
+            "vwap": 165.1069978344,
+            "slippageBps": 4.999999999300369,
+            "stop": 165.1895926307038,
+            "revision": 12
+          },
+          "samples": 1,
+          "misses": 0,
+          "fee": 0.5135256319500424,
+          "netDelta": 9.627751917351105
+        }
+      },
+      {
+        "productId": "ETH-USD",
+        "side": "LONG",
+        "quantity": 0.30463050492173666,
+        "enteredAt": 1801358100000,
+        "entryId": "195fb7ff-a1bd-5c3b-a9ab-0cbdf9c0ab4f",
+        "entryPrice": 2387.5,
+        "entryFee": 0.07273053305006463,
+        "exitedAt": 1801363500001,
+        "exitId": "294459d7-0e63-5303-a816-2ba51746f2a7",
+        "exitPrice": 2379.524,
+        "exitFee": 0.43492535855603426,
+        "paperNet": -2.937388798861905,
+        "paired": false,
+        "fast": {
+          "category": "PRICED",
+          "contact": {
+            "requestAt": 1801358165000,
+            "bookAt": 1801358165010,
+            "receivedAt": 1801358165075,
+            "ageMs": 65,
+            "roundTripMs": 75,
+            "bid": 2369.2881430751,
+            "ask": 2369.5250955847,
+            "quantity": 0.30463050492173666,
+            "misses": 0,
+            "vwap": 2369.2881430751,
+            "slippageBps": 1.0000000002082567,
+            "stop": 2369.5250955847077,
+            "revision": 15
+          },
+          "samples": 1,
+          "misses": 0,
+          "fee": null,
+          "netDelta": null
+        },
+        "slow": {
+          "category": "INCOMPLETE",
+          "contact": null,
+          "samples": 342,
+          "misses": 18,
+          "fee": null,
+          "netDelta": null
+        }
+      },
+      {
+        "productId": "XRP-USD",
+        "side": "LONG",
+        "quantity": 311.94163703985834,
+        "enteredAt": 1801358100000,
+        "entryId": "fcfecc91-d447-57cd-aa80-df2f02815c21",
+        "entryPrice": 2.33154296875,
+        "entryFee": 0.07273053305006463,
+        "exitedAt": 1801363500001,
+        "exitId": "0ea45801-f16b-5f0d-a716-8fb7aa9d6011",
+        "exitPrice": 2.32375390625,
+        "exitFee": 0.43492535855603426,
+        "paperNet": -2.937388798861905,
+        "paired": false,
+        "fast": {
+          "category": "INCOMPLETE",
+          "contact": null,
+          "samples": 1062,
+          "misses": 18,
+          "fee": null,
+          "netDelta": null
+        },
+        "slow": {
+          "category": "INCOMPLETE",
+          "contact": null,
+          "samples": 342,
+          "misses": 18,
+          "fee": null,
+          "netDelta": null
+        }
+      },
+      {
+        "productId": "SOL-USD",
+        "side": "LONG",
+        "quantity": 4.925664261558557,
+        "enteredAt": 1801421100000,
+        "entryId": "77df2b75-bff9-5db1-a1d6-db7bf75dd405",
+        "entryPrice": 172.9375,
+        "entryFee": 0.0851832063233283,
+        "exitedAt": 1801421400001,
+        "exitId": "4560a105-ed0a-5a61-aa73-51cb91dc56d5",
+        "exitPrice": 170.169084375,
+        "exitFee": 0.5029174663968481,
+        "paperNet": -14.22438657792292,
+        "paired": false,
+        "fast": {
+          "category": "INCOMPLETE",
+          "contact": {
+            "requestAt": 1801421170000,
+            "bookAt": 1801421170010,
+            "receivedAt": 1801421170075,
+            "ageMs": 65,
+            "roundTripMs": 75,
+            "bid": 172.0556017773,
+            "ask": 172.0728107793,
+            "quantity": 4.925664261558557,
+            "misses": 1,
+            "vwap": 172.0556017773,
+            "slippageBps": 1.9999999996356792,
+            "stop": 172.09001978125,
+            "revision": 225
+          },
+          "samples": 1,
+          "misses": 1,
+          "fee": null,
+          "netDelta": null
+        },
+        "slow": {
+          "category": "PRICED",
+          "contact": {
+            "requestAt": 1801421175000,
+            "bookAt": 1801421175010,
+            "receivedAt": 1801421175075,
+            "ageMs": 65,
+            "roundTripMs": 75,
+            "bid": 172.0556017773,
+            "ask": 172.0728107793,
+            "quantity": 4.925664261558557,
+            "misses": 0,
+            "vwap": 172.0556017773,
+            "slippageBps": 1.9999999996356792,
+            "stop": 172.09001978125,
+            "revision": 225
+          },
+          "samples": 1,
+          "misses": 0,
+          "fee": null,
+          "netDelta": null
+        }
+      },
+      {
+        "productId": "ETH-USD",
+        "side": "LONG",
+        "quantity": 0.32330804041854266,
+        "enteredAt": 1801422000000,
+        "entryId": "8152aac7-3610-5e43-a1a5-fd9d561f2697",
+        "entryPrice": 2276.75,
+        "entryFee": 0.07360915810229171,
+        "exitedAt": 1801427400001,
+        "exitId": "481d9fc3-a583-575f-aaf2-f189f849c613",
+        "exitPrice": 2268.79615,
+        "exitFee": 0.4401120224193804,
+        "paperNet": -3.085264837804657,
+        "paired": false,
+        "fast": {
+          "category": "INSUFFICIENT_DEPTH",
+          "contact": {
+            "requestAt": 1801422065000,
+            "bookAt": 1801422065010,
+            "receivedAt": 1801422065075,
+            "ageMs": 65,
+            "roundTripMs": 75,
+            "bid": 2258.3122677806,
+            "ask": 2258.5381441826,
+            "quantity": 0.32330804041854266,
+            "misses": 0,
+            "vwap": null,
+            "slippageBps": null,
+            "stop": 2258.764020584708,
+            "revision": 228
+          },
+          "samples": 1,
+          "misses": 0,
+          "fee": null,
+          "netDelta": null
+        },
+        "slow": {
+          "category": "INSUFFICIENT_DEPTH",
+          "contact": {
+            "requestAt": 1801422075000,
+            "bookAt": 1801422075010,
+            "receivedAt": 1801422075075,
+            "ageMs": 65,
+            "roundTripMs": 75,
+            "bid": 2258.3122677806,
+            "ask": 2258.5381441826,
+            "quantity": 0.32330804041854266,
+            "misses": 0,
+            "vwap": null,
+            "slippageBps": null,
+            "stop": 2258.764020584708,
+            "revision": 228
+          },
+          "samples": 1,
+          "misses": 0,
+          "fee": null,
+          "netDelta": null
+        }
+      },
+      {
+        "productId": "XRP-USD",
+        "side": "LONG",
+        "quantity": 331.0674333885877,
+        "enteredAt": 1801422000000,
+        "entryId": "405ef905-ee08-5811-a4c5-4473723e0615",
+        "entryPrice": 2.223388671875,
+        "entryFee": 0.07360915810229171,
+        "exitedAt": 1801427400001,
+        "exitId": "f5797279-7a4f-5c75-a914-89d7d6bb99c9",
+        "exitPrice": 2.215621240234375,
+        "exitFee": 0.4401120224193804,
+        "paperNet": -3.085264837804657,
+        "paired": true,
+        "fast": {
+          "category": "PRICED",
+          "contact": {
+            "requestAt": 1801422065000,
+            "bookAt": 1801422065010,
+            "receivedAt": 1801422065075,
+            "ageMs": 65,
+            "roundTripMs": 75,
+            "bid": 2.2056036564,
+            "ask": 2.2058242389,
+            "quantity": 331.0674333885877,
+            "misses": 0,
+            "vwap": 2.2056036564,
+            "slippageBps": 1.0000001286069047,
+            "stop": 2.2058242388522538,
+            "revision": 228
+          },
+          "samples": 1,
+          "misses": 0,
+          "fee": 0.43812212495809943,
+          "netDelta": -3.3145058713402604
+        },
+        "slow": {
+          "category": "PRICED",
+          "contact": {
+            "requestAt": 1801422075000,
+            "bookAt": 1801422075010,
+            "receivedAt": 1801422075075,
+            "ageMs": 65,
+            "roundTripMs": 75,
+            "bid": 2.2047213267,
+            "ask": 2.2049419092,
+            "quantity": 331.0674333885877,
+            "misses": 0,
+            "vwap": 2.2047213267,
+            "slippageBps": 5.000000148822096,
+            "stop": 2.2058242388522538,
+            "revision": 228
+          },
+          "samples": 1,
+          "misses": 0,
+          "fee": 0.43794685858059057,
+          "netDelta": -3.60644123414428
+        }
+      }
+    ]
+  }
+}
