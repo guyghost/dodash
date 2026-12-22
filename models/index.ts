@@ -822,6 +822,9 @@ export * from "./paper-stop-continuity.types.js";
 export * from "./paper-stop-continuity.js";
 export * from "./paper-stop-continuity.machine.js";
 export * from "./paper-stop-concurrency.js";
+export * from "./paper-stop-campaign.types.js";
+export * from "./paper-stop-campaign.js";
+export * from "./paper-stop-campaign.machine.js";
 export { resolvePaperBreakEven, type PaperBreakEvenDiagnostic } from "./paper-break-even.js";
 export {
 	DEFAULT_PAPER_POSITION_PROTECTION_OPTIONS,
