@@ -1,0 +1,126 @@
+{
+  "scope": "LOCAL_WORKERD_SYNTHETIC",
+  "node": "v22.23.3",
+  "sha256": "c613931b1e81825244b966a6e53930896cf33438989a0a8b6355a99e72f2f32e",
+  "publicHttp": false,
+  "restarts": 3,
+  "corruptedPrefixRejected": true,
+  "first": {
+    "type": "PUBLISH",
+    "sessionId": "LOCAL-STOP-SOL-USD",
+    "productId": "SOL-USD",
+    "revision": 12,
+    "closeAt": 1801527000000,
+    "publishedAt": 1801527090000,
+    "position": {
+      "side": "LONG",
+      "quantity": 5.183766069736804,
+      "enteredAt": 1801527000000,
+      "stop": 165.1895926307038
+    }
+  },
+  "active": {
+    "events": 370,
+    "status": "ended",
+    "code": "ENDED",
+    "attempts": 182,
+    "sharedAttempts": 61,
+    "fast": {
+      "nextAt": null,
+      "samples": 181,
+      "misses": 2,
+      "contact": {
+        "requestAt": 1801528000000,
+        "bookAt": 1801528000050,
+        "receivedAt": 1801528000100,
+        "ageMs": 50,
+        "roundTripMs": 100,
+        "bid": 165.0244030381,
+        "ask": 168.4933844833,
+        "quantity": 5.183766069736804,
+        "misses": 2,
+        "vwap": 165.0244030381,
+        "slippageBps": 39.88035892160574,
+        "stop": 165.6851614085959,
+        "revision": 15
+      }
+    },
+    "slow": {
+      "nextAt": null,
+      "samples": 61,
+      "misses": 1,
+      "contact": {
+        "requestAt": 1801528005000,
+        "bookAt": 1801528005050,
+        "receivedAt": 1801528005100,
+        "ageMs": 50,
+        "roundTripMs": 100,
+        "bid": 165.0244030381,
+        "ask": 168.4933844833,
+        "quantity": 5.183766069736804,
+        "misses": 1,
+        "vwap": 165.0244030381,
+        "slippageBps": 39.88035892160574,
+        "stop": 165.6851614085959,
+        "revision": 15
+      }
+    }
+  },
+  "flat": {
+    "events": 5,
+    "status": "ended",
+    "code": "ENDED",
+    "attempts": 0,
+    "sharedAttempts": 0,
+    "fast": {
+      "samples": 0,
+      "misses": 0,
+      "contact": null,
+      "nextAt": null
+    },
+    "slow": {
+      "samples": 0,
+      "misses": 0,
+      "contact": null,
+      "nextAt": null
+    }
+  },
+  "lost": {
+    "events": 3,
+    "status": "halted",
+    "code": "LOST",
+    "attempts": 1,
+    "sharedAttempts": 1,
+    "fast": {
+      "nextAt": 1801527095000,
+      "samples": 0,
+      "misses": 1,
+      "contact": null
+    },
+    "slow": {
+      "nextAt": 1801527105000,
+      "samples": 0,
+      "misses": 1,
+      "contact": null
+    }
+  },
+  "stopped": {
+    "events": 3,
+    "status": "halted",
+    "code": "STOPPED",
+    "attempts": 1,
+    "sharedAttempts": 1,
+    "fast": {
+      "nextAt": 1801527095000,
+      "samples": 0,
+      "misses": 1,
+      "contact": null
+    },
+    "slow": {
+      "nextAt": 1801527105000,
+      "samples": 0,
+      "misses": 1,
+      "contact": null
+    }
+  }
+}
