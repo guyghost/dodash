@@ -834,6 +834,7 @@ export * from "./paper-stop-feed.types.js";
 export * from "./paper-stop-feed.js";
 export * from "./paper-stop-feed.machine.js";
 export * from "./paper-stop-feed-metrics.js";
+export * from "./paper-stop-pilot.js";
 export * from "./paper-stop-continuity.machine.js";
 export * from "./paper-stop-concurrency.js";
 export * from "./paper-stop-campaign.types.js";
