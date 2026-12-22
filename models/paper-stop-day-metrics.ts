@@ -4,6 +4,9 @@ import type {
 	PaperStopContinuityTrack as Track,
 } from "./paper-stop-continuity.types.js";
 import { STOP_DAY as grid } from "./paper-stop-day.js";
+import { STOP_HANDOFF_DELAY_MS } from "./paper-stop-handoff.js";
+
+type DispatchDelay = 0 | typeof STOP_HANDOFF_DELAY_MS;
 
 /** Only fully settled round trips. Open exposure and reservations remain in the book. */
 export type PaperStopDayTrade = Readonly<{
@@ -63,6 +66,7 @@ function classify(
 	position: PaperStopContinuityPosition,
 	exit: Fill,
 	cadence: number,
+	delay: DispatchDelay,
 ): Category | null {
 	if (
 		!track ||
@@ -72,13 +76,19 @@ function classify(
 	)
 		return null;
 	const { samples, misses, contact: c } = track;
+	// New positions never inherit a nominal slot that predates their publication.
 	const first = Math.ceil(publication(position.enteredAt) / cadence) * cadence;
 	const end = Math.min(publication(exit.executedAt), grid.endAt);
 	// A passive fill and immediate market exit can share a close: no L2 window.
 	const expected = c
 		? (c.requestAt - first) / cadence + 1
-		: Math.max(0, Math.ceil((end - first) / cadence));
-	if (samples + misses > expected) return null;
+		: Math.max(0, Math.ceil((end - delay - first) / cadence));
+	// P2.1f accounts for every eligible dispatch, including explicit misses.
+	if (
+		samples + misses > expected ||
+		(delay !== 0 && samples + misses !== expected)
+	)
+		return null;
 	if (c === null)
 		return misses || samples !== expected ? "INCOMPLETE" : "NO_CONTACT";
 	if (
@@ -96,6 +106,7 @@ function classify(
 		!count(c.bookAt) ||
 		!count(c.receivedAt) ||
 		c.receivedAt >= end ||
+		c.receivedAt < c.requestAt + delay ||
 		!count(c.ageMs) ||
 		c.ageMs !== c.receivedAt - c.bookAt ||
 		c.ageMs > 2000 ||
@@ -105,11 +116,13 @@ function classify(
 	)
 		return null;
 	const published =
-		close(c.requestAt - grid.publicationDelayMs) + grid.publicationDelayMs;
+		close(c.requestAt + delay - grid.publicationDelayMs) +
+		grid.publicationDelayMs;
 	if (
 		c.revision !==
 			(published - grid.publicationDelayMs - grid.startAt) / grid.intervalMs ||
-		c.bookAt < published
+		c.bookAt < published ||
+		(delay !== 0 && c.receivedAt >= published + grid.intervalMs)
 	)
 		return null;
 	const long = position.side === "LONG";
@@ -186,8 +199,9 @@ const pairedSum = (values: readonly number[]) =>
 
 /** Same priced pairs for both alternatives. Gross positive and negative deltas
  * are accumulated before netting, with a positive magnitude for sacrifices. */
-export function resolvePaperStopDayMetrics(
+function resolveMetrics(
 	trades: readonly PaperStopDayTrade[],
+	delay: DispatchDelay,
 ) {
 	if (!Array.isArray(trades)) return reject("INVALID_SETTLEMENT");
 	const fast = categories(),
@@ -231,8 +245,14 @@ export function resolvePaperStopDayMetrics(
 		)
 			return reject("DUPLICATE");
 		used.set(productId, ids.add(entry.clientOrderId).add(exit.clientOrderId));
-		const a = classify(trade.fast, position, exit, grid.observers.FAST_5),
-			b = classify(trade.slow, position, exit, grid.observers.FAST_15);
+		const a = classify(
+				trade.fast,
+				position,
+				exit,
+				grid.observers.FAST_5,
+				delay,
+			),
+			b = classify(trade.slow, position, exit, grid.observers.FAST_15, delay);
 		if (!a || !b) return reject("INVALID_TRACK");
 		const f = trade.fast.contact,
 			s = trade.slow.contact;
@@ -333,4 +353,16 @@ export function resolvePaperStopDayMetrics(
 		paired,
 		details,
 	} as const;
+}
+
+export function resolvePaperStopDayMetrics(
+	trades: readonly PaperStopDayTrade[],
+) {
+	return resolveMetrics(trades, 0);
+}
+
+export function resolvePaperStopHandoffMetrics(
+	trades: readonly PaperStopDayTrade[],
+) {
+	return resolveMetrics(trades, STOP_HANDOFF_DELAY_MS);
 }

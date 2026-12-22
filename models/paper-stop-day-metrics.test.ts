@@ -3,6 +3,7 @@ import type { ParitySettlement } from "./paper-replay-parity.types.js";
 import type { PaperStopContinuityTrack as Track } from "./paper-stop-continuity.types.js";
 import { STOP_DAY as grid } from "./paper-stop-day.js";
 import {
+	resolvePaperStopHandoffMetrics as handoff,
 	resolvePaperStopDayMetrics as resolve,
 	type PaperStopDayTrade as Trade,
 } from "./paper-stop-day-metrics.js";
@@ -267,5 +268,125 @@ describe("P2.1e V3 — signed accounting on the same closed, observed pairs", ()
 					},
 				]),
 			).toMatchObject({ code: "INVALID_TRACK" });
+	});
+});
+
+describe("P2.1f V2 — nominal slots, dispatch at +5 ms", () => {
+	function transfer(short = false): Trade {
+		const t = trade(1, short, 2),
+			start = t.position.enteredAt;
+		const stop = short ? 99 : 101;
+		function track(cadence: number): Track {
+			const sample = quote(start, cadence, d + 60000, 100, stop);
+			const c = sample.contact!;
+			return {
+				...sample,
+				contact: { ...c, revision: 2, bookAt: c.requestAt + 10, ageMs: 40 },
+			};
+		}
+		return {
+			...t,
+			position: { ...t.position, stop },
+			fast: track(5000),
+			slow: track(15000),
+		};
+	}
+	it.each([false, true])(
+		"prices a shared transferred contact against the newly published stop (short=%s)",
+		(short) => {
+			const t = transfer(short);
+			const result = handoff([t]);
+			if (!result.ok) throw Error(result.code);
+			expect(result.paired).toMatchObject({ count: 1, difference: 0 });
+			expect(result.paired.fastDelta).toBeCloseTo(
+				(short ? -2 : 2) * (100 - t.exit.price!) + 0.08 - 0.12,
+				10,
+			);
+			expect(result.details[0]).toMatchObject({
+				fast: {
+					samples: 60,
+					contact: {
+						revision: 2,
+						requestAt: t.position.enteredAt + d + 60000,
+						roundTripMs: 50,
+					},
+				},
+				slow: { samples: 20 },
+			});
+			expect(resolve([t])).toEqual({ ok: false, code: "INVALID_TRACK" });
+		},
+	);
+	it("does not re-label an old book, backdate a receipt or inherit the slot on a new position", () => {
+		const t = transfer(),
+			c = t.fast.contact!;
+		for (const patch of [
+			{ bookAt: c.requestAt, ageMs: 50 },
+			{ revision: 1 },
+			{
+				receivedAt: c.requestAt + 4,
+				roundTripMs: 4,
+				bookAt: c.requestAt + 1,
+				ageMs: 3,
+			},
+			{ requestAt: c.requestAt + 5, roundTripMs: 45 },
+		]) {
+			const contact = { ...c, ...patch };
+			expect(
+				handoff([
+					{ ...t, fast: { ...t.fast, contact }, slow: { ...t.slow, contact } },
+				]),
+			).toEqual({ ok: false, code: "INVALID_TRACK" });
+		}
+		const fresh = trade(2);
+		expect(
+			handoff([{ ...fresh, fast: { ...t.fast, samples: 1 } }]),
+		).toMatchObject({ code: "INVALID_TRACK" });
+	});
+	it("cancels the unsent final slot on both cadences; missing or duplicate counters are not a clean window", () => {
+		const t = { ...trade(1, false, 18), fast: clear(1079), slow: clear(359) };
+		expect(handoff([t])).toMatchObject({
+			pairs: { NO_CONTACT: { NO_CONTACT: 1 } },
+			paired: { count: 0, difference: null, fastDelta: null, slowDelta: null },
+		});
+		expect(resolve([t])).toMatchObject({
+			pairs: { INCOMPLETE: { INCOMPLETE: 1 } },
+		});
+		for (const n of [1078, 1080])
+			expect(handoff([{ ...t, fast: clear(n) }])).toMatchObject({
+				code: "INVALID_TRACK",
+			});
+		const last = { ...trade(287), fast: clear(47), slow: clear(15) };
+		expect(handoff([last])).toEqual(resolve([last]));
+		expect(
+			handoff([{ ...trade(), fast: clear(60), slow: clear(20) }]),
+		).toMatchObject({ code: "INVALID_TRACK" });
+	});
+	it("preserves explicit misses and shallow first contacts, never invents a paired delta", () => {
+		const t = trade(),
+			missed = quote(t.position.enteredAt, 5000, 70000, 99);
+		const gap = {
+			...missed,
+			samples: 1,
+			misses: 1,
+			contact: { ...missed.contact!, misses: 1 },
+		};
+		const thin = {
+			...t.slow,
+			contact: { ...t.slow.contact!, vwap: null, slippageBps: null },
+		};
+		expect(handoff([{ ...t, fast: gap, slow: thin }])).toMatchObject({
+			pairs: { INCOMPLETE: { INSUFFICIENT_DEPTH: 1 } },
+			paired: { count: 0, difference: null },
+		});
+	});
+	it("retains the first contact but excludes a shared reading after C settled and before revocation", () => {
+		const t = trade();
+		const late = quote(t.position.enteredAt, 15000, d, 98);
+		const r = handoff([{ ...t, slow: late }]);
+		expect(r).toMatchObject({
+			pairs: { PRICED: { AT_OR_AFTER_EXIT: 1 } },
+			paired: { count: 0, paperNet: null },
+		});
+		expect(handoff([t])).toEqual(resolve([t]));
 	});
 });
