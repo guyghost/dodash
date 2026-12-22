@@ -5,6 +5,8 @@ import { ABC_PROTOCOL, continuousBatch } from "@dodash/models";
 
 const { products, intervalMs, warmup } = ABC_PROTOCOL;
 
+export { loadEngine as loadShadowEngine };
+
 async function loadEngine() {
 	const roots = ["../../../packages/backtest/", "../test/abc-endurance/"].map(
 		(path) => new URL(path, import.meta.url).href,
