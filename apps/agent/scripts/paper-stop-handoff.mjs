@@ -14,6 +14,9 @@ const witness =
 	"e057fd2870a818d2284d9dc97550a79e70265471a2cc6bb5804fbf351ad83894";
 const key = ({ productId, slotAt }) => `${productId}:${slotAt}`;
 export async function replayStopHandoff(args) {
+	return (await replayHandoffTrace(args)).report;
+}
+export async function replayHandoffTrace(args) {
 	if (args.length !== 1 || !args[0] || args[0].startsWith("-"))
 		throw Error("INVALID_COMMAND");
 	const [file] = args;
@@ -96,7 +99,7 @@ export async function replayStopHandoff(args) {
 			metrics.exitFees !== base.metrics.exitFees
 		)
 			throw Error("INVALID_BALANCE");
-		return {
+		const report = {
 			version: "P2.1f",
 			transport: grid.transport,
 			witness,
@@ -114,6 +117,7 @@ export async function replayStopHandoff(args) {
 			events,
 			metrics,
 		};
+		return { report, attempts };
 	} finally {
 		journal.close();
 	}
