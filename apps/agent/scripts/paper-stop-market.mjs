@@ -21,6 +21,8 @@ const firstSlot = (now) => {
 };
 
 // Keep only allowlisted price data. Never persist HTTP bodies on failures.
+export { snapshot as readStopSnapshot };
+
 async function snapshot(coin, slotAt, { now, request }) {
 	const sentAt = now();
 	if (sentAt < slotAt || sentAt - slotAt > 500)
