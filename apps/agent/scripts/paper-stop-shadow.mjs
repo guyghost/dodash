@@ -129,6 +129,30 @@ function checkDigest(raw, expected) {
 	)
 		throw Error("INVALID_GRID");
 }
+export async function prepareStopShadow(clock, request, step = runShadowBook) {
+	const now = clock();
+	const bodies = paperStopShadowRequests(now);
+	if (!bodies) throw Error("OUTSIDE_WINDOW");
+	const raw = await readCandleResponses(bodies, request);
+	const receivedAt = clock();
+	const windows = decodePaperStopShadow(now, raw);
+	if (typeof windows === "string") throw Error(windows);
+	const sha256 = createHash("sha256")
+		.update(JSON.stringify(windows.map((x) => x.fingerprint)))
+		.digest("hex");
+	const rows = await step(windows);
+	const publishedAt = clock();
+	return {
+		now,
+		receivedAt,
+		sha256,
+		rows,
+		publishedAt,
+		candleRequests: bodies.length,
+		steps: windows.length,
+		verify: () => checkDigest(raw, sha256),
+	};
+}
 // Clock and transport are supplied by the caller. Never persist the book.
 export async function runPaperStopShadow(io, step = runShadowBook) {
 	let last = 0,
@@ -143,18 +167,16 @@ export async function runPaperStopShadow(io, step = runShadowBook) {
 		last = value;
 		return value;
 	};
-	const now = clock();
-	const bodies = paperStopShadowRequests(now);
-	if (!bodies) throw Error("OUTSIDE_WINDOW");
-	const raw = await readCandleResponses(bodies, io.request);
-	const receivedAt = clock();
-	const windows = decodePaperStopShadow(now, raw);
-	if (typeof windows === "string") throw Error(windows);
-	const sha256 = createHash("sha256")
-		.update(JSON.stringify(windows.map((x) => x.fingerprint)))
-		.digest("hex");
-	const rows = await step(windows);
-	const publishedAt = clock();
+	const {
+		now,
+		receivedAt,
+		sha256,
+		rows,
+		publishedAt,
+		verify,
+		candleRequests,
+		steps,
+	} = await prepareStopShadow(clock, io.request, step);
 	const plan = resolvePaperStopShadow({ now, publishedAt, rows });
 	if (typeof plan === "string") throw Error(plan);
 	const result = await watch(plan, publishedAt, {
@@ -166,7 +188,7 @@ export async function runPaperStopShadow(io, step = runShadowBook) {
 			return io.request(...args);
 		},
 	});
-	checkDigest(raw, sha256);
+	verify();
 	return {
 		scope: "PUBLIC_C_TECHNICAL_ONLY",
 		requestedAt: now,
@@ -176,9 +198,9 @@ export async function runPaperStopShadow(io, step = runShadowBook) {
 		closeAt: plan.closeAt,
 		publicationDelayMs: publishedAt - plan.closeAt,
 		sha256,
-		candleRequests: bodies.length,
+		candleRequests,
 		candlesPerProduct: 212,
-		steps: windows.length,
+		steps,
 		l2Requests,
 		...result,
 	};
