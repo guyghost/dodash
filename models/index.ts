@@ -822,6 +822,7 @@ export * from "./paper-stop-continuity.types.js";
 export {
 	initialPaperStopContinuity,
 	nextPaperStopContinuitySlot,
+	resolveDayStopContinuity,
 	resolvePaperStopContinuity,
 } from "./paper-stop-continuity.js";
 export * from "./paper-stop-cloud.types.js";
@@ -835,6 +836,11 @@ export * from "./paper-stop-feed.js";
 export * from "./paper-stop-feed.machine.js";
 export * from "./paper-stop-feed-metrics.js";
 export * from "./paper-stop-pilot.js";
+export * from "./paper-stop-day.types.js";
+export * from "./paper-stop-day.js";
+export * from "./paper-stop-day.machine.js";
+export * from "./paper-stop-day-metrics.js";
+export { validateMarketGrid } from "./paper-abc-market-grid.js";
 export * from "./paper-stop-continuity.machine.js";
 export * from "./paper-stop-concurrency.js";
 export * from "./paper-stop-campaign.types.js";

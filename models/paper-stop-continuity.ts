@@ -6,6 +6,7 @@ import type {
 	PaperStopContinuityState as State,
 	PaperStopContinuityTrack as Track,
 } from "./paper-stop-continuity.types.js";
+import { STOP_DAY } from "./paper-stop-day.js";
 import { resolvePaperStopMarket } from "./paper-stop-market.js";
 import {
 	initialPaperStopObserver,
@@ -101,7 +102,11 @@ function same(a: Position, b: Position) {
 		a.enteredAt === b.enteredAt
 	);
 }
-function publish(state: State, event: Publication, windows: 2 | 4): State {
+function publish(
+	state: State,
+	event: Publication,
+	windows: 2 | 4 | "DAY",
+): State {
 	const { closeAt, publishedAt, revision, position: p } = event;
 	if (!time(revision) || revision === 0) return fail(state, "INVALID_REVISION");
 	if (
@@ -135,13 +140,24 @@ function publish(state: State, event: Publication, windows: 2 | 4): State {
 			? state
 			: fail(state, "INVALID_REVISION");
 	}
-	const endAt = state.endAt ?? closeAt + windows * intervalMs;
+	if (
+		windows === "DAY" &&
+		(revision > STOP_DAY.count ||
+			closeAt !== STOP_DAY.startAt + revision * intervalMs ||
+			publishedAt !== closeAt + STOP_DAY.publicationDelayMs ||
+			(state.revision === 0 && revision !== 1) ||
+			(state.endAt !== null && state.endAt !== STOP_DAY.endAt))
+	)
+		return fail(state, "INVALID_REVISION");
+	const endAt =
+		state.endAt ??
+		(windows === "DAY" ? STOP_DAY.endAt : closeAt + windows * intervalMs);
 	if (!time(endAt)) return fail(state, "INVALID_TIME");
 	if (
 		state.closeAt !== null &&
 		(revision !== state.revision + 1 ||
 			closeAt !== state.closeAt + intervalMs ||
-			closeAt >= endAt)
+			(windows === "DAY" ? closeAt > endAt : closeAt >= endAt))
 	)
 		return fail(state, "INVALID_REVISION");
 	if (state.lastAt !== null && publishedAt < state.lastAt)
@@ -293,6 +309,19 @@ export function resolveBoundedPaperStopContinuity(
 	state: State,
 	event: Event,
 	windows: 2 | 4,
+): State {
+	return resolveWindows(state, event, windows);
+}
+
+// The last publication settles C after the observation cutoff. Keep this
+// bound private so neither historical API can extend an existing session.
+export function resolveDayStopContinuity(state: State, event: Event): State {
+	return resolveWindows(state, event, "DAY");
+}
+function resolveWindows(
+	state: State,
+	event: Event,
+	windows: 2 | 4 | "DAY",
 ): State {
 	if (state.status === "failed" || state.status === "halted")
 		return event.type === "RESET"
