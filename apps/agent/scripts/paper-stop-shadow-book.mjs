@@ -80,18 +80,26 @@ function replayInputs(windows) {
 }
 
 /** @param {readonly import('@dodash/models').ContinuousBatch[]} windows
+ * @param {(timing:{validationMs:number, loadingMs:number,steps:{indicatorsMs:number,portfolioMs:number}[]})=>void} [onTiming]
  * @returns {Promise<import('@dodash/models').ParityRow[]>} */
-export async function runShadowBook(windows) {
+export async function runShadowBook(windows, onTiming) {
 	try {
+		// No clock reads or callbacks on the public, uninstrumented path.
+		const samples = onTiming ? [] : null;
+		const started = onTiming && performance.now();
 		const steps = replayInputs(windows);
+		const validated = onTiming && performance.now();
 		const { stepPaperAbcBook, enduranceIndicators } = await loadEngine();
+		const loaded = onTiming && performance.now();
 		let previous = null;
 		for (const [cursor, batch] of steps.entries()) {
 			// A is the shared-history slot, not a second portfolio. Expose only C's candles.
+			const before = onTiming && performance.now();
 			const inputs = await enduranceIndicators(batch, {
 				control: { cursor },
 				books: { A: { candles: previous?.candles } },
 			});
+			const indicated = onTiming && performance.now();
 			const result = await stepPaperAbcBook({ arm: "C", previous, ...inputs });
 			if (
 				result === "INVALID" ||
@@ -107,7 +115,20 @@ export async function runShadowBook(windows) {
 				)
 			)
 				throw Error("INVALID_STEP");
-			if (cursor === steps.length - 1) return result.decisions;
+			if (onTiming) {
+				samples.push({
+					indicatorsMs: indicated - before,
+					portfolioMs: performance.now() - indicated,
+				});
+			}
+			if (cursor === steps.length - 1) {
+				onTiming?.({
+					validationMs: validated - started,
+					loadingMs: loaded - validated,
+					steps: samples,
+				});
+				return result.decisions;
+			}
 			previous = result.next;
 		}
 	} catch {
