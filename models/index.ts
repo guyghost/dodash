@@ -819,7 +819,14 @@ export * from "./paper-stop-bridge.machine.js";
 export * from "./paper-stop-comparison.js";
 export * from "./paper-stop-shadow.js";
 export * from "./paper-stop-continuity.types.js";
-export * from "./paper-stop-continuity.js";
+export {
+	initialPaperStopContinuity,
+	nextPaperStopContinuitySlot,
+	resolvePaperStopContinuity,
+} from "./paper-stop-continuity.js";
+export * from "./paper-stop-cloud.types.js";
+export * from "./paper-stop-cloud.js";
+export * from "./paper-stop-cloud.machine.js";
 export * from "./paper-stop-continuity.machine.js";
 export * from "./paper-stop-concurrency.js";
 export * from "./paper-stop-campaign.types.js";

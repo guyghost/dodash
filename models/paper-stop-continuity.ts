@@ -101,7 +101,7 @@ function same(a: Position, b: Position) {
 		a.enteredAt === b.enteredAt
 	);
 }
-function publish(state: State, event: Publication): State {
+function publish(state: State, event: Publication, windows: 2 | 4): State {
 	const { closeAt, publishedAt, revision, position: p } = event;
 	if (!time(revision) || revision === 0) return fail(state, "INVALID_REVISION");
 	if (
@@ -135,7 +135,7 @@ function publish(state: State, event: Publication): State {
 			? state
 			: fail(state, "INVALID_REVISION");
 	}
-	const endAt = state.endAt ?? closeAt + 2 * intervalMs;
+	const endAt = state.endAt ?? closeAt + windows * intervalMs;
 	if (!time(endAt)) return fail(state, "INVALID_TIME");
 	if (
 		state.closeAt !== null &&
@@ -285,6 +285,15 @@ function observe(state: State, event: Frame): State {
 	});
 }
 export function resolvePaperStopContinuity(state: State, event: Event): State {
+	return resolveBoundedPaperStopContinuity(state, event, 2);
+}
+
+/** @internal Seul le relais isolé P2.1a utilise quatre fenêtres. */
+export function resolveBoundedPaperStopContinuity(
+	state: State,
+	event: Event,
+	windows: 2 | 4,
+): State {
 	if (state.status === "failed" || state.status === "halted")
 		return event.type === "RESET"
 			? initialPaperStopContinuity(state.productId)
@@ -294,7 +303,7 @@ export function resolvePaperStopContinuity(state: State, event: Event): State {
 	if (event.type === "RESET") return fail(state, "INVALID_SEQUENCE");
 	if (event.productId !== state.productId)
 		return fail(state, "IDENTITY_MISMATCH");
-	if (event.type === "PUBLISH") return publish(state, event);
+	if (event.type === "PUBLISH") return publish(state, event, windows);
 	if (event.type === "BOOK" || event.type === "MISS")
 		return observe(state, event);
 	return fail(state, "INVALID_SEQUENCE");
