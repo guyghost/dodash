@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Rebuild the published relay in isolation, then run today's local delivery test.
 set -euo pipefail
+case "${1:-delivery}" in
+  delivery|feed) target=${1:-delivery} ;;
+  *) echo 'Expected delivery or feed' >&2; exit 2 ;;
+esac
 repo=$(git rev-parse --show-toplevel)
 cd "$repo"
 base=$(mktemp -d)
@@ -22,4 +26,4 @@ git archive "$ref" models "$lab" apps/agent/package.json tsconfig.base.json pack
   cd "$lab"
   "$repo/node_modules/.bin/cf" deploy --dry-run --no-provision
 ) >&2
-STOP_DELIVERY_BUNDLE="$base/$lab/.cloudflare/output/v1/workers/default" node "$lab/workerd-delivery.mjs"
+STOP_DELIVERY_BUNDLE="$base/$lab/.cloudflare/output/v1/workers/default" node "$lab/workerd-$target.mjs"

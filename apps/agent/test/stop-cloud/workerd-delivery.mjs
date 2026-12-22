@@ -24,6 +24,11 @@ const expected =
 const directory = process.env.STOP_DELIVERY_BUNDLE
 	? pathToFileURL(`${process.env.STOP_DELIVERY_BUNDLE}/`)
 	: undefined;
+export function verifiedRelayConfig() {
+	const { config, sha256 } = bundle(directory);
+	assert.equal(sha256, expected);
+	return { config, sha256 };
+}
 const digest = (value) =>
 	createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const file = (root) => join(root, "delivery.sqlite");
@@ -32,8 +37,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 // A fresh Node process and workerd instance for each phase. Only the two
 // SQLite stores survive. Never pass the in-memory book between processes.
 async function phase(root, index) {
-	const { config, sha256 } = bundle(directory);
-	assert.equal(sha256, expected);
+	const { config } = verifiedRelayConfig();
 	const batches = deliveryBatches();
 	const computed = [],
 		writes = [],
@@ -161,7 +165,7 @@ function runPhase(root, index) {
 }
 async function verifyDelivery() {
 	assert.equal(process.versions.node.split(".")[0], "22");
-	assert.equal(bundle(directory).sha256, expected);
+	verifiedRelayConfig();
 	const root = mkdtempSync(join(tmpdir(), "paper-delivery-"));
 	try {
 		const phases = [];
