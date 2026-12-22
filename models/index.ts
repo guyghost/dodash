@@ -827,6 +827,9 @@ export {
 export * from "./paper-stop-cloud.types.js";
 export * from "./paper-stop-cloud.js";
 export * from "./paper-stop-cloud.machine.js";
+export * from "./paper-stop-delivery.types.js";
+export * from "./paper-stop-delivery.js";
+export * from "./paper-stop-delivery.machine.js";
 export * from "./paper-stop-continuity.machine.js";
 export * from "./paper-stop-concurrency.js";
 export * from "./paper-stop-campaign.types.js";
