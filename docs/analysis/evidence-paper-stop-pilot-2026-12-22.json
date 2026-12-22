@@ -1,0 +1,35 @@
+{
+  "node": "v22.23.3",
+  "bundleSha256": "c613931b1e81825244b966a6e53930896cf33438989a0a8b6355a99e72f2f32e",
+  "scope": "PUBLIC_LOCAL_RELAY_ONLY",
+  "status": "CENSORED",
+  "closeAt": 1797969600000,
+  "requestedAt": 1797969665051,
+  "receivedAt": 1797969666629,
+  "publishedAt": 1797969705448,
+  "confirmedAt": 1797969706510,
+  "endedAt": 1797969765496,
+  "steps": 12,
+  "sha256": "556a655b549a6b99eb941ccfd771775697f96dda7806862ebe9f4386ee0b6272",
+  "candleRequests": 4,
+  "l2Requests": 12,
+  "publications": 4,
+  "observations": [
+    {
+      "productId": "BTC-USD",
+      "attempts": 12,
+      "sharedAttempts": 4,
+      "fast": {
+        "samples": 12,
+        "misses": 0,
+        "contact": null
+      },
+      "slow": {
+        "samples": 4,
+        "misses": 0,
+        "contact": null
+      }
+    }
+  ],
+  "witness": null
+}
