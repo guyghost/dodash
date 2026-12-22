@@ -1,0 +1,887 @@
+{
+  "version": "P2.1h",
+  "transport": "SYNTHETIC_ONLY",
+  "head": "47ef2bb1a24ed8e857dfe5218704be3b24e3de58d53cab3e7a43d8629edc89a3",
+  "tip": "c1fc734697a2aef531ede38ef1a40c26cf64e7937471cfdbe1ef83ff29ac6ba1",
+  "measurements": [
+    {
+      "revision": 12,
+      "indicatorsMs": 1334.635375,
+      "portfolioMs": 7.397583999999824,
+      "parityMs": 0.6592909999999392
+    },
+    {
+      "revision": 13,
+      "indicatorsMs": 1293.405291,
+      "portfolioMs": 3.763833999999406,
+      "parityMs": 0.3155830000005153
+    },
+    {
+      "revision": 15,
+      "indicatorsMs": 1229.0871669999997,
+      "portfolioMs": 2.6963329999998678,
+      "parityMs": 0.29950000000008004
+    },
+    {
+      "revision": 16,
+      "indicatorsMs": 1284.1360409999998,
+      "portfolioMs": 1.389416999999412,
+      "parityMs": 0.30616700000064156
+    },
+    {
+      "revision": 17,
+      "indicatorsMs": 1206.4750000000004,
+      "portfolioMs": 1.208332999999584,
+      "parityMs": 0.29887500000040745
+    },
+    {
+      "revision": 18,
+      "indicatorsMs": 1236.5763339999994,
+      "portfolioMs": 1.0719160000007832,
+      "parityMs": 0.3437919999996666
+    },
+    {
+      "revision": 19,
+      "indicatorsMs": 1234.5582079999986,
+      "portfolioMs": 0.9885420000009617,
+      "parityMs": 0.3013749999990978
+    },
+    {
+      "revision": 20,
+      "indicatorsMs": 1226.2252499999995,
+      "portfolioMs": 1.15625,
+      "parityMs": 0.28620799999953306
+    },
+    {
+      "revision": 21,
+      "indicatorsMs": 1265.6261250000007,
+      "portfolioMs": 1.0701250000001892,
+      "parityMs": 0.28933299999880546
+    },
+    {
+      "revision": 22,
+      "indicatorsMs": 1167.0950420000008,
+      "portfolioMs": 0.8949159999992844,
+      "parityMs": 0.29487499999959255
+    },
+    {
+      "revision": 23,
+      "indicatorsMs": 1182.5903749999998,
+      "portfolioMs": 0.8575419999997393,
+      "parityMs": 0.2900000000008731
+    },
+    {
+      "revision": 24,
+      "indicatorsMs": 1160.698292000001,
+      "portfolioMs": 1.6199999999989814,
+      "parityMs": 0.3187080000025162
+    },
+    {
+      "revision": 25,
+      "indicatorsMs": 1315.490167,
+      "portfolioMs": 0.8619170000019949,
+      "parityMs": 0.32224999999743886
+    },
+    {
+      "revision": 26,
+      "indicatorsMs": 1221.124791000002,
+      "portfolioMs": 1.0008749999979045,
+      "parityMs": 0.2532500000015716
+    },
+    {
+      "revision": 27,
+      "indicatorsMs": 1280.2782079999997,
+      "portfolioMs": 0.9628340000017488,
+      "parityMs": 0.2569580000017595
+    },
+    {
+      "revision": 28,
+      "indicatorsMs": 1247.3950839999998,
+      "portfolioMs": 0.8563749999993888,
+      "parityMs": 0.24679100000139442
+    },
+    {
+      "revision": 29,
+      "indicatorsMs": 1195.2586660000015,
+      "portfolioMs": 0.9074169999985315,
+      "parityMs": 0.2400000000016007
+    },
+    {
+      "revision": 30,
+      "indicatorsMs": 1185.9697080000005,
+      "portfolioMs": 0.857916999997542,
+      "parityMs": 0.2398330000032729
+    },
+    {
+      "revision": 31,
+      "indicatorsMs": 1183.0262089999997,
+      "portfolioMs": 0.9066659999989497,
+      "parityMs": 0.24904199999946286
+    },
+    {
+      "revision": 32,
+      "indicatorsMs": 1236.8924589999988,
+      "portfolioMs": 0.8944579999988491,
+      "parityMs": 0.24237500000162981
+    },
+    {
+      "revision": 33,
+      "indicatorsMs": 1177.2536250000012,
+      "portfolioMs": 2.213832999997976,
+      "parityMs": 0.2843749999992724
+    },
+    {
+      "revision": 225,
+      "indicatorsMs": 1222.4572079999998,
+      "portfolioMs": 1.7279170000001614,
+      "parityMs": 0.24166599999807659
+    },
+    {
+      "revision": 226,
+      "indicatorsMs": 1269.0809579999986,
+      "portfolioMs": 1.1559999999990396,
+      "parityMs": 0.2548330000026908
+    },
+    {
+      "revision": 228,
+      "indicatorsMs": 1224.033292,
+      "portfolioMs": 1.6050409999988915,
+      "parityMs": 0.24741700000231504
+    },
+    {
+      "revision": 229,
+      "indicatorsMs": 1216.276417000001,
+      "portfolioMs": 0.8764159999991534,
+      "parityMs": 0.24604199999885168
+    },
+    {
+      "revision": 230,
+      "indicatorsMs": 1262.3188339999979,
+      "portfolioMs": 0.9036660000056145,
+      "parityMs": 0.2507919999989099
+    },
+    {
+      "revision": 231,
+      "indicatorsMs": 1238.4358340000035,
+      "portfolioMs": 0.8997909999961848,
+      "parityMs": 0.24112500000046566
+    },
+    {
+      "revision": 232,
+      "indicatorsMs": 1226.1239579999965,
+      "portfolioMs": 0.8731250000055297,
+      "parityMs": 0.24033300000155577
+    },
+    {
+      "revision": 233,
+      "indicatorsMs": 1230.3913749999992,
+      "portfolioMs": 0.8537910000013653,
+      "parityMs": 0.250292000004265
+    },
+    {
+      "revision": 234,
+      "indicatorsMs": 1191.0702500000043,
+      "portfolioMs": 0.8885840000002645,
+      "parityMs": 0.24237500000162981
+    },
+    {
+      "revision": 235,
+      "indicatorsMs": 1172.6123330000046,
+      "portfolioMs": 1.4758339999971213,
+      "parityMs": 0.2617499999978463
+    },
+    {
+      "revision": 236,
+      "indicatorsMs": 1233.0864169999986,
+      "portfolioMs": 0.8677499999976135,
+      "parityMs": 0.24362500000279397
+    },
+    {
+      "revision": 237,
+      "indicatorsMs": 1179.9533329999977,
+      "portfolioMs": 0.9200419999979204,
+      "parityMs": 0.23020800000085728
+    },
+    {
+      "revision": 238,
+      "indicatorsMs": 1169.2896669999973,
+      "portfolioMs": 0.8599170000015874,
+      "parityMs": 0.23633300000074087
+    },
+    {
+      "revision": 239,
+      "indicatorsMs": 1188.6542499999996,
+      "portfolioMs": 0.8647500000006403,
+      "parityMs": 0.23833400000148686
+    },
+    {
+      "revision": 240,
+      "indicatorsMs": 1194.7472080000007,
+      "portfolioMs": 0.8944169999958831,
+      "parityMs": 0.25749999999970896
+    },
+    {
+      "revision": 241,
+      "indicatorsMs": 1164.7899589999943,
+      "portfolioMs": 1.9014160000006086,
+      "parityMs": 0.27625000000261934
+    },
+    {
+      "revision": 242,
+      "indicatorsMs": 1243.791250000002,
+      "portfolioMs": 0.916665999997349,
+      "parityMs": 0.2757920000003651
+    },
+    {
+      "revision": 243,
+      "indicatorsMs": 1206.5396249999976,
+      "portfolioMs": 0.8814169999968726,
+      "parityMs": 0.2449170000036247
+    },
+    {
+      "revision": 244,
+      "indicatorsMs": 1177.8006659999955,
+      "portfolioMs": 0.8567089999996824,
+      "parityMs": 0.2341660000020056
+    },
+    {
+      "revision": 245,
+      "indicatorsMs": 1182.8805829999983,
+      "portfolioMs": 0.8853749999980209,
+      "parityMs": 0.2408750000031432
+    },
+    {
+      "revision": 246,
+      "indicatorsMs": 1185.7430410000015,
+      "portfolioMs": 1.6318339999997988,
+      "parityMs": 0.2549159999980475
+    }
+  ],
+  "publications": [
+    {
+      "revision": 12,
+      "readyAt": 1801357263079,
+      "publishedAt": 1801357264422
+    },
+    {
+      "revision": 13,
+      "readyAt": 1801357561104,
+      "publishedAt": 1801357562402
+    },
+    {
+      "revision": 15,
+      "readyAt": 1801358162436,
+      "publishedAt": 1801358163669
+    },
+    {
+      "revision": 16,
+      "readyAt": 1801358462819,
+      "publishedAt": 1801358464105
+    },
+    {
+      "revision": 17,
+      "readyAt": 1801358761544,
+      "publishedAt": 1801358762752
+    },
+    {
+      "revision": 18,
+      "readyAt": 1801359062270,
+      "publishedAt": 1801359063508
+    },
+    {
+      "revision": 19,
+      "readyAt": 1801359362996,
+      "publishedAt": 1801359364232
+    },
+    {
+      "revision": 20,
+      "readyAt": 1801359661222,
+      "publishedAt": 1801359662450
+    },
+    {
+      "revision": 21,
+      "readyAt": 1801359961948,
+      "publishedAt": 1801359963215
+    },
+    {
+      "revision": 22,
+      "readyAt": 1801360262674,
+      "publishedAt": 1801360263843
+    },
+    {
+      "revision": 23,
+      "readyAt": 1801360563067,
+      "publishedAt": 1801360564251
+    },
+    {
+      "revision": 24,
+      "readyAt": 1801360861626,
+      "publishedAt": 1801360862789
+    },
+    {
+      "revision": 25,
+      "readyAt": 1801361161740,
+      "publishedAt": 1801361163057
+    },
+    {
+      "revision": 26,
+      "readyAt": 1801361462623,
+      "publishedAt": 1801361463846
+    },
+    {
+      "revision": 27,
+      "readyAt": 1801361760849,
+      "publishedAt": 1801361762131
+    },
+    {
+      "revision": 28,
+      "readyAt": 1801362061575,
+      "publishedAt": 1801362062824
+    },
+    {
+      "revision": 29,
+      "readyAt": 1801362362300,
+      "publishedAt": 1801362363497
+    },
+    {
+      "revision": 30,
+      "readyAt": 1801362662860,
+      "publishedAt": 1801362664048
+    },
+    {
+      "revision": 31,
+      "readyAt": 1801362961252,
+      "publishedAt": 1801362962437
+    },
+    {
+      "revision": 32,
+      "readyAt": 1801363261978,
+      "publishedAt": 1801363263217
+    },
+    {
+      "revision": 33,
+      "readyAt": 1801363562390,
+      "publishedAt": 1801363563570
+    },
+    {
+      "revision": 225,
+      "readyAt": 1801421162966,
+      "publishedAt": 1801421164191
+    },
+    {
+      "revision": 226,
+      "readyAt": 1801421461603,
+      "publishedAt": 1801421462874
+    },
+    {
+      "revision": 228,
+      "readyAt": 1801422062935,
+      "publishedAt": 1801422064161
+    },
+    {
+      "revision": 229,
+      "readyAt": 1801422361274,
+      "publishedAt": 1801422362492
+    },
+    {
+      "revision": 230,
+      "readyAt": 1801422661940,
+      "publishedAt": 1801422663204
+    },
+    {
+      "revision": 231,
+      "readyAt": 1801422962606,
+      "publishedAt": 1801422963846
+    },
+    {
+      "revision": 232,
+      "readyAt": 1801423262772,
+      "publishedAt": 1801423264000
+    },
+    {
+      "revision": 233,
+      "readyAt": 1801423561437,
+      "publishedAt": 1801423562669
+    },
+    {
+      "revision": 234,
+      "readyAt": 1801423862103,
+      "publishedAt": 1801423863296
+    },
+    {
+      "revision": 235,
+      "readyAt": 1801424162769,
+      "publishedAt": 1801424163944
+    },
+    {
+      "revision": 236,
+      "readyAt": 1801424462936,
+      "publishedAt": 1801424464171
+    },
+    {
+      "revision": 237,
+      "readyAt": 1801424761601,
+      "publishedAt": 1801424762783
+    },
+    {
+      "revision": 238,
+      "readyAt": 1801425062267,
+      "publishedAt": 1801425063438
+    },
+    {
+      "revision": 239,
+      "readyAt": 1801425362933,
+      "publishedAt": 1801425364123
+    },
+    {
+      "revision": 240,
+      "readyAt": 1801425663099,
+      "publishedAt": 1801425664295
+    },
+    {
+      "revision": 241,
+      "readyAt": 1801425961310,
+      "publishedAt": 1801425962477
+    },
+    {
+      "revision": 242,
+      "readyAt": 1801426261976,
+      "publishedAt": 1801426263221
+    },
+    {
+      "revision": 243,
+      "readyAt": 1801426562642,
+      "publishedAt": 1801426563850
+    },
+    {
+      "revision": 244,
+      "readyAt": 1801426862808,
+      "publishedAt": 1801426863987
+    },
+    {
+      "revision": 245,
+      "readyAt": 1801427161473,
+      "publishedAt": 1801427162658
+    },
+    {
+      "revision": 246,
+      "readyAt": 1801427462139,
+      "publishedAt": 1801427463327
+    }
+  ],
+  "batches": 288,
+  "dispatches": 1448,
+  "counts": {
+    "sameRevision": 1414,
+    "previousRevision": 34,
+    "flat": 0,
+    "changedStop": 2,
+    "beforeFirstCandle": 34,
+    "discarded": 1
+  },
+  "exceptions": [
+    {
+      "index": 141,
+      "productId": "ETH-USD",
+      "sendAt": 1801358460014,
+      "receivedAt": 1801358460732,
+      "plannedRevision": 16,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 15,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 142,
+      "productId": "XRP-USD",
+      "sendAt": 1801358460033,
+      "receivedAt": 1801358460824,
+      "plannedRevision": 16,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 15,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 225,
+      "productId": "ETH-USD",
+      "sendAt": 1801358760014,
+      "receivedAt": 1801358760864,
+      "plannedRevision": 17,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 16,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 226,
+      "productId": "XRP-USD",
+      "sendAt": 1801358760033,
+      "receivedAt": 1801358760956,
+      "plannedRevision": 17,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 16,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 309,
+      "productId": "ETH-USD",
+      "sendAt": 1801359060014,
+      "receivedAt": 1801359060996,
+      "plannedRevision": 18,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 17,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 310,
+      "productId": "XRP-USD",
+      "sendAt": 1801359060033,
+      "receivedAt": 1801359061088,
+      "plannedRevision": 18,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 17,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 393,
+      "productId": "ETH-USD",
+      "sendAt": 1801359360014,
+      "receivedAt": 1801359361128,
+      "plannedRevision": 19,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 18,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 394,
+      "productId": "XRP-USD",
+      "sendAt": 1801359360033,
+      "receivedAt": 1801359361220,
+      "plannedRevision": 19,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 18,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 477,
+      "productId": "ETH-USD",
+      "sendAt": 1801359660014,
+      "receivedAt": 1801359660060,
+      "plannedRevision": 20,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 19,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 478,
+      "productId": "XRP-USD",
+      "sendAt": 1801359660033,
+      "receivedAt": 1801359660152,
+      "plannedRevision": 20,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 19,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 561,
+      "productId": "ETH-USD",
+      "sendAt": 1801359960014,
+      "receivedAt": 1801359960192,
+      "plannedRevision": 21,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 20,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 562,
+      "productId": "XRP-USD",
+      "sendAt": 1801359960033,
+      "receivedAt": 1801359960284,
+      "plannedRevision": 21,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 20,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 645,
+      "productId": "ETH-USD",
+      "sendAt": 1801360260014,
+      "receivedAt": 1801360260324,
+      "plannedRevision": 22,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 21,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 646,
+      "productId": "XRP-USD",
+      "sendAt": 1801360260033,
+      "receivedAt": 1801360260416,
+      "plannedRevision": 22,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 21,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 729,
+      "productId": "ETH-USD",
+      "sendAt": 1801360560014,
+      "receivedAt": 1801360560456,
+      "plannedRevision": 23,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 22,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 730,
+      "productId": "XRP-USD",
+      "sendAt": 1801360560033,
+      "receivedAt": 1801360560548,
+      "plannedRevision": 23,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 22,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 813,
+      "productId": "ETH-USD",
+      "sendAt": 1801360860014,
+      "receivedAt": 1801360860588,
+      "plannedRevision": 24,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 23,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 814,
+      "productId": "XRP-USD",
+      "sendAt": 1801360860033,
+      "receivedAt": 1801360860680,
+      "plannedRevision": 24,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 23,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 899,
+      "productId": "ETH-USD",
+      "sendAt": 1801361160014,
+      "receivedAt": 1801361160866,
+      "plannedRevision": 25,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 24,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 902,
+      "productId": "XRP-USD",
+      "sendAt": 1801361160033,
+      "receivedAt": 1801361161104,
+      "plannedRevision": 25,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 24,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 981,
+      "productId": "ETH-USD",
+      "sendAt": 1801361460014,
+      "receivedAt": 1801361460852,
+      "plannedRevision": 26,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 25,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 982,
+      "productId": "XRP-USD",
+      "sendAt": 1801361460033,
+      "receivedAt": 1801361460944,
+      "plannedRevision": 26,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 25,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 1065,
+      "productId": "ETH-USD",
+      "sendAt": 1801361760014,
+      "receivedAt": 1801361760984,
+      "plannedRevision": 27,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 26,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 1066,
+      "productId": "XRP-USD",
+      "sendAt": 1801361760033,
+      "receivedAt": 1801361761076,
+      "plannedRevision": 27,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 26,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 1149,
+      "productId": "ETH-USD",
+      "sendAt": 1801362060014,
+      "receivedAt": 1801362061116,
+      "plannedRevision": 28,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 27,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 1150,
+      "productId": "XRP-USD",
+      "sendAt": 1801362060033,
+      "receivedAt": 1801362061208,
+      "plannedRevision": 28,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 27,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 1233,
+      "productId": "ETH-USD",
+      "sendAt": 1801362360014,
+      "receivedAt": 1801362360048,
+      "plannedRevision": 29,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 28,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 1234,
+      "productId": "XRP-USD",
+      "sendAt": 1801362360033,
+      "receivedAt": 1801362360140,
+      "plannedRevision": 29,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 28,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 1317,
+      "productId": "ETH-USD",
+      "sendAt": 1801362660014,
+      "receivedAt": 1801362660180,
+      "plannedRevision": 30,
+      "plannedStop": 2369.5250955847077,
+      "dispatchRevision": 29,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 1318,
+      "productId": "XRP-USD",
+      "sendAt": 1801362660033,
+      "receivedAt": 1801362660272,
+      "plannedRevision": 30,
+      "plannedStop": 2.313989351156941,
+      "dispatchRevision": 29,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 1401,
+      "productId": "ETH-USD",
+      "sendAt": 1801362960014,
+      "receivedAt": 1801362960312,
+      "plannedRevision": 31,
+      "plannedStop": 2379.381664375,
+      "dispatchRevision": 30,
+      "dispatchStop": 2369.5250955847077,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 1402,
+      "productId": "XRP-USD",
+      "sendAt": 1801362960033,
+      "receivedAt": 1801362960404,
+      "plannedRevision": 31,
+      "plannedStop": 2.323614906616211,
+      "dispatchRevision": 30,
+      "dispatchStop": 2.313989351156941,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 1485,
+      "productId": "ETH-USD",
+      "sendAt": 1801363260014,
+      "receivedAt": 1801363260444,
+      "plannedRevision": 32,
+      "plannedStop": 2379.381664375,
+      "dispatchRevision": 31,
+      "dispatchStop": 2379.381664375,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 1486,
+      "productId": "XRP-USD",
+      "sendAt": 1801363260033,
+      "receivedAt": 1801363260536,
+      "plannedRevision": 32,
+      "plannedStop": 2.323614906616211,
+      "dispatchRevision": 31,
+      "dispatchStop": 2.323614906616211,
+      "code": "ACTIVE"
+    },
+    {
+      "index": 2341,
+      "productId": "SOL-USD",
+      "sendAt": 1801421165061,
+      "receivedAt": null,
+      "plannedRevision": 225,
+      "plannedStop": 172.09001978125,
+      "dispatchRevision": 225,
+      "dispatchStop": 172.09001978125,
+      "code": "DISCARD"
+    }
+  ],
+  "unissued": [
+    {
+      "productId": "ETH-USD",
+      "sendAt": 1801363560014,
+      "revocationRevision": 33,
+      "revokedAt": 1801363563570,
+      "dispatchRevision": 32,
+      "dispatchStop": 2379.381664375
+    },
+    {
+      "productId": "XRP-USD",
+      "sendAt": 1801363560033,
+      "revocationRevision": 33,
+      "revokedAt": 1801363563570,
+      "dispatchRevision": 32,
+      "dispatchStop": 2.323614906616211
+    }
+  ]
+}
