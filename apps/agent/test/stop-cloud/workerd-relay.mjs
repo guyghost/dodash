@@ -16,12 +16,10 @@ const require = createRequire(import.meta.url);
 const { Miniflare } = require(
 	require.resolve("miniflare", { paths: [require.resolve("wrangler")] }),
 );
-const dir = new URL(
-	"./.cloudflare/output/v1/workers/default/",
-	import.meta.url,
-);
 const name = "dodash-paper-stop-cloud";
-function bundle() {
+export function bundle(
+	dir = new URL("./.cloudflare/output/v1/workers/default/", import.meta.url),
+) {
 	const config = JSON.parse(
 		readFileSync(new URL("worker.config.json", dir), "utf8"),
 	);
