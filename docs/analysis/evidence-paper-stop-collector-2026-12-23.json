@@ -1,0 +1,143 @@
+{
+  "version": "P2.1i",
+  "transport": "PUBLIC_ONCE",
+  "head": "b290295ac8291f65e1e5a3fe54848ee948cfe1bc5c09bcc474c4efea5d6f5650",
+  "seq": 20,
+  "status": "ended",
+  "code": "ENDED",
+  "startedAt": 1798015579894,
+  "lastAt": 1798015910002,
+  "totals": {
+    "candles": 8,
+    "reads": 0,
+    "shared": 0,
+    "missed": 0,
+    "books": 0,
+    "discarded": 0
+  },
+  "coverage": {
+    "FAST_5": {
+      "samples": 0,
+      "gaps": 0
+    },
+    "FAST_15": {
+      "samples": 0,
+      "gaps": 0
+    }
+  },
+  "pending": 0,
+  "publications": [
+    {
+      "revision": 12,
+      "now": 1798015598897,
+      "fingerprint": "d01077d4c399dc17dc4778becda07600d7e802388abf74f2b53ae9e1699e6909",
+      "protectedProducts": []
+    },
+    {
+      "revision": 13,
+      "now": 1798015861962,
+      "fingerprint": "3c8edfc66b7c975ba0ad074e0f6737e8d7f3708db7ecc14b98998751ab26f24a",
+      "protectedProducts": []
+    }
+  ],
+  "candles": [
+    {
+      "type": "RESERVE_CANDLE",
+      "productId": "BTC-USD",
+      "revision": 12,
+      "now": 1798015579907
+    },
+    {
+      "type": "RESERVE_CANDLE",
+      "productId": "ETH-USD",
+      "revision": 12,
+      "now": 1798015579929
+    },
+    {
+      "type": "RESERVE_CANDLE",
+      "productId": "SOL-USD",
+      "revision": 12,
+      "now": 1798015579931
+    },
+    {
+      "type": "RESERVE_CANDLE",
+      "productId": "XRP-USD",
+      "revision": 12,
+      "now": 1798015579932
+    },
+    {
+      "type": "RESULT_CANDLE",
+      "productId": "XRP-USD",
+      "revision": 12,
+      "now": 1798015580316
+    },
+    {
+      "type": "RESULT_CANDLE",
+      "productId": "BTC-USD",
+      "revision": 12,
+      "now": 1798015580320
+    },
+    {
+      "type": "RESULT_CANDLE",
+      "productId": "SOL-USD",
+      "revision": 12,
+      "now": 1798015580322
+    },
+    {
+      "type": "RESULT_CANDLE",
+      "productId": "ETH-USD",
+      "revision": 12,
+      "now": 1798015580496
+    },
+    {
+      "type": "RESERVE_CANDLE",
+      "productId": "BTC-USD",
+      "revision": 13,
+      "now": 1798015860007
+    },
+    {
+      "type": "RESERVE_CANDLE",
+      "productId": "ETH-USD",
+      "revision": 13,
+      "now": 1798015860029
+    },
+    {
+      "type": "RESERVE_CANDLE",
+      "productId": "SOL-USD",
+      "revision": 13,
+      "now": 1798015860031
+    },
+    {
+      "type": "RESERVE_CANDLE",
+      "productId": "XRP-USD",
+      "revision": 13,
+      "now": 1798015860033
+    },
+    {
+      "type": "RESULT_CANDLE",
+      "productId": "SOL-USD",
+      "revision": 13,
+      "now": 1798015860397
+    },
+    {
+      "type": "RESULT_CANDLE",
+      "productId": "BTC-USD",
+      "revision": 13,
+      "now": 1798015860403
+    },
+    {
+      "type": "RESULT_CANDLE",
+      "productId": "ETH-USD",
+      "revision": 13,
+      "now": 1798015860423
+    },
+    {
+      "type": "RESULT_CANDLE",
+      "productId": "XRP-USD",
+      "revision": 13,
+      "now": 1798015860425
+    }
+  ],
+  "observations": [],
+  "contacts": []
+}
