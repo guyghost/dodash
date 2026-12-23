@@ -1,0 +1,264 @@
+{
+  "protocol": "P2.1k2",
+  "imageDigest": "sha256:da9ef6da0b6e52bd11f9283013bff24db1010ea5691ca04815766947318e9e41",
+  "localDocker": [
+    {
+      "scenario": "P2.1k",
+      "node": "v22.23.3",
+      "platform": "linux",
+      "arch": "x64",
+      "bootId": "93d8e0cb-e6d0-46a0-821a-8d1963951167",
+      "revision": 12,
+      "positions": {
+        "BTC-USD": null,
+        "ETH-USD": null,
+        "SOL-USD": {
+          "side": "LONG",
+          "quantity": 5.183766069736804,
+          "enteredAt": 1798027200000,
+          "stop": 165.1895926307038
+        },
+        "XRP-USD": null
+      },
+      "fingerprint": "7284aa9686519a1b1a1d15b4c24b8e2f544b187153b2aabc019bd531a4f7c021",
+      "steps": 12,
+      "parent": null,
+      "snapshotBytes": 196039,
+      "snapshotHash": "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+      "elapsedMs": 145031.415567
+    },
+    {
+      "scenario": "P2.1k",
+      "node": "v22.23.3",
+      "platform": "linux",
+      "arch": "x64",
+      "bootId": "c65bd821-41a8-4b8a-a452-4acc3f41ae65",
+      "revision": 13,
+      "positions": {
+        "BTC-USD": null,
+        "ETH-USD": null,
+        "SOL-USD": null,
+        "XRP-USD": null
+      },
+      "fingerprint": "24f03e60c4e15c94cedec4932919617cfd925d2c4988b74f9383d10e7601a7f6",
+      "steps": 1,
+      "parent": "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+      "snapshotBytes": 195821,
+      "snapshotHash": "ff88de28fca03d57ed9f670626ee474e3c389c5036a44b847bc27c76e1aa0c83",
+      "elapsedMs": 10640.195088
+    }
+  ],
+  "cloudflare": {
+    "deploymentCompletedAt": 1798051302553,
+    "target": 1798052640000,
+    "armedVersion": "0d42f330-cb17-4876-bd58-990775cfc274",
+    "trace": [
+      {
+        "event": "TICK",
+        "scheduledTime": 1798052676000,
+        "now": 1798052676420,
+        "code": "ADMIT"
+      },
+      {
+        "event": "START_REQUESTED",
+        "at": 1798052676737
+      },
+      {
+        "event": "TRANSFER",
+        "revision": 12,
+        "at": 1798052676737,
+        "phase": "START"
+      },
+      {
+        "event": "READY",
+        "at": 1798052678976
+      },
+      {
+        "event": "TRANSFER",
+        "revision": 12,
+        "at": 1798052678976,
+        "phase": "POST",
+        "bytes": 0
+      },
+      {
+        "event": "TRANSFER",
+        "revision": 12,
+        "at": 1798052738311,
+        "phase": "HTTP",
+        "status": 200
+      },
+      {
+        "event": "TRANSFER",
+        "revision": 12,
+        "at": 1798052738311,
+        "phase": "BODY"
+      },
+      {
+        "event": "TRANSFER",
+        "revision": 12,
+        "at": 1798052738537,
+        "phase": "BODY",
+        "bytes": 234095
+      },
+      {
+        "event": "TRANSFER",
+        "revision": 12,
+        "at": 1798052738585,
+        "phase": "SAVED"
+      },
+      {
+        "event": "TRANSFER",
+        "revision": 12,
+        "at": 1798052739147,
+        "phase": "STOPPED"
+      },
+      {
+        "event": "TRANSFER",
+        "revision": 13,
+        "at": 1798052739163,
+        "phase": "RELOAD"
+      },
+      {
+        "event": "PROTECTION",
+        "revision": 12,
+        "positions": {
+          "BTC-USD": null,
+          "ETH-USD": null,
+          "SOL-USD": {
+            "side": "LONG",
+            "quantity": 5.183766069736804,
+            "enteredAt": 1798027200000,
+            "stop": 165.1895926307038
+          },
+          "XRP-USD": null
+        }
+      },
+      {
+        "event": "START_REQUESTED",
+        "at": 1798052739178
+      },
+      {
+        "event": "TRANSFER",
+        "revision": 13,
+        "at": 1798052739178,
+        "phase": "START"
+      },
+      {
+        "event": "P2.1k",
+        "code": "RESTORE_ERROR"
+      },
+      {
+        "event": "FAULT",
+        "revision": 13,
+        "at": 1798052740198,
+        "phase": "START"
+      }
+    ],
+    "platformMessage": "There is no container instance that can be provided to this Durable Object, try again later",
+    "sqliteSHA256": "7322fd9b5e69ffccb6e1458c4c1263d3b7ce98d1fc63fd9a85fdfcefb46878bf",
+    "journal": [
+      {
+        "seq": 1,
+        "event": {
+          "type": "RESERVE_12",
+          "now": 1798052676721
+        },
+        "code": "RESERVED_12",
+        "revision": 0
+      },
+      {
+        "seq": 2,
+        "event": {
+          "type": "SAVE_12",
+          "now": 1798052738537,
+          "proof": {
+            "scenario": "P2.1k",
+            "node": "v22.23.3",
+            "platform": "linux",
+            "arch": "x64",
+            "bootId": "989c887a-8183-45cd-86f1-3324b6732cb0",
+            "revision": 12,
+            "steps": 12,
+            "parent": null,
+            "snapshotHash": "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+            "snapshotBytes": 196039,
+            "positions": {
+              "BTC-USD": null,
+              "ETH-USD": null,
+              "SOL-USD": {
+                "side": "LONG",
+                "quantity": 5.183766069736804,
+                "enteredAt": 1798027200000,
+                "stop": 165.1895926307038
+              },
+              "XRP-USD": null
+            },
+            "fingerprint": "7284aa9686519a1b1a1d15b4c24b8e2f544b187153b2aabc019bd531a4f7c021",
+            "elapsedMs": 59213.99663
+          }
+        },
+        "code": "SAVED",
+        "revision": 12
+      },
+      {
+        "seq": 3,
+        "event": {
+          "type": "STOPPED_12",
+          "now": 1798052739147
+        },
+        "code": "OFFLINE",
+        "revision": 12
+      },
+      {
+        "seq": 4,
+        "event": {
+          "type": "RESERVE_13",
+          "now": 1798052739163
+        },
+        "code": "RESERVED_13",
+        "revision": 12
+      },
+      {
+        "seq": 5,
+        "event": {
+          "type": "FAIL",
+          "now": 1798052740198
+        },
+        "code": "FAIL",
+        "revision": 12
+      }
+    ],
+    "checkpoints": [
+      12
+    ],
+    "restore": "UNVERIFIED",
+    "closedVersion": "c5d16558-4b27-45d9-9bf6-f5cbb11685f3",
+    "targets": 0,
+    "bindings": [
+      "PROBE"
+    ],
+    "active": 0,
+    "previousWitnessesUnchanged": true,
+    "unchangedOtherWorkers": 41
+  },
+  "localReplayOfCloudSnapshot": {
+    "scenario": "P2.1k",
+    "node": "v22.23.3",
+    "platform": "darwin",
+    "arch": "arm64",
+    "bootId": "e0753b4a-c630-4dfb-9b6f-ab87ce5db881",
+    "revision": 13,
+    "positions": {
+      "BTC-USD": null,
+      "ETH-USD": null,
+      "SOL-USD": null,
+      "XRP-USD": null
+    },
+    "fingerprint": "24f03e60c4e15c94cedec4932919617cfd925d2c4988b74f9383d10e7601a7f6",
+    "steps": 1,
+    "parent": "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+    "snapshotBytes": 195821,
+    "snapshotHash": "ff88de28fca03d57ed9f670626ee474e3c389c5036a44b847bc27c76e1aa0c83",
+    "elapsedMs": 1501.202041
+  }
+}
