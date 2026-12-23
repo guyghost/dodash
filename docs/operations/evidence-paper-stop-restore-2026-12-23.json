@@ -1,0 +1,170 @@
+{
+  "protocol": "P2.1k",
+  "imageDigest": "sha256:1003bd4b9a92967d7a2b894ab3c0a9c411ed321c3d663395702cfa1235764669",
+  "local": {
+    "native": [
+      {
+        "scenario": "P2.1k",
+        "node": "v22.23.3",
+        "platform": "darwin",
+        "arch": "arm64",
+        "bootId": "9961cfb7-0b42-4a3a-850a-772a82232c67",
+        "revision": 12,
+        "positions": {
+          "BTC-USD": null,
+          "ETH-USD": null,
+          "SOL-USD": {
+            "side": "LONG",
+            "quantity": 5.183766069736804,
+            "enteredAt": 1798027200000,
+            "stop": 165.1895926307038
+          },
+          "XRP-USD": null
+        },
+        "fingerprint": "7284aa9686519a1b1a1d15b4c24b8e2f544b187153b2aabc019bd531a4f7c021",
+        "steps": 12,
+        "parent": null,
+        "snapshotBytes": 196039,
+        "snapshotHash": "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+        "elapsedMs": 21666.667999999998
+      },
+      {
+        "scenario": "P2.1k",
+        "node": "v22.23.3",
+        "platform": "darwin",
+        "arch": "arm64",
+        "bootId": "beeae0e7-1d16-4670-93ba-0e32a6a8904a",
+        "revision": 13,
+        "positions": {
+          "BTC-USD": null,
+          "ETH-USD": null,
+          "SOL-USD": null,
+          "XRP-USD": null
+        },
+        "fingerprint": "24f03e60c4e15c94cedec4932919617cfd925d2c4988b74f9383d10e7601a7f6",
+        "steps": 1,
+        "parent": "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+        "snapshotBytes": 195821,
+        "snapshotHash": "ff88de28fca03d57ed9f670626ee474e3c389c5036a44b847bc27c76e1aa0c83",
+        "elapsedMs": 1912.101625
+      }
+    ],
+    "linux": [
+      {
+        "scenario": "P2.1k",
+        "node": "v22.23.3",
+        "platform": "linux",
+        "arch": "x64",
+        "bootId": "1d389b12-e432-4e2b-836c-88d308271f72",
+        "revision": 12,
+        "positions": {
+          "BTC-USD": null,
+          "ETH-USD": null,
+          "SOL-USD": {
+            "side": "LONG",
+            "quantity": 5.183766069736804,
+            "enteredAt": 1798027200000,
+            "stop": 165.1895926307038
+          },
+          "XRP-USD": null
+        },
+        "fingerprint": "7284aa9686519a1b1a1d15b4c24b8e2f544b187153b2aabc019bd531a4f7c021",
+        "steps": 12,
+        "parent": null,
+        "snapshotBytes": 196039,
+        "snapshotHash": "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+        "elapsedMs": 136653.408853
+      },
+      {
+        "scenario": "P2.1k",
+        "node": "v22.23.3",
+        "platform": "linux",
+        "arch": "x64",
+        "bootId": "d3b7c89b-29fe-4315-9719-5ade6623290e",
+        "revision": 13,
+        "positions": {
+          "BTC-USD": null,
+          "ETH-USD": null,
+          "SOL-USD": null,
+          "XRP-USD": null
+        },
+        "fingerprint": "24f03e60c4e15c94cedec4932919617cfd925d2c4988b74f9383d10e7601a7f6",
+        "steps": 1,
+        "parent": "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+        "snapshotBytes": 195821,
+        "snapshotHash": "ff88de28fca03d57ed9f670626ee474e3c389c5036a44b847bc27c76e1aa0c83",
+        "elapsedMs": 10512.61838
+      }
+    ]
+  },
+  "cloudflare": {
+    "deploymentCompletedAt": 1798039924638,
+    "target": 1798041240000,
+    "armedVersion": "8a1dc909-8012-4636-8d0d-b00ec10e25b0",
+    "trace": [
+      {
+        "event": "TICK",
+        "scheduledTime": 1798041245000,
+        "now": 1798041245349,
+        "code": "ADMIT"
+      },
+      {
+        "event": "START_REQUESTED",
+        "at": 1798041245588
+      },
+      {
+        "event": "READY",
+        "at": 1798041247252
+      },
+      {
+        "event": "P2.1k",
+        "code": "RESTORE_ERROR"
+      }
+    ],
+    "sqliteSHA256": "0b15aa49a6f06c7616a954615aeaeb36b19fdff64c9c79553ce5492d2b312edb",
+    "journal": [
+      {
+        "seq": 1,
+        "event": {
+          "type": "RESERVE_12",
+          "now": 1798041245575
+        },
+        "control": {
+          "status": "computing12",
+          "code": "RESERVED_12",
+          "revision": 0,
+          "startedAt": 1798041245575,
+          "lastAt": 1798041245575,
+          "first": null,
+          "second": null
+        }
+      },
+      {
+        "seq": 2,
+        "event": {
+          "type": "FAIL",
+          "now": 1798041325603
+        },
+        "control": {
+          "status": "failed",
+          "code": "FAIL",
+          "revision": 0,
+          "startedAt": 1798041245575,
+          "lastAt": 1798041325603,
+          "first": null,
+          "second": null
+        }
+      }
+    ],
+    "checkpoints": 0,
+    "restore": "UNVERIFIED",
+    "closedVersion": "c780e90a-83ce-4837-87d5-233e52fe8c0f",
+    "targets": 0,
+    "bindings": [
+      "PROBE"
+    ],
+    "active": 0,
+    "previousWitnessUnchanged": true,
+    "unchangedOtherWorkers": 41
+  }
+}
