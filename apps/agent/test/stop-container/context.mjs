@@ -30,11 +30,11 @@ async function bundle(options) {
 
 // Keep the worker's import.meta.url separate from the HTTP entrypoint: the
 // worker starts the economic module again and must never start a second server.
-export function bundleEngine() {
+export function bundleEngine(restore = false) {
 	return bundle({
 		stdin: {
 			resolveDir: dir,
-			contents: `export {createCollectorEngine} from '../../scripts/paper-stop-collector-engine.mjs';
+			contents: `export {${restore ? "computeRestoreStep" : "createCollectorEngine"}} from '../../scripts/paper-stop-collector-engine.mjs';
  export {syntheticCollectorResponses} from '../../scripts/paper-stop-collector-fixture.mjs';`,
 		},
 		banner: {
@@ -63,9 +63,9 @@ export function bundleEngine() {
 	});
 }
 
-function bundleProbe() {
+function bundleProbe(restore) {
 	return bundle({
-		entryPoints: ["probe.mjs"],
+		entryPoints: [restore ? "restore.mjs" : "probe.mjs"],
 		plugins: [
 			{
 				name: "probe-imports",
@@ -87,11 +87,11 @@ function bundleProbe() {
 	});
 }
 
-export async function createImageContext(destination) {
+export async function createImageContext(destination, restore = false) {
 	if (!destination) throw Error("NEW_DIRECTORY_REQUIRED");
 	const [engine, probe, recipe] = await Promise.all([
-		bundleEngine(),
-		bundleProbe(),
+		bundleEngine(restore),
+		bundleProbe(restore),
 		readFile(resolve(dir, "Dockerfile")),
 	]);
 	// Never accept a pre-populated context, even when it contains hidden files.
@@ -110,6 +110,8 @@ if (
 	process.argv[1] &&
 	pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
-	if (process.argv.length !== 3) throw Error("NEW_DIRECTORY_REQUIRED");
-	await createImageContext(process.argv[2]);
+	const restore = process.argv.length === 4 && process.argv[3] === "--restore";
+	if (!restore && process.argv.length !== 3)
+		throw Error("NEW_DIRECTORY_REQUIRED");
+	await createImageContext(process.argv[2], restore);
 }

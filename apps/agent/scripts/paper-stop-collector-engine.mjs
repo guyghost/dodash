@@ -10,6 +10,7 @@ import {
 	normalizePaperPositionProtection,
 	paperStopShadowRequests,
 	resolvePaperStopCollector,
+	STOP_RESTORE_SNAPSHOTS,
 	validateMarketGrid,
 } from "@dodash/models";
 
@@ -40,14 +41,66 @@ export function collectorRequests(revision, start) {
 // A single owner for both economic publications. A failed computation cannot
 // resume from a partially advanced book or be retried on this handle.
 export function createCollectorEngine() {
+	return createEngine();
+}
+
+// Synthetic-only checkpoints. The normal collector cannot supply state or
+// request a snapshot. These hashes are from an independent uninterrupted run.
+const restoreStart = Date.UTC(2026, 11, 23, 12, 1);
+const bookHashes = {
+	12: "7284aa9686519a1b1a1d15b4c24b8e2f544b187153b2aabc019bd531a4f7c021",
+	13: "24f03e60c4e15c94cedec4932919617cfd925d2c4988b74f9383d10e7601a7f6",
+};
+const digest = (text) => createHash("sha256").update(text).digest("hex");
+function checkSnapshot(snapshot, revision) {
+	if (
+		typeof snapshot !== "string" ||
+		Buffer.byteLength(snapshot) > 1048576 ||
+		Buffer.byteLength(snapshot) !==
+			STOP_RESTORE_SNAPSHOTS[revision].snapshotBytes ||
+		digest(snapshot) !== STOP_RESTORE_SNAPSHOTS[revision].snapshotHash
+	)
+		throw Error("INVALID_SNAPSHOT");
+	const state = JSON.parse(snapshot);
+	if (
+		state.version !== 1 ||
+		state.scenario !== "P2.1k" ||
+		state.revision !== revision ||
+		state.start !== restoreStart ||
+		state.book.revision !== revision ||
+		digest(JSON.stringify(state.book)) !== bookHashes[revision]
+	)
+		throw Error("INVALID_SNAPSHOT");
+	return state;
+}
+export async function computeRestoreStep(revision, snapshot, responses) {
+	if (revision !== 12 && revision !== 13) throw Error("INVALID_SEQUENCE");
+	if (revision === 12 && snapshot !== null) throw Error("INVALID_SNAPSHOT");
+	const state = revision === 13 ? checkSnapshot(snapshot, 12) : null;
+	const engine = createEngine({ revision, state });
+	try {
+		const result = await engine.compute(revision, restoreStart, responses);
+		checkSnapshot(result.snapshot, revision);
+		return {
+			...result,
+			parent: state ? digest(snapshot) : null,
+			snapshotBytes: Buffer.byteLength(result.snapshot),
+			snapshotHash: digest(result.snapshot),
+		};
+	} finally {
+		await engine.close();
+	}
+}
+
+function createEngine(restore) {
 	const worker = new Worker(new URL(import.meta.url), {
 		workerData: workerTag,
 		execArgv: [],
 	});
 	let active,
 		termination,
-		expected = 12,
-		original;
+		expected = restore?.revision ?? 12,
+		original = restore ? restoreStart : undefined;
 	function stop(code) {
 		termination ??= worker.terminate();
 		active?.reject(Error(code));
@@ -80,7 +133,7 @@ export function createCollectorEngine() {
 			return new Promise((resolve, reject) => {
 				active = { resolve, reject };
 				try {
-					worker.postMessage({ revision, start, responses });
+					worker.postMessage({ revision, start, responses, restore });
 				} catch {
 					stop("INVALID_GRID");
 				}
@@ -197,8 +250,9 @@ if (parentPort && workerData === workerTag) {
 	let previous = null,
 		last = null,
 		history;
-	parentPort.on("message", async ({ revision, start, responses }) => {
+	parentPort.on("message", async ({ revision, start, responses, restore }) => {
 		try {
+			if (restore?.state) ({ book: previous, last, history } = restore.state);
 			const close = collectorRequests(12, start)[0].req.endTime + 1;
 			const grid = {
 				products,
@@ -237,8 +291,25 @@ if (parentPort && workerData === workerTag) {
 				history = responses.map((rows) => rows.slice(-warmup));
 			const encoded = JSON.stringify(previous);
 			if (!same(JSON.parse(encoded), previous)) throw Error("INVALID_STEP");
-			const fingerprint = createHash("sha256").update(encoded).digest("hex");
-			parentPort.postMessage({ result: { positions, fingerprint } });
+			const result = { positions, fingerprint: digest(encoded) };
+			if (restore) {
+				if (revision === 13)
+					history = history.map((rows, i) => [
+						...rows.slice(1),
+						responses[i][1],
+					]);
+				result.steps = batches.length;
+				result.snapshot = JSON.stringify({
+					version: 1,
+					scenario: "P2.1k",
+					start,
+					revision,
+					book: previous,
+					last,
+					history,
+				});
+			}
+			parentPort.postMessage({ result });
 		} catch (error) {
 			parentPort.postMessage({
 				error: ["INVALID_GRID", "INVALID_CONNECTOR", "INVALID_STEP"].includes(
