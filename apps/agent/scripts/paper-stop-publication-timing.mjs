@@ -1,6 +1,7 @@
 import { isDeepStrictEqual as same } from "node:util";
 import { STOP_DAY } from "@dodash/models";
-import { applyDayInputs, dayBatches } from "./paper-stop-day-engine.mjs";
+import { dayBatches } from "./paper-stop-day-engine.mjs";
+import { applyDayInputs } from "./paper-stop-day-inputs.mjs";
 import { loadShadowEngine } from "./paper-stop-shadow-book.mjs";
 
 const protectedBook = (step) =>
