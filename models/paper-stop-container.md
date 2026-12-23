@@ -25,3 +25,15 @@ Statut : normatif (2026-12-23), validation humaine avant implémentation. Qualif
 - V1 — intégrité, runtime, divergence, admission unique, délais et veto persistants.
 - V2 — témoin Node, image amd64 sans réseau, Worker privé en simulation, refus HTTP, doublon, perte, fermeture et régressions.
 - V3 — si autorisé, publication privée, un essai synthétique borné, comparaison des empreintes, vérification de fermeture, inventaire et rapport des limites ou du blocage.
+
+## Amendement 2026-12-23 — P2.1j2, réception du Cron et preuve distinctes
+
+Statut : normatif (2026-12-23), sous réserve de validation humaine. [Premier créneau](../docs/operations/paper-stop-container-2026-12-23.md) : aucune trace après quatre minutes de propagation. Un rejet silencieux était également possible ; aucune cause établie.
+
+`resolveContainerTick(configured: unknown, scheduledTime: number, now: number)` → `DISARMED | INVALID_CONFIG | WRONG_TICK | OUTSIDE_WINDOW | ADMIT`. Absence de configuration → DISARMED. Sinon exiger une chaîne décimale canonique de 13 chiffres désignant un début de minute T du 23 décembre 2026 UTC. Exiger T ≤ scheduledTime ≤ now < T + 60 000, en millisecondes entières sûres ; tick invalide ou hors minute → WRONG_TICK, horloge invalide ou incohérente → OUTSIDE_WINDOW. Aucun arrondi de la fenêtre réelle.
+
+1. `TICK` : désactiver les répétitions, tracer réception (temps numériques valides ou null) et code avant RPC. Refus → aucun effet métier. ADMIT → revérifier dans le Durable Object et après synchronisation, juste avant démarrage. Conserver la machine PROBE, le singleton `P2.1j-v1` et toute réservation antérieure, sans RESET. Tracer séparément demande de démarrage, disponibilité HTTP et verdict normalisé ou erreur fermée ; jamais de texte d’exception.
+2. Après accord, une seule nouvelle minute, au moins 20 minutes après la fin du déploiement temporaire, sinon désarmer. Même service privé, même image par empreinte, scénario P2.1j inchangé. Une instance, cinq minutes maximum, aucun marché, aucune autre application modifiée.
+3. Toujours retirer le Cron et la variable, vérifier la fermeture. Sans preuve complète : UNVERIFIED, aucune relance. La réception ou la disponibilité seule ne prouve pas la parité.
+
+V4 — tester les bornes, fractions, ticks décalés, horloge future et absence de configuration. V5 — tester les traces ordonnées, le refus sans RPC, la perte RPC et le veto après réservation. V6 — rapprocher marge, événements, empreintes et inventaire après fermeture, même en cas d’échec.
