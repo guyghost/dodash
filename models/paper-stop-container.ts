@@ -7,6 +7,32 @@ import type { PaperStopContinuityPosition as Position } from "./paper-stop-conti
 
 const products = ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD"] as const;
 const limitMs = 300_000;
+
+export function resolveContainerTick(
+	configured: unknown,
+	scheduledTime: number,
+	now: number,
+) {
+	if (configured === undefined) return "DISARMED";
+	if (typeof configured !== "string" || !/^\d{13}$/.test(configured))
+		return "INVALID_CONFIG";
+	const at = Number(configured);
+	if (
+		at % 60000 !== 0 ||
+		at < Date.UTC(2026, 11, 23) ||
+		at >= Date.UTC(2026, 11, 24)
+	)
+		return "INVALID_CONFIG";
+	if (
+		!Number.isSafeInteger(scheduledTime) ||
+		scheduledTime < at ||
+		scheduledTime >= at + 60000
+	)
+		return "WRONG_TICK";
+	if (!Number.isSafeInteger(now) || now < scheduledTime || now >= at + 60000)
+		return "OUTSIDE_WINDOW";
+	return "ADMIT";
+}
 function exact(
 	value: unknown,
 	keys: readonly string[],

@@ -3,8 +3,30 @@ import {
 	resolvePaperStopContainer as check,
 	initialContainerProbe as init,
 	resolveContainerProbe as step,
+	resolveContainerTick as tick,
 } from "./paper-stop-container.js";
 
+it("V4 borne le tick et la réception à la minute configurée sans arrondi", () => {
+	const t = Date.UTC(2026, 11, 23, 14),
+		stamp = String(t);
+	expect(tick(undefined, t, t)).toBe("DISARMED");
+	for (const config of [
+		null,
+		t,
+		"",
+		`0${t}`,
+		String(t + 1),
+		String(t - 86400000),
+		String(t + 86400000),
+	])
+		expect(tick(config, t, t)).toBe("INVALID_CONFIG");
+	for (const time of [t - 1, t + 60000, t + 0.5, NaN])
+		expect(tick(stamp, time, t)).toBe("WRONG_TICK");
+	for (const now of [t, t + 60000, t + 1.5, Infinity])
+		expect(tick(stamp, t + 1, now)).toBe("OUTSIDE_WINDOW");
+	for (const time of [t, t + 1, t + 59999])
+		expect(tick(stamp, time, time)).toBe("ADMIT");
+});
 const flat = {
 	"BTC-USD": null,
 	"ETH-USD": null,
