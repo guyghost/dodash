@@ -9,23 +9,30 @@ import {
 	type PaperStopRestoreState as State,
 } from "@dodash/models";
 import { bounded, runContainer } from "./container-runtime.js";
+import { RestoreTrace } from "./restore-transfer.js";
 
 interface Env {
 	PROBE: DurableObjectNamespace<ContainerProbe>;
 	PROBE_AT?: string;
 }
-const singleton = "P2.1k-v1";
+const singleton = "P2.1k-v2";
 const deny = () => new Response(null, { status: 403 });
 const log = (data: unknown) => console.log(JSON.stringify(data));
 function admit(env: Env, tick: number) {
 	return resolveContainerTick(env.PROBE_AT, tick, Date.now()) === "ADMIT";
 }
-async function verify(snapshot: unknown, revision: 12 | 13) {
+async function verify(
+	snapshot: unknown,
+	revision: 12 | 13,
+	trace: RestoreTrace,
+) {
+	trace.mark("SIZE");
 	const expected = STOP_RESTORE_SNAPSHOTS[revision];
 	if (typeof snapshot !== "string" || snapshot.length > 1048576)
 		throw Error("INVALID_SNAPSHOT");
 	const bytes = new TextEncoder().encode(snapshot);
 	if (bytes.length !== expected.snapshotBytes) throw Error("INVALID_SIZE");
+	trace.mark("HASH", { bytes: bytes.length });
 	const digest = await crypto.subtle.digest("SHA-256", bytes);
 	if (
 		Array.from(new Uint8Array(digest), (n) =>
@@ -35,7 +42,8 @@ async function verify(snapshot: unknown, revision: 12 | 13) {
 		throw Error("INVALID_HASH");
 	return snapshot;
 }
-function journal(storage: DurableObjectStorage) {
+function journal(storage: DurableObjectStorage, trace: RestoreTrace) {
+	trace.mark("REPLAY");
 	const { sql } = storage;
 	sql.exec(
 		"CREATE TABLE IF NOT EXISTS journal(seq INTEGER PRIMARY KEY,event TEXT NOT NULL,control TEXT NOT NULL) STRICT",
@@ -71,6 +79,7 @@ function journal(storage: DurableObjectStorage) {
 		snapshot?: string,
 	) {
 		const event: Event = { type, now: Date.now(), proof };
+		trace.mark("SQL");
 		storage.transactionSync(() => {
 			current();
 			actor.send(event);
@@ -98,6 +107,11 @@ function journal(storage: DurableObjectStorage) {
 		});
 		seq++;
 		state = actor.getSnapshot().context.control;
+		if (state.code === "INVALID_PROOF") {
+			trace.mark("PROOF");
+			trace.fault();
+		}
+		trace.mark("SYNC");
 		await bounded(8000, () => storage.sync());
 		if (state.status === "failed") throw Error("FAILED");
 	}
@@ -116,6 +130,7 @@ function journal(storage: DurableObjectStorage) {
 		protection,
 		close: () => actor.stop(),
 		async load() {
+			trace.mark("RELOAD");
 			return verify(
 				sql
 					.exec<{ snapshot: string }>(
@@ -123,6 +138,7 @@ function journal(storage: DurableObjectStorage) {
 					)
 					.one().snapshot,
 				12,
+				trace,
 			);
 		},
 	};
@@ -140,16 +156,20 @@ export class ContainerProbe extends DurableObject<Env> {
 			return { code: "NOT_AUTHORIZED" };
 		if (this.#active) return { code: "IN_PROGRESS" };
 		this.#active = true;
+		const trace = new RestoreTrace();
 		try {
-			return await this.#execute(tick);
+			return await this.#execute(tick, trace);
+		} catch {
+			trace.fault();
+			throw Error("RESTORE_FAILED");
 		} finally {
 			this.#active = false;
 		}
 	}
-	async #execute(tick: number) {
+	async #execute(tick: number, trace: RestoreTrace) {
 		const { storage, container } = this.ctx;
 		if (!container) throw Error("NO_CONTAINER");
-		let db = journal(storage);
+		let db = journal(storage, trace);
 		try {
 			const { status } = db.current();
 			if (["ended", "failed", "halted"].includes(status))
@@ -160,15 +180,19 @@ export class ContainerProbe extends DurableObject<Env> {
 				return db.current();
 			}
 			const run = async (revision: 12 | 13) => {
+				trace.revision = revision;
 				const body = revision === 13 ? await db.load() : undefined;
+				trace.mark("RESERVE");
 				await db.append(revision === 12 ? "RESERVE_12" : "RESERVE_13");
+				trace.mark("WINDOW");
 				if (revision === 12 && !admit(this.env, tick))
 					throw Error("OUTSIDE_WINDOW");
 				if (revision === 13) db.protection(12);
 				try {
 					const result = await bounded(255000, (signal) =>
-						runContainer(container, signal, { revision, body }),
+						runContainer(container, signal, { revision, body, trace }),
 					);
+					trace.mark("ENVELOPE");
 					if (
 						!result ||
 						typeof result !== "object" ||
@@ -177,31 +201,39 @@ export class ContainerProbe extends DurableObject<Env> {
 						Object.keys(result).length !== 2
 					)
 						throw Error("INVALID_RESPONSE");
-					const snapshot = await verify(result.snapshot, revision);
+					const snapshot = await verify(result.snapshot, revision, trace);
+					trace.mark("PROOF");
 					await db.append(
 						revision === 12 ? "SAVE_12" : "SAVE_13",
 						result.proof,
 						snapshot,
 					);
+					trace.mark("SAVED");
 					if (revision === 13) db.protection(13);
+				} catch (error) {
+					trace.fault();
+					throw error;
 				} finally {
+					trace.mark("DESTROY");
 					await bounded(10000, () => container.destroy());
 				}
 				if (container.running) throw Error("STILL_RUNNING");
+				trace.mark("STOPPED");
 				await db.append(revision === 12 ? "STOPPED_12" : "STOPPED_13");
 			};
 			if (status === "idle") {
 				await run(12);
 				db.close();
-				db = journal(storage);
+				db = journal(storage, trace);
 			}
 			if (db.current().status !== "offline") throw Error("NOT_OFFLINE");
 			await run(13);
 			return db.current();
 		} catch {
+			trace.fault();
 			// SQL rollback does not rewind the actor. Rebuild only from committed rows.
 			db.close();
-			db = journal(storage);
+			db = journal(storage, trace);
 			if (!["failed", "halted", "ended"].includes(db.current().status))
 				await db.append("FAIL");
 			throw Error("RESTORE_FAILED");

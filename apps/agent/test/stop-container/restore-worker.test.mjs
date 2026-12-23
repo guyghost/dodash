@@ -25,7 +25,7 @@ vi.mock("cloudflare:workers", () => ({
 	},
 }));
 const at = Date.UTC(2026, 11, 23, 12, 1);
-const singleton = "P2.1k-v1";
+const singleton = "P2.1k-v2";
 const hash = (text) => createHash("sha256").update(text).digest("hex");
 const replies = {};
 // Compute the actual checkpoint bytes once, not once per simulated Worker.
@@ -83,6 +83,17 @@ beforeAll(() => {
 }, 230000);
 
 let log;
+function faults() {
+	return log.mock.calls
+		.map(([text]) => JSON.parse(text))
+		.filter((row) => row.event === "FAULT");
+}
+function expectFault(revision, phase) {
+	// A failure in cleanup must not replace the first failure or emit a second fault.
+	expect(faults()).toEqual([
+		{ event: "FAULT", revision, phase, at: expect.any(Number) },
+	]);
+}
 beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(at);
@@ -209,18 +220,21 @@ describe("P2.1k V3: isolated container restore", () => {
 		expect(container.start).not.toHaveBeenCalled();
 	});
 
-	it("will not reuse the P2.1j singleton or an expired admission", async () => {
-		const { ctx, ns, schedule, container, db } = fixture();
-		vi.setSystemTime(at + 60_000);
-		await schedule();
-		expect(ns.get).not.toHaveBeenCalled();
-		vi.setSystemTime(at);
-		ctx.id.equals = (id) => id === "P2.1j-v1";
-		await schedule();
-		expect(ns.get).toHaveBeenCalledWith(singleton);
-		expect(container.start).not.toHaveBeenCalled();
-		expect(db.prepare("SELECT name FROM sqlite_schema").all()).toEqual([]);
-	});
+	it.each(["P2.1j-v1", "P2.1k-v1"])(
+		"V6: will not reuse the %s singleton or an expired admission",
+		async (oldId) => {
+			const { ctx, ns, schedule, container, db } = fixture();
+			vi.setSystemTime(at + 60_000);
+			await schedule();
+			expect(ns.get).not.toHaveBeenCalled();
+			vi.setSystemTime(at);
+			ctx.id.equals = (id) => id === oldId;
+			await schedule();
+			expect(ns.get).toHaveBeenCalledWith(singleton);
+			expect(container.start).not.toHaveBeenCalled();
+			expect(db.prepare("SELECT name FROM sqlite_schema").all()).toEqual([]);
+		},
+	);
 
 	it("synchronizes both books before teardown and passes only the durable bytes to the second process", async () => {
 		const { schedule, container, port, storage, db, read, checkpoints } =
@@ -254,6 +268,7 @@ describe("P2.1k V3: isolated container restore", () => {
 			"restored",
 			"ended",
 		]);
+		expect(faults()).toEqual([]);
 		expect(flushed).toEqual([
 			["computing12", [], false],
 			["saved", [12], false],
@@ -382,7 +397,7 @@ describe("P2.1k V3: isolated container restore", () => {
 		expect(container.start).toHaveBeenCalledOnce();
 	});
 
-	it("rolls back SAVE_13 and its checkpoint together if the journal append fails", async () => {
+	it("V6: rolls back SAVE_13 and its checkpoint together if the journal append fails", async () => {
 		const { db, read, checkpoints, port, schedule, container } = fixture();
 		const respond = port.fetch.getMockImplementation();
 		port.fetch.mockImplementation((url) => {
@@ -393,6 +408,7 @@ describe("P2.1k V3: isolated container restore", () => {
 			return respond(url);
 		});
 		await schedule();
+		expectFault(13, "SQL");
 		expect(port.fetch).toHaveBeenCalledTimes(4);
 		expect(read()).toMatchObject({
 			status: "failed",
@@ -439,7 +455,7 @@ describe("P2.1k V3: isolated container restore", () => {
 		}
 	});
 
-	it("retries only GET readiness, never an uncertain POST even across a restart", async () => {
+	it("V6: retries only GET readiness, never an uncertain POST even across a restart", async () => {
 		const { schedule, restart, port, container } = fixture();
 		port.fetch
 			.mockRejectedValueOnce(Error("not listening"))
@@ -448,6 +464,7 @@ describe("P2.1k V3: isolated container restore", () => {
 		const job = schedule();
 		await vi.advanceTimersByTimeAsync(2000);
 		await job;
+		expectFault(12, "POST");
 		restart();
 		await schedule();
 		expect(port.fetch.mock.calls.map(([, o]) => o.method)).toEqual([
@@ -489,33 +506,160 @@ describe("P2.1k V3: isolated container restore", () => {
 		},
 	);
 
-	it.each(["redirect", "oversize", "tamper"])(
-		"stops after the first invalid checkpoint response: %s",
-		async (fault) => {
-			const { schedule, restart, port, container } = fixture();
-			const bad = structuredClone(replies[12]);
-			bad.snapshot =
-				fault === "oversize"
-					? "a".repeat(1024 * 1024 + 1)
-					: bad.snapshot.replace("P2.1k", "P2.1x");
-			port.fetch
-				.mockResolvedValueOnce(new Response("ok"))
-				.mockResolvedValueOnce(
-					fault === "redirect"
-						? new Response(null, { status: 302 })
-						: Response.json(bad),
-				);
-			await schedule();
-			restart();
-			await schedule();
-			expect(container.start).toHaveBeenCalledOnce();
-			expect(container.destroy).toHaveBeenCalledOnce();
-			expect(port.fetch).toHaveBeenCalledTimes(2);
-		},
-	);
+	const limit = 2 * 1024 * 1024;
+	it.each([
+		[
+			"HTTP",
+			"redirect",
+			() => new Response("sensitive-detail", { status: 302 }),
+		],
+		[
+			"HTTP",
+			"rejected second request",
+			() => new Response("sensitive-detail", { status: 409 }),
+		],
+		[
+			"ENGINE",
+			"engine failure",
+			() => new Response("sensitive-detail", { status: 500 }),
+		],
+		[
+			"BODY",
+			"read error",
+			() =>
+				new Response(
+					new ReadableStream({
+						pull(controller) {
+							controller.error(Error("sensitive-detail"));
+						},
+					}),
+				),
+		],
+		[
+			"BODY",
+			"truncated despite parseable JSON",
+			(reply) =>
+				new Response(JSON.stringify(reply), {
+					headers: {
+						"content-length": String(
+							Buffer.byteLength(JSON.stringify(reply)) + 1,
+						),
+					},
+				}),
+		],
+		[
+			"OVERSIZE",
+			"advertised length",
+			() =>
+				new Response("sensitive-detail", {
+					headers: { "content-length": String(limit + 1) },
+				}),
+		],
+		[
+			"OVERSIZE",
+			"cumulative bytes",
+			() =>
+				new Response(
+					new ReadableStream({
+						start(controller) {
+							controller.enqueue(new Uint8Array(limit));
+							controller.enqueue(new Uint8Array(1));
+							controller.close();
+						},
+					}),
+				),
+		],
+		["JSON", "invalid JSON", () => new Response('{"sensitive-detail":')],
+		[
+			"JSON",
+			"invalid UTF-8 inside a quoted string",
+			() => new Response(Uint8Array.of(34, 255, 34)),
+		],
+		[
+			"ENVELOPE",
+			"unexpected field",
+			(reply) => Response.json({ ...reply, debug: "sensitive-detail" }),
+		],
+		[
+			"SIZE",
+			"snapshot exceeds 1 MiB",
+			(reply) =>
+				Response.json({ ...reply, snapshot: "a".repeat(1024 * 1024 + 1) }),
+		],
+		[
+			"SIZE",
+			"wrong length",
+			(reply) => Response.json({ ...reply, snapshot: reply.snapshot.slice(1) }),
+		],
+		[
+			"HASH",
+			"modified bytes",
+			(reply) =>
+				Response.json({
+					...reply,
+					snapshot: reply.snapshot.replace("P2.1k", "P2.1x"),
+				}),
+		],
+		[
+			"PROOF",
+			"wrong fingerprint",
+			(reply) =>
+				Response.json({
+					...reply,
+					proof: { ...reply.proof, fingerprint: "a".repeat(64) },
+				}),
+		],
+	])("V6: %s on %s; no retry or checkpoint", async (phase, _name, respond) => {
+		const { schedule, restart, port, container, read, checkpoints } = fixture();
+		port.fetch
+			.mockResolvedValueOnce(new Response("ok"))
+			.mockResolvedValueOnce(respond(replies[12]));
+		await schedule();
+		expect(read().status).toBe("failed");
+		expect(checkpoints()).toHaveLength(0);
+		restart();
+		await schedule();
+		expectFault(12, phase);
+		expect(container.start).toHaveBeenCalledOnce();
+		expect(container.destroy).toHaveBeenCalledOnce();
+		expect(port.fetch).toHaveBeenCalledTimes(2);
+	});
+
+	it("V6: accepts exactly 2 MiB of envelope bytes with matching content length", async () => {
+		const { schedule, port, read } = fixture();
+		const body = JSON.stringify(replies[12]).padEnd(limit);
+		port.fetch
+			.mockResolvedValueOnce(new Response("ok"))
+			.mockResolvedValueOnce(
+				new Response(body, { headers: { "content-length": String(limit) } }),
+			);
+		await schedule();
+		expect(read().code).toBe("MATCH");
+		expect(faults()).toEqual([]);
+	});
+
+	it("V6: the original POST fault survives a second failure during cleanup of revision 13", async () => {
+		const { port, schedule, container, read, checkpoints, restart } = fixture();
+		const respond = port.fetch.getMockImplementation();
+		port.fetch.mockImplementation(async (url) => {
+			if (!url.endsWith("/13")) return respond(url);
+			container.destroy.mockRejectedValueOnce(
+				Error("sensitive-detail: cleanup"),
+			);
+			throw Error("sensitive-detail: disconnect");
+		});
+		await schedule();
+		expect(read()).toMatchObject({ status: "failed", revision: 12 });
+		expect(checkpoints().map((r) => r.revision)).toEqual([12]);
+		restart();
+		await schedule();
+		expectFault(13, "POST");
+		expect(port.fetch).toHaveBeenCalledTimes(4);
+		expect(container.destroy).toHaveBeenCalledTimes(2);
+	});
 
 	it.each(["saved", "computing13", "restored"])(
-		"does not proceed on a failed %s synchronization",
+		"V6: does not proceed on a failed %s synchronization",
 		async (fault) => {
 			const { storage, schedule, container, read, port, restart } = fixture();
 			let failed = false;
@@ -526,6 +670,7 @@ describe("P2.1k V3: isolated container restore", () => {
 				}
 			});
 			await schedule();
+			expectFault(fault === "saved" ? 12 : 13, "SYNC");
 			expect(failed).toBe(true);
 			expect(read().status).toBe("failed");
 			restart();
@@ -537,10 +682,11 @@ describe("P2.1k V3: isolated container restore", () => {
 		},
 	);
 
-	it("never starts another process when the first shutdown could not be confirmed", async () => {
+	it("V6: never starts another process when the first shutdown could not be confirmed", async () => {
 		const { container, schedule, restart, port } = fixture();
 		container.destroy.mockRejectedValueOnce(Error("sensitive-detail"));
 		await schedule();
+		expectFault(12, "DESTROY");
 		restart();
 		await schedule();
 		expect(container.start).toHaveBeenCalledOnce();

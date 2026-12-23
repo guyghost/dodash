@@ -1,3 +1,5 @@
+import type { RestoreTrace } from "./restore-transfer.js";
+
 function trace(event: "START_REQUESTED" | "READY") {
 	console.log(JSON.stringify({ event, at: Date.now() }));
 }
@@ -23,12 +25,18 @@ export async function bounded<T>(
 export async function runContainer(
 	container: Container,
 	signal: AbortSignal,
-	request?: { revision: 12 | 13; body: string | undefined },
+	request?: {
+		revision: 12 | 13;
+		body: string | undefined;
+		trace: RestoreTrace;
+	},
 ) {
+	request?.trace.mark("START");
 	if (container.running) throw Error("ALREADY_RUNNING");
 	trace("START_REQUESTED");
 	container.start({ enableInternet: false });
 	await container.setInactivityTimeout(270000);
+	request?.trace.mark("HEALTH");
 	const port = container.getTcpPort(8080);
 	const options = { signal, redirect: "error" as const };
 	// The TCP listener may not exist during startup. Only GET is retryable.
@@ -51,6 +59,12 @@ export async function runContainer(
 		break;
 	}
 	signal.throwIfAborted();
+	request?.trace.mark("POST", {
+		bytes:
+			request.body === undefined
+				? 0
+				: new TextEncoder().encode(request.body).length,
+	});
 	const response = await port.fetch(
 		`http://localhost:8080/${request?.revision ?? "probe"}`,
 		{
@@ -59,6 +73,7 @@ export async function runContainer(
 			...(request?.body === undefined ? {} : { body: request.body }),
 		},
 	);
+	if (request) return request.trace.receive(response, signal);
 	if (response.status !== 200) throw Error("INVALID_RESPONSE");
 	return response.json<unknown>();
 }
