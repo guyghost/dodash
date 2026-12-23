@@ -1,0 +1,93 @@
+{
+  "scenario": "P2.1j",
+  "native": {
+    "scenario": "P2.1j",
+    "node": "v22.23.3",
+    "platform": "darwin",
+    "arch": "arm64",
+    "steps": [
+      {
+        "revision": 12,
+        "positions": {
+          "BTC-USD": null,
+          "ETH-USD": null,
+          "SOL-USD": {
+            "side": "LONG",
+            "quantity": 5.183766069736804,
+            "enteredAt": 1798027200000,
+            "stop": 165.1895926307038
+          },
+          "XRP-USD": null
+        },
+        "fingerprint": "7284aa9686519a1b1a1d15b4c24b8e2f544b187153b2aabc019bd531a4f7c021",
+        "elapsedMs": 18808.482167000002
+      },
+      {
+        "revision": 13,
+        "positions": {
+          "BTC-USD": null,
+          "ETH-USD": null,
+          "SOL-USD": null,
+          "XRP-USD": null
+        },
+        "fingerprint": "24f03e60c4e15c94cedec4932919617cfd925d2c4988b74f9383d10e7601a7f6",
+        "elapsedMs": 1843.5626249999987
+      }
+    ]
+  },
+  "linux": {
+    "scenario": "P2.1j",
+    "node": "v22.23.3",
+    "platform": "linux",
+    "arch": "x64",
+    "steps": [
+      {
+        "revision": 12,
+        "positions": {
+          "BTC-USD": null,
+          "ETH-USD": null,
+          "SOL-USD": {
+            "side": "LONG",
+            "quantity": 5.183766069736804,
+            "enteredAt": 1798027200000,
+            "stop": 165.1895926307038
+          },
+          "XRP-USD": null
+        },
+        "fingerprint": "7284aa9686519a1b1a1d15b4c24b8e2f544b187153b2aabc019bd531a4f7c021",
+        "elapsedMs": 140969.115273
+      },
+      {
+        "revision": 13,
+        "positions": {
+          "BTC-USD": null,
+          "ETH-USD": null,
+          "SOL-USD": null,
+          "XRP-USD": null
+        },
+        "fingerprint": "24f03e60c4e15c94cedec4932919617cfd925d2c4988b74f9383d10e7601a7f6",
+        "elapsedMs": 11760.316588999995
+      }
+    ]
+  },
+  "localVerdict": "MATCH",
+  "imageDigest": "sha256:aff98815be785391cb5ee7b3d12ee07015db195b0e275e3a485bd98305535c20",
+  "cloudflare": {
+    "worker": "dodash-paper-stop-container",
+    "scheduledAt": "2026-12-23T11:57:00Z",
+    "version": "8ffd864d-e0f6-4ad2-91bf-7bd1bbd6be8e",
+    "proof": null,
+    "verdict": "UNVERIFIED",
+    "observedEvents": 0,
+    "namespaceObjects": 0,
+    "exportHttpStatus": 500,
+    "closedVersion": "72873ea8-67dc-47cd-a9a0-f0fe4746b484",
+    "activeInstances": 0,
+    "inactiveInstances": 0,
+    "admissionBinding": false,
+    "workersDev": false,
+    "previews": false,
+    "domains": 0,
+    "unchangedWorkers": 41
+  }
+}
