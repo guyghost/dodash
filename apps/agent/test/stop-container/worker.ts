@@ -5,6 +5,7 @@ import {
 	createContainerProbe,
 	initialContainerProbe,
 	resolveContainerProbe,
+	resolveContainerTick,
 } from "@dodash/models";
 
 interface Env {
@@ -14,15 +15,12 @@ interface Env {
 const singleton = "P2.1j-v1";
 const deny = () => new Response(null, { status: 403 });
 function admitted(env: Env, scheduledTime: number) {
-	const now = Date.now();
 	return (
-		Number.isSafeInteger(scheduledTime) &&
-		scheduledTime > 0 &&
-		scheduledTime % 60000 === 0 &&
-		env.PROBE_AT === String(scheduledTime) &&
-		now >= scheduledTime &&
-		now < scheduledTime + 60000
+		resolveContainerTick(env.PROBE_AT, scheduledTime, Date.now()) === "ADMIT"
 	);
+}
+function trace(event: "START_REQUESTED" | "READY") {
+	console.log(JSON.stringify({ event, at: Date.now() }));
 }
 // Cancellation alone is insufficient if a container API ignores the signal.
 async function bounded<T>(
@@ -45,6 +43,7 @@ async function bounded<T>(
 }
 async function runContainer(container: Container, signal: AbortSignal) {
 	if (container.running) throw Error("ALREADY_RUNNING");
+	trace("START_REQUESTED");
 	container.start({ enableInternet: false });
 	await container.setInactivityTimeout(270000);
 	const port = container.getTcpPort(8080);
@@ -65,6 +64,7 @@ async function runContainer(container: Container, signal: AbortSignal) {
 		}
 		if (response.status !== 200 || (await response.text()) !== "ok")
 			throw Error("INVALID_HEALTH");
+		trace("READY");
 		break;
 	}
 	signal.throwIfAborted();
@@ -179,7 +179,19 @@ export default {
 	async scheduled(controller: ScheduledController, env: Env) {
 		controller.noRetry();
 		const { scheduledTime } = controller;
-		if (!admitted(env, scheduledTime)) return;
+		const now = Date.now();
+		const code = resolveContainerTick(env.PROBE_AT, scheduledTime, now);
+		console.log(
+			JSON.stringify({
+				event: "TICK",
+				scheduledTime: Number.isSafeInteger(scheduledTime)
+					? scheduledTime
+					: null,
+				now: Number.isSafeInteger(now) ? now : null,
+				code,
+			}),
+		);
+		if (code !== "ADMIT") return;
 		try {
 			const id = env.PROBE.idFromName(singleton);
 			const result = await env.PROBE.get(id).probe(scheduledTime);

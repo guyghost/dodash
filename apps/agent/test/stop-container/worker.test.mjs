@@ -150,6 +150,30 @@ describe("P2.1j V2 — private, one-shot synthetic probe", () => {
 		expect(container.start).not.toHaveBeenCalled();
 		expect(db.prepare("SELECT name FROM sqlite_schema").all()).toEqual([]);
 	});
+	it("V5 traces a rejected tick without RPC and orders start, readiness and verdict", async () => {
+		const { controller, schedule, ns } = fixture();
+		controller.scheduledTime = at + 123;
+		await schedule();
+		expect(last()).toEqual({
+			event: "TICK",
+			scheduledTime: at + 123,
+			now: at,
+			code: "OUTSIDE_WINDOW",
+		});
+		expect(ns.get).not.toHaveBeenCalled();
+		log.mockClear();
+		vi.setSystemTime(at + 124);
+		await schedule();
+		const traces = log.mock.calls.map(([text]) => JSON.parse(text));
+		expect(traces.map((t) => t.event)).toEqual([
+			"TICK",
+			"START_REQUESTED",
+			"READY",
+			"P2.1j",
+		]);
+		expect(traces[0].code).toBe("ADMIT");
+		expect(last().code).toBe("MATCH");
+	});
 	it("requires an exact configured UTC minute, matching cron tick, matching id and current minute", async () => {
 		const { env, ctx, instance, controller, schedule, ns, container } =
 			fixture();
