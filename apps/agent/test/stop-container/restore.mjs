@@ -54,6 +54,8 @@ if (args.length) {
 		process.exitCode = 1;
 	}
 } else {
+	// Ending a response does not confirm durable receipt. Keep listening, but
+	// never rearm: only the controller or the absolute deadline stops this boot.
 	let used = false;
 	const server = createServer(async (req, res) => {
 		if (req.method === "GET" && req.url === "/health")
@@ -81,8 +83,6 @@ if (args.length) {
 				.end(body);
 		} catch (error) {
 			res.writeHead(error?.message === "INVALID_SNAPSHOT" ? 400 : 500).end();
-		} finally {
-			server.close();
 		}
 	});
 	server.listen(8080, "0.0.0.0");
