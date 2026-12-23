@@ -1,0 +1,86 @@
+{
+  "protocol": "P2.1j2",
+  "imageDigest": "sha256:aff98815be785391cb5ee7b3d12ee07015db195b0e275e3a485bd98305535c20",
+  "armedVersion": "813a84ce-aa04-4a7c-ae42-8c68233f7379",
+  "deploymentCompletedAt": 1798036525474,
+  "target": 1798037880000,
+  "trace": [
+    {
+      "event": "TICK",
+      "scheduledTime": 1798037889000,
+      "now": 1798037890013,
+      "code": "ADMIT"
+    },
+    {
+      "event": "START_REQUESTED",
+      "at": 1798037890303
+    },
+    {
+      "event": "READY",
+      "at": 1798037892754
+    },
+    {
+      "event": "P2.1j",
+      "status": "ended",
+      "code": "MATCH",
+      "startedAt": 1798037890279,
+      "lastAt": 1798037967871,
+      "proof": {
+        "scenario": "P2.1j",
+        "node": "v22.23.3",
+        "platform": "linux",
+        "arch": "x64",
+        "steps": [
+          {
+            "revision": 12,
+            "positions": {
+              "BTC-USD": null,
+              "ETH-USD": null,
+              "SOL-USD": {
+                "side": "LONG",
+                "quantity": 5.183766069736804,
+                "enteredAt": 1798027200000,
+                "stop": 165.1895926307038
+              },
+              "XRP-USD": null
+            },
+            "fingerprint": "7284aa9686519a1b1a1d15b4c24b8e2f544b187153b2aabc019bd531a4f7c021",
+            "elapsedMs": 68642.38770199999
+          },
+          {
+            "revision": 13,
+            "positions": {
+              "BTC-USD": null,
+              "ETH-USD": null,
+              "SOL-USD": null,
+              "XRP-USD": null
+            },
+            "fingerprint": "24f03e60c4e15c94cedec4932919617cfd925d2c4988b74f9383d10e7601a7f6",
+            "elapsedMs": 6158.896604000009
+          }
+        ]
+      },
+      "stopped": true
+    }
+  ],
+  "sqlite": {
+    "sha256": "42f826ab3b74823570826c1e704bb42456c31b374830357ee52e10686ab9d3e4",
+    "integrity": "ok",
+    "rows": 1,
+    "controlMatchesTrace": true
+  },
+  "closure": {
+    "version": "d992a21c-d291-4299-9b3f-fbea183a9d17",
+    "targets": 0,
+    "bindings": [
+      "PROBE"
+    ],
+    "urls": 0,
+    "domains": 0,
+    "workersDev": false,
+    "previews": false,
+    "unchangedOtherWorkers": 41,
+    "instanceState": "inactive",
+    "active": 0
+  }
+}
