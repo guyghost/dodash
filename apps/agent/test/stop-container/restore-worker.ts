@@ -1,0 +1,230 @@
+import { DurableObject } from "cloudflare:workers";
+import {
+	createPaperStopRestore,
+	type PaperStopRestoreEvent as Event,
+	initialPaperStopRestore,
+	resolveContainerTick,
+	resolvePaperStopRestore,
+	STOP_RESTORE_SNAPSHOTS,
+	type PaperStopRestoreState as State,
+} from "@dodash/models";
+import { bounded, runContainer } from "./container-runtime.js";
+
+interface Env {
+	PROBE: DurableObjectNamespace<ContainerProbe>;
+	PROBE_AT?: string;
+}
+const singleton = "P2.1k-v1";
+const deny = () => new Response(null, { status: 403 });
+const log = (data: unknown) => console.log(JSON.stringify(data));
+function admit(env: Env, tick: number) {
+	return resolveContainerTick(env.PROBE_AT, tick, Date.now()) === "ADMIT";
+}
+async function verify(snapshot: unknown, revision: 12 | 13) {
+	const expected = STOP_RESTORE_SNAPSHOTS[revision];
+	if (typeof snapshot !== "string" || snapshot.length > 1048576)
+		throw Error("INVALID_SNAPSHOT");
+	const bytes = new TextEncoder().encode(snapshot);
+	if (bytes.length !== expected.snapshotBytes) throw Error("INVALID_SIZE");
+	const digest = await crypto.subtle.digest("SHA-256", bytes);
+	if (
+		Array.from(new Uint8Array(digest), (n) =>
+			n.toString(16).padStart(2, "0"),
+		).join("") !== expected.snapshotHash
+	)
+		throw Error("INVALID_HASH");
+	return snapshot;
+}
+function journal(storage: DurableObjectStorage) {
+	const { sql } = storage;
+	sql.exec(
+		"CREATE TABLE IF NOT EXISTS journal(seq INTEGER PRIMARY KEY,event TEXT NOT NULL,control TEXT NOT NULL) STRICT",
+	);
+	sql.exec(
+		"CREATE TABLE IF NOT EXISTS checkpoint(revision INTEGER PRIMARY KEY CHECK(revision IN (12,13)),snapshot TEXT NOT NULL) STRICT",
+	);
+	let state = initialPaperStopRestore(),
+		seq = 0;
+	for (const row of sql
+		.exec<{ seq: number; event: string; control: string }>(
+			"SELECT seq,event,control FROM journal ORDER BY seq LIMIT 9",
+		)
+		.toArray()) {
+		if (row.seq !== ++seq || seq > 8) throw Error("INVALID_SEQUENCE");
+		state = resolvePaperStopRestore(state, JSON.parse(row.event));
+		if (JSON.stringify(state) !== row.control) throw Error("INVALID_JOURNAL");
+	}
+	const actor = createPaperStopRestore(state).start();
+	function current(): State {
+		const row = sql
+			.exec<{ control: string }>(
+				"SELECT control FROM journal ORDER BY seq DESC LIMIT 1",
+			)
+			.toArray()[0];
+		if ((row?.control ?? null) !== (seq ? JSON.stringify(state) : null))
+			throw Error("CONFLICT");
+		return row ? JSON.parse(row.control) : initialPaperStopRestore();
+	}
+	async function append(
+		type: Event["type"],
+		proof?: unknown,
+		snapshot?: string,
+	) {
+		const event: Event = { type, now: Date.now(), proof };
+		storage.transactionSync(() => {
+			current();
+			actor.send(event);
+			const next = actor.getSnapshot().context.control;
+			if (next === state || actor.getSnapshot().status === "error")
+				throw Error("INVALID_SEQUENCE");
+			if (
+				snapshot !== undefined &&
+				(next.status === "saved" || next.status === "restored")
+			)
+				sql.exec("INSERT INTO checkpoint VALUES(?,?)", next.revision, snapshot);
+			// Persist only the validated proof, never the untrusted envelope.
+			const saved =
+				next.status === "saved"
+					? next.first
+					: next.status === "restored"
+						? next.second
+						: undefined;
+			sql.exec(
+				"INSERT INTO journal VALUES(?,?,?)",
+				seq + 1,
+				JSON.stringify({ ...event, proof: saved }),
+				JSON.stringify(next),
+			);
+		});
+		seq++;
+		state = actor.getSnapshot().context.control;
+		await bounded(8000, () => storage.sync());
+		if (state.status === "failed") throw Error("FAILED");
+	}
+	function protection(revision: 12 | 13) {
+		const latest = current();
+		if (latest.revision !== revision) throw Error("INVALID_REVISION");
+		log({
+			event: "PROTECTION",
+			revision,
+			positions: (revision === 12 ? latest.first : latest.second)?.positions,
+		});
+	}
+	return {
+		append,
+		current,
+		protection,
+		close: () => actor.stop(),
+		async load() {
+			return verify(
+				sql
+					.exec<{ snapshot: string }>(
+						"SELECT snapshot FROM checkpoint WHERE revision=12",
+					)
+					.one().snapshot,
+				12,
+			);
+		},
+	};
+}
+export class ContainerProbe extends DurableObject<Env> {
+	#active = false;
+	override fetch() {
+		return deny();
+	}
+	async probe(tick: number) {
+		if (
+			!admit(this.env, tick) ||
+			!this.ctx.id.equals(this.env.PROBE.idFromName(singleton))
+		)
+			return { code: "NOT_AUTHORIZED" };
+		if (this.#active) return { code: "IN_PROGRESS" };
+		this.#active = true;
+		try {
+			return await this.#execute(tick);
+		} finally {
+			this.#active = false;
+		}
+	}
+	async #execute(tick: number) {
+		const { storage, container } = this.ctx;
+		if (!container) throw Error("NO_CONTAINER");
+		let db = journal(storage);
+		try {
+			const { status } = db.current();
+			if (["ended", "failed", "halted"].includes(status))
+				return { code: "ALREADY_USED" };
+			if (status !== "idle" && status !== "offline") {
+				await db.append("RECOVER");
+				await bounded(10000, () => container.destroy());
+				return db.current();
+			}
+			const run = async (revision: 12 | 13) => {
+				const body = revision === 13 ? await db.load() : undefined;
+				await db.append(revision === 12 ? "RESERVE_12" : "RESERVE_13");
+				if (revision === 12 && !admit(this.env, tick))
+					throw Error("OUTSIDE_WINDOW");
+				if (revision === 13) db.protection(12);
+				try {
+					const result = await bounded(255000, (signal) =>
+						runContainer(container, signal, { revision, body }),
+					);
+					if (
+						!result ||
+						typeof result !== "object" ||
+						!("snapshot" in result) ||
+						!("proof" in result) ||
+						Object.keys(result).length !== 2
+					)
+						throw Error("INVALID_RESPONSE");
+					const snapshot = await verify(result.snapshot, revision);
+					await db.append(
+						revision === 12 ? "SAVE_12" : "SAVE_13",
+						result.proof,
+						snapshot,
+					);
+					if (revision === 13) db.protection(13);
+				} finally {
+					await bounded(10000, () => container.destroy());
+				}
+				if (container.running) throw Error("STILL_RUNNING");
+				await db.append(revision === 12 ? "STOPPED_12" : "STOPPED_13");
+			};
+			if (status === "idle") {
+				await run(12);
+				db.close();
+				db = journal(storage);
+			}
+			if (db.current().status !== "offline") throw Error("NOT_OFFLINE");
+			await run(13);
+			return db.current();
+		} catch {
+			// SQL rollback does not rewind the actor. Rebuild only from committed rows.
+			db.close();
+			db = journal(storage);
+			if (!["failed", "halted", "ended"].includes(db.current().status))
+				await db.append("FAIL");
+			throw Error("RESTORE_FAILED");
+		} finally {
+			db.close();
+		}
+	}
+}
+export default {
+	fetch: deny,
+	async scheduled(controller: ScheduledController, env: Env) {
+		controller.noRetry();
+		const { scheduledTime } = controller;
+		const now = Date.now();
+		const code = resolveContainerTick(env.PROBE_AT, scheduledTime, now);
+		log({ event: "TICK", scheduledTime, now, code });
+		if (code !== "ADMIT") return;
+		try {
+			const id = env.PROBE.idFromName(singleton);
+			const result = await env.PROBE.get(id).probe(scheduledTime);
+			log({ event: "P2.1k", ...result });
+		} catch {
+			log({ event: "P2.1k", code: "RESTORE_ERROR" });
+		}
+	},
+} satisfies ExportedHandler<Env>;

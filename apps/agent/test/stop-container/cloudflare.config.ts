@@ -23,7 +23,9 @@ export default defineConfig(({ mode }) => {
 		maxInstances: 1,
 		ssh: { enabled: false },
 	});
-	const armed = mode === "parity";
+	const restore = mode === "restore" || mode === "restore-dormant";
+	if (restore && !reference.includes("@sha256:")) throw Error("PIN_REQUIRED");
+	const armed = mode === "parity" || mode === "restore";
 	const stamp = process.env.STOP_PROBE_AT;
 	const date = new Date(Number(stamp));
 	if (
@@ -39,7 +41,7 @@ export default defineConfig(({ mode }) => {
 	return {
 		worker: {
 			name,
-			entrypoint: "worker.ts",
+			entrypoint: restore ? "restore-worker.ts" : "worker.ts",
 			compatibilityDate: "2026-12-22",
 			compatibilityFlags: ["nodejs_compat"],
 			workersDev: false,
