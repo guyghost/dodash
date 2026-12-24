@@ -13,14 +13,24 @@ export function resolveContainerTick(
 	scheduledTime: number,
 	now: number,
 ) {
+	return resolveContainerDayTick(23, configured, scheduledTime, now);
+}
+
+export function resolveContainerDayTick(
+	day: 23 | 24,
+	configured: unknown,
+	scheduledTime: number,
+	now: number,
+) {
 	if (configured === undefined) return "DISARMED";
 	if (typeof configured !== "string" || !/^\d{13}$/.test(configured))
 		return "INVALID_CONFIG";
 	const at = Number(configured);
 	if (
 		at % 60000 !== 0 ||
-		at < Date.UTC(2026, 11, 23) ||
-		at >= Date.UTC(2026, 11, 24)
+		(day !== 23 && day !== 24) ||
+		at < Date.UTC(2026, 11, day) ||
+		at >= Date.UTC(2026, 11, day + 1)
 	)
 		return "INVALID_CONFIG";
 	if (
