@@ -3,8 +3,11 @@ import {
 	createPaperStopRestore,
 	type PaperStopRestoreEvent as Event,
 	initialPaperStopRestore,
+	RESTORE_DELAY_MS,
 	resolveContainerTick,
 	resolvePaperStopRestore,
+	resolveRestoreTick,
+	resolveRestoreWake,
 	STOP_RESTORE_SNAPSHOTS,
 	type PaperStopRestoreState as State,
 } from "@dodash/models";
@@ -14,12 +17,16 @@ import { RestoreTrace } from "./restore-transfer.js";
 interface Env {
 	PROBE: DurableObjectNamespace<ContainerProbe>;
 	PROBE_AT?: string;
+	PROBE_WAKE?: string;
 }
-const singleton = "P2.1k-v2";
+const delayed = (env: Env) => env.PROBE_WAKE === "DELAYED";
+const singleton = (env: Env) => (delayed(env) ? "P2.1k-v3" : "P2.1k-v2");
+const tickGuard = (env: Env) =>
+	delayed(env) ? resolveRestoreTick : resolveContainerTick;
 const deny = () => new Response(null, { status: 403 });
 const log = (data: unknown) => console.log(JSON.stringify(data));
 function admit(env: Env, tick: number) {
-	return resolveContainerTick(env.PROBE_AT, tick, Date.now()) === "ADMIT";
+	return tickGuard(env)(env.PROBE_AT, tick, Date.now()) === "ADMIT";
 }
 async function verify(
 	snapshot: unknown,
@@ -51,6 +58,8 @@ function journal(storage: DurableObjectStorage, trace: RestoreTrace) {
 	sql.exec(
 		"CREATE TABLE IF NOT EXISTS checkpoint(revision INTEGER PRIMARY KEY CHECK(revision IN (12,13)),snapshot TEXT NOT NULL) STRICT",
 	);
+	let initialAt: number | null = null;
+	let stopped: State | null = null;
 	let state = initialPaperStopRestore(),
 		seq = 0;
 	for (const row of sql
@@ -59,7 +68,11 @@ function journal(storage: DurableObjectStorage, trace: RestoreTrace) {
 		)
 		.toArray()) {
 		if (row.seq !== ++seq || seq > 8) throw Error("INVALID_SEQUENCE");
-		state = resolvePaperStopRestore(state, JSON.parse(row.event));
+		const event: Event = JSON.parse(row.event);
+		if (seq === 1 && event.type === "RESERVE_12") initialAt = event.now;
+		state = resolvePaperStopRestore(state, event);
+		if (event.type === "STOPPED_12" && state.status === "offline")
+			stopped = state;
 		if (JSON.stringify(state) !== row.control) throw Error("INVALID_JOURNAL");
 	}
 	const actor = createPaperStopRestore(state).start();
@@ -125,6 +138,8 @@ function journal(storage: DurableObjectStorage, trace: RestoreTrace) {
 		});
 	}
 	return {
+		stopped,
+		initialAt,
 		append,
 		current,
 		protection,
@@ -151,7 +166,7 @@ export class ContainerProbe extends DurableObject<Env> {
 	async probe(tick: number) {
 		if (
 			!admit(this.env, tick) ||
-			!this.ctx.id.equals(this.env.PROBE.idFromName(singleton))
+			!this.ctx.id.equals(this.env.PROBE.idFromName(singleton(this.env)))
 		)
 			return { code: "NOT_AUTHORIZED" };
 		if (this.#active) return { code: "IN_PROGRESS" };
@@ -166,12 +181,61 @@ export class ContainerProbe extends DurableObject<Env> {
 			this.#active = false;
 		}
 	}
-	async #execute(tick: number, trace: RestoreTrace) {
+	override async alarm(info?: AlarmInvocationInfo) {
+		if (
+			!delayed(this.env) ||
+			!this.env.PROBE_AT ||
+			!info ||
+			this.#active ||
+			!this.ctx.id.equals(this.env.PROBE.idFromName(singleton(this.env)))
+		)
+			return;
+		this.#active = true;
+		const trace = new RestoreTrace();
+		trace.revision = 13;
+		try {
+			const result = await this.#execute(null, trace, info);
+			log({ event: "WAKE_RESULT", ...result });
+		} catch {
+			trace.fault();
+			log({ event: "WAKE_RESULT", code: "RESTORE_ERROR" });
+		} finally {
+			this.#active = false;
+		}
+	}
+	async #execute(
+		tick: number | null,
+		trace: RestoreTrace,
+		info?: AlarmInvocationInfo,
+	) {
 		const { storage, container } = this.ctx;
 		if (!container) throw Error("NO_CONTAINER");
 		let db = journal(storage, trace);
 		try {
-			const { status } = db.current();
+			const initial = db.current();
+			const { status } = initial;
+			// Even recovery of an uncertain reservation requires the original alarm.
+			const stopped = db.stopped;
+			const wake = () =>
+				stopped
+					? resolveRestoreWake(this.env.PROBE_AT, stopped, info, Date.now())
+					: "INVALID_STATE";
+			if (tick === null) {
+				const first = db.initialAt;
+				const code =
+					first !== null &&
+					resolveRestoreTick(this.env.PROBE_AT, first, first) === "ADMIT"
+						? wake()
+						: "INVALID_STATE";
+				log({
+					event: "WAKE",
+					at: Date.now(),
+					scheduledTime: info?.scheduledTime,
+					code,
+				});
+				if (code !== "ADMIT") return { code };
+			} else if (delayed(this.env) && status === "offline")
+				return { code: "ALREADY_SCHEDULED" };
 			if (["ended", "failed", "halted"].includes(status))
 				return { code: "ALREADY_USED" };
 			if (status !== "idle" && status !== "offline") {
@@ -182,10 +246,15 @@ export class ContainerProbe extends DurableObject<Env> {
 			const run = async (revision: 12 | 13) => {
 				trace.revision = revision;
 				const body = revision === 13 ? await db.load() : undefined;
+				if (tick === null && wake() !== "ADMIT") throw Error("OUTSIDE_WINDOW");
 				trace.mark("RESERVE");
 				await db.append(revision === 12 ? "RESERVE_12" : "RESERVE_13");
 				trace.mark("WINDOW");
-				if (revision === 12 && !admit(this.env, tick))
+				if (
+					tick === null
+						? wake() !== "ADMIT"
+						: revision === 12 && !admit(this.env, tick)
+				)
 					throw Error("OUTSIDE_WINDOW");
 				if (revision === 13) db.protection(12);
 				try {
@@ -223,6 +292,24 @@ export class ContainerProbe extends DurableObject<Env> {
 			};
 			if (status === "idle") {
 				await run(12);
+				if (delayed(this.env)) {
+					const offline = db.current();
+					if (offline.status !== "offline" || offline.lastAt === null)
+						throw Error("NOT_OFFLINE");
+					const due = offline.lastAt + RESTORE_DELAY_MS;
+					trace.mark("ALARM");
+					try {
+						await storage.setAlarm(due);
+						await storage.sync();
+						if ((await storage.getAlarm()) !== due)
+							throw Error("ALARM_MISMATCH");
+					} catch {
+						await storage.deleteAlarm();
+						throw Error("ALARM_FAILED");
+					}
+					log({ event: "ARMED", due, at: Date.now() });
+					return offline;
+				}
 				db.close();
 				db = journal(storage, trace);
 			}
@@ -248,11 +335,11 @@ export default {
 		controller.noRetry();
 		const { scheduledTime } = controller;
 		const now = Date.now();
-		const code = resolveContainerTick(env.PROBE_AT, scheduledTime, now);
+		const code = tickGuard(env)(env.PROBE_AT, scheduledTime, now);
 		log({ event: "TICK", scheduledTime, now, code });
 		if (code !== "ADMIT") return;
 		try {
-			const id = env.PROBE.idFromName(singleton);
+			const id = env.PROBE.idFromName(singleton(env));
 			const result = await env.PROBE.get(id).probe(scheduledTime);
 			log({ event: "P2.1k", ...result });
 		} catch {

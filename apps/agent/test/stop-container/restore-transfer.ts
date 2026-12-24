@@ -1,4 +1,5 @@
 type Phase =
+	| "ALARM"
 	| "REPLAY"
 	| "RESERVE"
 	| "START"

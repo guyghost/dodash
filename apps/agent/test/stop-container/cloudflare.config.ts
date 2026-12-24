@@ -23,9 +23,11 @@ export default defineConfig(({ mode }) => {
 		maxInstances: 1,
 		ssh: { enabled: false },
 	});
-	const restore = mode === "restore" || mode === "restore-dormant";
+	const delayed = mode === "restore-wake";
+	const day = delayed ? 24 : 23;
+	const restore = delayed || mode === "restore" || mode === "restore-dormant";
 	if (restore && !reference.includes("@sha256:")) throw Error("PIN_REQUIRED");
-	const armed = mode === "parity" || mode === "restore";
+	const armed = delayed || mode === "parity" || mode === "restore";
 	const stamp = process.env.STOP_PROBE_AT;
 	const date = new Date(Number(stamp));
 	if (
@@ -35,7 +37,7 @@ export default defineConfig(({ mode }) => {
 			Number(stamp) % 60000 !== 0 ||
 			date.getUTCFullYear() !== 2026 ||
 			date.getUTCMonth() !== 11 ||
-			date.getUTCDate() !== 23)
+			date.getUTCDate() !== day)
 	)
 		throw Error("INVALID_PROBE_TIME");
 	return {
@@ -50,7 +52,7 @@ export default defineConfig(({ mode }) => {
 			triggers: armed
 				? [
 						triggers.scheduled({
-							schedule: `${date.getUTCMinutes()} ${date.getUTCHours()} 23 12 *`,
+							schedule: `${date.getUTCMinutes()} ${date.getUTCHours()} ${day} 12 *`,
 						}),
 					]
 				: [],
@@ -59,6 +61,7 @@ export default defineConfig(({ mode }) => {
 					worker: name,
 					exportName: "ContainerProbe",
 				}),
+				...(delayed ? { PROBE_WAKE: bindings.json("DELAYED") } : {}),
 				...(armed ? { PROBE_AT: bindings.json(String(stamp)) } : {}),
 			},
 			exports: {

@@ -693,3 +693,265 @@ describe("P2.1k V3: isolated container restore", () => {
 		expect(port.fetch).toHaveBeenCalledTimes(2);
 	});
 });
+
+describe("P2.1k3 V9: delayed durable restore", () => {
+	const tick = Date.UTC(2026, 11, 24, 12, 1);
+	const due = tick + 120_000;
+	const id = "P2.1k-v3";
+	function delayedFixture(source) {
+		vi.setSystemTime(tick);
+		const f = fixture(source);
+		f.controller.scheduledTime = tick;
+		f.ctx.id.equals = (name) => name === id;
+		Object.assign(f.env, { PROBE_WAKE: "DELAYED", PROBE_AT: String(tick) });
+		let alarm = null;
+		const storage = Object.assign(f.storage, {
+			setAlarm: vi.fn(async (time) => {
+				alarm = Number(time);
+			}),
+			getAlarm: vi.fn(async () => alarm),
+			deleteAlarm: vi.fn(async () => {
+				alarm = null;
+			}),
+		});
+		f.restart();
+		// Every delivery runs in a fresh object. Only storage survives eviction.
+		async function deliver(now = due, info = {}) {
+			vi.setSystemTime(now);
+			const event = {
+				scheduledTime: due,
+				retryCount: 0,
+				isRetry: false,
+				...info,
+			};
+			if (event.scheduledTime === alarm) alarm = null;
+			await new ContainerProbe(f.ctx, f.env).alarm(event);
+		}
+		const events = () =>
+			f.db
+				.prepare("SELECT event FROM journal ORDER BY seq")
+				.all()
+				.map((row) => JSON.parse(row.event).type);
+		return { ...f, storage, deliver, events };
+	}
+	it("syncs STOPPED_12 before arming once, then restores from SQLite only on the original alarm", async () => {
+		const {
+			schedule,
+			restart,
+			deliver,
+			ns,
+			read,
+			storage,
+			container,
+			port,
+			events,
+			checkpoints,
+		} = delayedFixture();
+		const sync = [];
+		storage.sync.mockImplementation(async () => {
+			sync.push([read().status, storage.setAlarm.mock.calls.length]);
+		});
+		await schedule();
+		expect(ns.get).toHaveBeenCalledWith(id);
+		expect(read()).toMatchObject({
+			status: "offline",
+			revision: 12,
+			lastAt: tick,
+		});
+		expect(container.running).toBe(false);
+		expect(sync).toEqual([
+			["computing12", 0],
+			["saved", 0],
+			["offline", 0],
+			["offline", 1],
+		]);
+		expect(storage.getAlarm).toHaveBeenCalled();
+		expect(await storage.getAlarm()).toBe(due);
+		restart();
+		await schedule();
+		expect(events()).toEqual(["RESERVE_12", "SAVE_12", "STOPPED_12"]);
+		expect(storage.setAlarm).toHaveBeenCalledOnce();
+		expect(await storage.getAlarm()).toBe(due);
+		expect(port.fetch).toHaveBeenCalledTimes(2);
+		await deliver();
+		expect(read()).toMatchObject({
+			status: "ended",
+			code: "MATCH",
+			revision: 13,
+		});
+		await deliver();
+		expect(events()).toEqual([
+			"RESERVE_12",
+			"SAVE_12",
+			"STOPPED_12",
+			"RESERVE_13",
+			"SAVE_13",
+			"STOPPED_13",
+		]);
+		expect(checkpoints().map((row) => row.revision)).toEqual([12, 13]);
+		expect(container.start).toHaveBeenCalledTimes(2);
+		expect(container.destroy).toHaveBeenCalledTimes(2);
+		expect(port.fetch).toHaveBeenCalledTimes(4);
+		expect(port.fetch.mock.calls[3][1].body).toBe(replies[12].snapshot);
+		expect(storage.setAlarm).toHaveBeenCalledOnce();
+		const traces = log.mock.calls.map(([text]) => JSON.parse(text));
+		expect(traces.filter((row) => row.event === "ARMED")).toEqual([
+			{ event: "ARMED", at: tick, due },
+		]);
+		expect(traces).toContainEqual(
+			expect.objectContaining({
+				event: "WAKE",
+				scheduledTime: due,
+				code: "ADMIT",
+			}),
+		);
+		expect(traces).toContainEqual(
+			expect.objectContaining({ event: "WAKE_RESULT", code: "MATCH" }),
+		);
+	});
+	it("uses the actual durable stop time, not the Cron tick, as the origin", async () => {
+		const { container, schedule, storage, deliver, read } = delayedFixture();
+		const destroy = container.destroy.getMockImplementation();
+		container.destroy.mockImplementationOnce(async () => {
+			vi.setSystemTime(tick + 75_000);
+			await destroy();
+		});
+		await schedule();
+		const scheduledTime = due + 75_000;
+		expect(await storage.getAlarm()).toBe(scheduledTime);
+		await deliver(scheduledTime + 59_999, { scheduledTime });
+		expect(read().status).toBe("ended");
+	});
+	it.each([
+		["wrong timestamp", due, { scheduledTime: due - 1 }],
+		["early", due - 1, {}],
+		["late", due + 60_000, {}],
+		["retry flag", due, { isRetry: true }],
+		["retry count", due, { retryCount: 1 }],
+	])("rejects %s without effects", async (_name, now, info) => {
+		const { schedule, deliver, read, events, storage, container, port } =
+			delayedFixture();
+		await schedule();
+		const before = read();
+		storage.sync.mockClear();
+		await deliver(now, info);
+		expect(read()).toEqual(before);
+		expect(events()).toHaveLength(3);
+		expect(storage.sync).not.toHaveBeenCalled();
+		expect(storage.setAlarm).toHaveBeenCalledOnce();
+		expect(storage.deleteAlarm).not.toHaveBeenCalled();
+		expect(container.start).toHaveBeenCalledOnce();
+		expect(container.destroy).toHaveBeenCalledOnce();
+		expect(port.fetch).toHaveBeenCalledTimes(2);
+	});
+	it.each(["disarmed", "different tick", "wrong mode", "old singleton"])(
+		"does not wake with %s",
+		async (reason) => {
+			const { ctx, env, schedule, deliver, read, storage, container, port } =
+				delayedFixture();
+			await schedule();
+			if (reason === "disarmed") delete env.PROBE_AT;
+			if (reason === "different tick") env.PROBE_AT = String(tick - 60_000);
+			if (reason === "wrong mode") delete env.PROBE_WAKE;
+			if (reason === "old singleton")
+				ctx.id.equals = (name) => name === singleton;
+			await deliver();
+			expect(read().status).toBe("offline");
+			expect(storage.setAlarm).toHaveBeenCalledOnce();
+			expect(container.start).toHaveBeenCalledOnce();
+			expect(port.fetch).toHaveBeenCalledTimes(2);
+		},
+	);
+	it.each(["set", "verification", "sync"])(
+		"fails closed on alarm %s failure, even after redelivery",
+		async (phase) => {
+			const { schedule, deliver, read, storage, container, port } =
+				delayedFixture();
+			if (phase === "set")
+				storage.setAlarm.mockRejectedValueOnce(Error("sensitive-detail"));
+			if (phase === "verification") storage.getAlarm.mockResolvedValue(null);
+			if (phase === "sync") {
+				let failed = false;
+				storage.sync.mockImplementation(async () => {
+					if (!failed && storage.setAlarm.mock.calls.length) {
+						failed = true;
+						throw Error("sensitive-detail");
+					}
+				});
+			}
+			await schedule();
+			expect(read()).toMatchObject({ status: "failed", revision: 12 });
+			await schedule();
+			await deliver();
+			expect(storage.setAlarm).toHaveBeenCalledOnce();
+			expect(container.start).toHaveBeenCalledOnce();
+			expect(port.fetch).toHaveBeenCalledTimes(2);
+		},
+	);
+	it("rejects corrupted offline bytes before RESERVE_13 and never retries", async () => {
+		const { db, schedule, deliver, events, read, storage, container, port } =
+			delayedFixture();
+		await schedule();
+		db.exec(
+			"UPDATE checkpoint SET snapshot=replace(snapshot,'P2.1k','P2.1x') WHERE revision=12",
+		);
+		await deliver();
+		await deliver();
+		expect(read()).toMatchObject({ status: "failed", revision: 12 });
+		expect(events()).not.toContain("RESERVE_13");
+		expect(storage.setAlarm).toHaveBeenCalledOnce();
+		expect(container.start).toHaveBeenCalledOnce();
+		expect(port.fetch).toHaveBeenCalledTimes(2);
+	});
+	it("does not start or POST if RESERVE_13 sync reaches due + 60 seconds", async () => {
+		const { schedule, deliver, read, events, storage, container, port } =
+			delayedFixture();
+		await schedule();
+		storage.sync.mockImplementation(async () => {
+			if (read().status === "computing13") vi.setSystemTime(due + 60_000);
+		});
+		await deliver(due + 59_999);
+		expect(events()).toContain("RESERVE_13");
+		expect(read()).toMatchObject({ status: "failed", revision: 12 });
+		expect(storage.setAlarm).toHaveBeenCalledOnce();
+		expect(container.start).toHaveBeenCalledOnce();
+		expect(port.fetch).toHaveBeenCalledTimes(2);
+	});
+	it("records LOST on valid delivery after interrupted computing13, without another POST", async () => {
+		const root = mkdtempSync(join(tmpdir(), "restore-alarm-"));
+		onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+		const file = join(root, "computing13");
+		const first = delayedFixture();
+		await first.schedule();
+		first.storage.sync.mockImplementation(async () => {
+			if (first.read().status === "computing13")
+				first.db.prepare("VACUUM INTO ?").run(file);
+		});
+		await first.deliver();
+		const cold = delayedFixture(file);
+		expect(cold.read().status).toBe("computing13");
+		// An invalid wake has no authority even to record a recovery veto.
+		await cold.deliver(due, { isRetry: true, retryCount: 1 });
+		await cold.deliver(due, { scheduledTime: due + 1 });
+		expect(cold.read().status).toBe("computing13");
+		expect(cold.storage.sync).not.toHaveBeenCalled();
+		expect(cold.container.destroy).not.toHaveBeenCalled();
+		await cold.deliver();
+		expect(cold.read()).toMatchObject({
+			status: "halted",
+			code: "LOST",
+			revision: 12,
+		});
+		await cold.deliver();
+		expect(cold.events()).toEqual([
+			"RESERVE_12",
+			"SAVE_12",
+			"STOPPED_12",
+			"RESERVE_13",
+			"RECOVER",
+		]);
+		expect(cold.storage.setAlarm).not.toHaveBeenCalled();
+		expect(cold.container.start).not.toHaveBeenCalled();
+		expect(cold.port.fetch).not.toHaveBeenCalled();
+	});
+});
