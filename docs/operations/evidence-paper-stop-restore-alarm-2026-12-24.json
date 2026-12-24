@@ -1,0 +1,174 @@
+{
+  "protocol": "P2.1k3",
+  "imageDigest": "sha256:da9ef6da0b6e52bd11f9283013bff24db1010ea5691ca04815766947318e9e41",
+  "deploymentCompletedAt": 1798136068133,
+  "target": 1798137420000,
+  "sqliteSHA256": "68e2016367e8a93f5731c0d5a17641cca1b57f7664f32c3765208bbb9be7818b",
+  "journal": [
+    {
+      "seq": 1,
+      "event": "RESERVE_12",
+      "at": 1798137471284,
+      "code": "RESERVED_12",
+      "revision": 0
+    },
+    {
+      "seq": 2,
+      "event": "SAVE_12",
+      "at": 1798137519543,
+      "code": "SAVED",
+      "revision": 12
+    },
+    {
+      "seq": 3,
+      "event": "STOPPED_12",
+      "at": 1798137520274,
+      "code": "OFFLINE",
+      "revision": 12
+    },
+    {
+      "seq": 4,
+      "event": "RESERVE_13",
+      "at": 1798137640365,
+      "code": "RESERVED_13",
+      "revision": 12
+    },
+    {
+      "seq": 5,
+      "event": "SAVE_13",
+      "at": 1798137646763,
+      "code": "RESTORED",
+      "revision": 13
+    },
+    {
+      "seq": 6,
+      "event": "STOPPED_13",
+      "at": 1798137647029,
+      "code": "MATCH",
+      "revision": 13
+    }
+  ],
+  "proofs": [
+    {
+      "scenario": "P2.1k",
+      "node": "v22.23.3",
+      "platform": "linux",
+      "arch": "x64",
+      "bootId": "9fc2b7c2-e51d-487d-b96e-602518b4d2e7",
+      "revision": 12,
+      "steps": 12,
+      "parent": null,
+      "snapshotHash": "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+      "snapshotBytes": 196039,
+      "positions": {
+        "BTC-USD": null,
+        "ETH-USD": null,
+        "SOL-USD": {
+          "side": "LONG",
+          "quantity": 5.183766069736804,
+          "enteredAt": 1798027200000,
+          "stop": 165.1895926307038
+        },
+        "XRP-USD": null
+      },
+      "fingerprint": "7284aa9686519a1b1a1d15b4c24b8e2f544b187153b2aabc019bd531a4f7c021",
+      "elapsedMs": 46808.556130000004
+    },
+    {
+      "scenario": "P2.1k",
+      "node": "v22.23.3",
+      "platform": "linux",
+      "arch": "x64",
+      "bootId": "d0d68e31-8e01-4f9c-8655-122534d914b5",
+      "revision": 13,
+      "steps": 1,
+      "parent": "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+      "snapshotHash": "ff88de28fca03d57ed9f670626ee474e3c389c5036a44b847bc27c76e1aa0c83",
+      "snapshotBytes": 195821,
+      "positions": {
+        "BTC-USD": null,
+        "ETH-USD": null,
+        "SOL-USD": null,
+        "XRP-USD": null
+      },
+      "fingerprint": "24f03e60c4e15c94cedec4932919617cfd925d2c4988b74f9383d10e7601a7f6",
+      "elapsedMs": 4985.10706
+    }
+  ],
+  "observations": [
+    {
+      "event": "TICK",
+      "scheduledTime": 1798137470000,
+      "now": 1798137470933,
+      "code": "ADMIT"
+    },
+    {
+      "event": "START_REQUESTED",
+      "at": 1798137471294
+    },
+    {
+      "event": "READY",
+      "at": 1798137472701
+    },
+    {
+      "event": "ARMED",
+      "due": 1798137640274,
+      "at": 1798137520310
+    },
+    {
+      "event": "WAKE",
+      "at": 1798137640365,
+      "scheduledTime": 1798137640274,
+      "code": "ADMIT"
+    },
+    {
+      "event": "PROTECTION",
+      "revision": 12,
+      "positions": {
+        "BTC-USD": null,
+        "ETH-USD": null,
+        "SOL-USD": {
+          "side": "LONG",
+          "quantity": 5.183766069736804,
+          "enteredAt": 1798027200000,
+          "stop": 165.1895926307038
+        },
+        "XRP-USD": null
+      }
+    },
+    {
+      "event": "START_REQUESTED",
+      "at": 1798137640378
+    },
+    {
+      "event": "READY",
+      "at": 1798137641745
+    },
+    {
+      "event": "PROTECTION",
+      "revision": 13,
+      "positions": {
+        "BTC-USD": null,
+        "ETH-USD": null,
+        "SOL-USD": null,
+        "XRP-USD": null
+      }
+    }
+  ],
+  "previousControlUnchanged": true,
+  "armedVersion": "80bd024b-45aa-4bf9-aa41-a320d2303c77",
+  "dormantVersion": "4acbbfb4-167f-46d4-b9ac-cb1fc20685f8",
+  "matchingSQLiteExports": 2,
+  "previousObjectsUnchanged": 3,
+  "closure": {
+    "targets": 0,
+    "bindings": [
+      "PROBE"
+    ],
+    "urls": 0,
+    "active": 0,
+    "starting": 0,
+    "scheduling": 0,
+    "otherWorkersUnchanged": 41
+  }
+}
