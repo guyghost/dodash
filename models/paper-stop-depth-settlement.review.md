@@ -1,0 +1,9 @@
+# Revue — Règlement de stops au prix du carnet et reprise sur bougie variable (2026-12-25)
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine.
+
+- Le [modèle](paper-stop-depth-settlement.md) réutilise la validation L2 et le premier contact de l’observateur. Il sépare le prix accessible sur la quantité complète du meilleur prix affiché. Une profondeur insuffisante ne peut pas être corrigée par le carnet suivant. En cas de trou, la reprise reste bloquée même si une sortie indépendante est démontrée.
+- Ordre causal : publication protégée, carnets, règlement, puis clôture. Le prix de la vente ne dépend pas de la bougie à venir. Une variation du dernier niveau consommé doit modifier les frais et le solde sans déplacer l’heure. Les positions non vendues restent soumises aux décisions natives de C.
+- La seule ancre fixe est la source synthétique vérifiée, pas la sortie. Le moteur doit dériver les poches vendues à partir de cette source et des événements détachés, et non accepter une correction de l’appelant. La simple recomposition d’une empreinte à partir d’un solde modifié ne constitue pas une preuve. La garde de reprise standard et les trois couples P2.1r restent inchangés.
+- Le redémarrage après règlement vérifie à la fois la décision et la comptabilité. Un état bloqué peut avoir le même solde qu’un état exploitable. Le journal des preuves doit donc être relu avant tout pas ; une relecture ne débite rien.
+- Périmètre volontairement limité : LONG, aucune limite active au départ, pas de changement UTC, carnet synthétique et deux pas. Une preuve locale ne qualifie ni l’origine d’un flux public, ni une exécution réelle, ni l’autonomie Cloudflare. P2.1s n’autorise pas de nouvelle collecte. L’activation distante et le dashboard nécessitent une autre revue.
