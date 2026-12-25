@@ -1,4 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -64,6 +70,33 @@ it("replays all five independent trials with one fill per protected entry and on
 				`INSERT INTO settlement_${table} SELECT * FROM settlement_${table}`,
 			),
 		).toThrow(/UNIQUE/);
+});
+
+it("opens an existing verified settlement read-only without exposing append or changing the source", () => {
+	expect(store.append(records.both)).toBe("APPLIED");
+	const before = readFileSync(path);
+	const source = openStopSettlement(path, { readOnly: true });
+	try {
+		expect(source.append).toBeUndefined();
+		expect(source.read("both")).toEqual(records.both);
+	} finally {
+		source.close();
+	}
+	expect(readFileSync(path).equals(before)).toBe(true);
+	sql.exec("DELETE FROM settlement_fill");
+	expect(() => openStopSettlement(path, { readOnly: true })).toThrow();
+});
+it("never creates a missing settlement or sidecars when opening read-only", () => {
+	const missing = `${path}.missing`;
+	expect(() => openStopSettlement(missing, { readOnly: true })).toThrow();
+	expect(existsSync(missing)).toBe(false);
+	const wal = `${path}.wal`;
+	const source = new DatabaseSync(wal);
+	source.exec("PRAGMA journal_mode=WAL;CREATE TABLE foreign_table(id TEXT)");
+	source.close();
+	expect(() => openStopSettlement(wal, { readOnly: true })).toThrow();
+	for (const suffix of ["-wal", "-shm", "-journal"])
+		expect(existsSync(wal + suffix)).toBe(false);
 });
 
 it("serializes competing connections with stale reads and never replaces an applied batch", () => {

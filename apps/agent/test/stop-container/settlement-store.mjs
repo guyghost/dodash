@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { closeSync, lstatSync, openSync } from "node:fs";
+import { closeSync, lstatSync, openSync, readSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual as same } from "node:util";
@@ -65,19 +65,33 @@ function verifyDirectory(db) {
 
 // Never create tables in a source or unrelated database. Reopening an existing
 // file is only valid for a complete journal with the original strict schema.
-function connect(file) {
+function connect(file, readOnly) {
 	check(typeof file === "string" && file.length > 0, "INVALID_PATH");
 	const path = resolve(file);
 	const stat = lstatSync(path, { throwIfNoEntry: false });
-	if (!stat) {
+	if (readOnly) {
+		check(stat?.isFile() && stat.nlink === 1, "INVALID_PATH");
+		// Even a read-only SQLite connection may create sidecars in WAL mode.
+		const fd = openSync(path, "r");
+		try {
+			const mode = Buffer.alloc(2);
+			check(
+				readSync(fd, mode, 0, 2, 18) === 2 && mode[0] === 1 && mode[1] === 1,
+				"INVALID_PATH",
+			);
+		} finally {
+			closeSync(fd);
+		}
+	}
+	if (!stat || readOnly) {
 		for (const suffix of ["-wal", "-shm", "-journal"])
 			check(
 				!lstatSync(path + suffix, { throwIfNoEntry: false }),
 				"DESTINATION_EXISTS",
 			);
-		closeSync(openSync(path, "wx", 0o600));
+		if (!stat) closeSync(openSync(path, "wx", 0o600));
 	} else check(stat.isFile() && stat.nlink === 1, "INVALID_PATH");
-	const db = new DatabaseSync(path);
+	const db = new DatabaseSync(path, { readOnly });
 	try {
 		db.exec(
 			"PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL",
@@ -196,15 +210,22 @@ function readBatch(db, id) {
 	return record;
 }
 
-export function openStopSettlement(path) {
-	const db = connect(path);
-	return {
+export function openStopSettlement(path, { readOnly = false } = {}) {
+	const db = connect(path, readOnly);
+	const reader = {
 		read(id) {
 			return transaction(db, false, () => {
 				verifyDirectory(db);
 				return readBatch(db, id);
 			});
 		},
+		close() {
+			db.close();
+		},
+	};
+	if (readOnly) return reader;
+	return {
+		...reader,
 		append(input) {
 			return transaction(db, true, () => {
 				verifyDirectory(db);
@@ -245,9 +266,6 @@ export function openStopSettlement(path) {
 				);
 				return "APPLIED";
 			});
-		},
-		close() {
-			db.close();
 		},
 	};
 }
