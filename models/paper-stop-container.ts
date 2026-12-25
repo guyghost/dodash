@@ -17,7 +17,7 @@ export function resolveContainerTick(
 }
 
 export function resolveContainerDayTick(
-	day: 23 | 24,
+	day: 23 | 24 | 25,
 	configured: unknown,
 	scheduledTime: number,
 	now: number,
@@ -28,7 +28,7 @@ export function resolveContainerDayTick(
 	const at = Number(configured);
 	if (
 		at % 60000 !== 0 ||
-		(day !== 23 && day !== 24) ||
+		(day !== 23 && day !== 24 && day !== 25) ||
 		at < Date.UTC(2026, 11, day) ||
 		at >= Date.UTC(2026, 11, day + 1)
 	)

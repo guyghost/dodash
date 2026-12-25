@@ -19,8 +19,22 @@ export function resolveRestoreWake(
 	alarmInfo: unknown,
 	now: number,
 ) {
+	return resolveRestoreDayWake(24, configured, state, alarmInfo, now);
+}
+
+export function resolveRestoreDayWake(
+	day: 24 | 25,
+	configured: unknown,
+	state: PaperStopRestoreState,
+	alarmInfo: unknown,
+	now: number,
+) {
 	const at = typeof configured === "string" ? Number(configured) : NaN;
-	if (resolveRestoreTick(configured, at, at) !== "ADMIT") return "DISARMED";
+	if (
+		(day !== 24 && day !== 25) ||
+		resolveContainerDayTick(day, configured, at, at) !== "ADMIT"
+	)
+		return "DISARMED";
 	const stoppedAt = state?.lastAt;
 	if (
 		state?.status !== "offline" ||

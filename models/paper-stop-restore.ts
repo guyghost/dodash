@@ -23,15 +23,13 @@ const flat = Object.freeze({
 	"SOL-USD": null,
 	"XRP-USD": null,
 });
-const protectedSol = Object.freeze({
-	...flat,
-	"SOL-USD": Object.freeze({
-		side: "LONG",
-		quantity: 5.183766069736804,
-		enteredAt: Date.UTC(2026, 11, 23, 12),
-		stop: 165.1895926307038,
-	} as const),
-});
+export const STOP_RESTORE_SOL = Object.freeze({
+	side: "LONG",
+	quantity: 5.183766069736804,
+	enteredAt: Date.UTC(2026, 11, 23, 12),
+	stop: 165.1895926307038,
+} as const);
+const protectedSol = Object.freeze({ ...flat, "SOL-USD": STOP_RESTORE_SOL });
 const fingerprints = {
 	12: "7284aa9686519a1b1a1d15b4c24b8e2f544b187153b2aabc019bd531a4f7c021",
 	13: "24f03e60c4e15c94cedec4932919617cfd925d2c4988b74f9383d10e7601a7f6",

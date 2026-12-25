@@ -859,6 +859,7 @@ export * from "./paper-stop-restore-wake.js";
 export * from "./paper-stop-restore.machine.js";
 export * from "./paper-stop-restore.types.js";
 export * from "./paper-stop-interlock.js";
+export * from "./paper-stop-interlock-cloud.js";
 export * from "./paper-stop-interlock.machine.js";
 export * from "./paper-stop-interlock.types.js";
 export { validateMarketGrid } from "./paper-abc-market-grid.js";
