@@ -1,0 +1,102 @@
+{
+  "runs": [
+    {
+      "protocol": "P2.1l",
+      "node": "v22.23.3",
+      "snapshots": [
+        "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+        "ff88de28fca03d57ed9f670626ee474e3c389c5036a44b847bc27c76e1aa0c83"
+      ],
+      "computeMs": 2465.2685,
+      "scenarios": [
+        {
+          "id": "crossing",
+          "bid": 165,
+          "bookStartMs": 5.239708,
+          "bookCommittedByMs": 8.622333,
+          "withinCompute": true,
+          "deliveryMs": 2481.546667,
+          "result": "IGNORED",
+          "seq": 3,
+          "status": "closed",
+          "exit": {
+            "side": "LONG",
+            "quantity": 5.183766069736804,
+            "stop": 165.1895926307038,
+            "enteredAt": 1798027200000,
+            "productId": "SOL-USD",
+            "revision": 12,
+            "generation": 1,
+            "slotAt": 1798027500000,
+            "bookAt": 1798027500005,
+            "receivedAt": 1798027500030,
+            "vwap": 165
+          }
+        },
+        {
+          "id": "control",
+          "bid": 166,
+          "bookStartMs": 10.685875,
+          "bookCommittedByMs": 12.145833,
+          "withinCompute": true,
+          "deliveryMs": 2487.581667,
+          "result": "APPLIED",
+          "seq": 4,
+          "status": "flat",
+          "exit": null
+        }
+      ]
+    },
+    {
+      "protocol": "P2.1l",
+      "node": "v22.23.3",
+      "snapshots": [
+        "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+        "ff88de28fca03d57ed9f670626ee474e3c389c5036a44b847bc27c76e1aa0c83"
+      ],
+      "computeMs": 1562.627083,
+      "scenarios": [
+        {
+          "id": "crossing",
+          "bid": 165,
+          "bookStartMs": 4.560375,
+          "bookCommittedByMs": 8.064208,
+          "withinCompute": true,
+          "deliveryMs": 1569.7085,
+          "result": "IGNORED",
+          "seq": 3,
+          "status": "closed",
+          "exit": {
+            "side": "LONG",
+            "quantity": 5.183766069736804,
+            "stop": 165.1895926307038,
+            "enteredAt": 1798027200000,
+            "productId": "SOL-USD",
+            "revision": 12,
+            "generation": 1,
+            "slotAt": 1798027500000,
+            "bookAt": 1798027500005,
+            "receivedAt": 1798027500030,
+            "vwap": 165
+          }
+        },
+        {
+          "id": "control",
+          "bid": 166,
+          "bookStartMs": 9.60875,
+          "bookCommittedByMs": 10.913292,
+          "withinCompute": true,
+          "deliveryMs": 1573.471375,
+          "result": "APPLIED",
+          "seq": 4,
+          "status": "flat",
+          "exit": null
+        }
+      ]
+    }
+  ],
+  "sqliteSha256": [
+    "763ea6fc4a837c0d8245fe53783e2205e98a9129c605480290890d206b756794",
+    "763ea6fc4a837c0d8245fe53783e2205e98a9129c605480290890d206b756794"
+  ]
+}
