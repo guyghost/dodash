@@ -47,6 +47,14 @@ export function resolveRestoreDayWake(
 			.status !== "offline"
 	)
 		return "INVALID_STATE";
+	return resolveRestoreAlarm(stoppedAt, alarmInfo, now);
+}
+
+export function resolveRestoreAlarm(
+	stoppedAt: number,
+	alarmInfo: unknown,
+	now: number,
+) {
 	const due = stoppedAt + RESTORE_DELAY_MS;
 	if (
 		!alarmInfo ||

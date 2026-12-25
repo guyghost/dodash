@@ -35,6 +35,14 @@ const fingerprints = {
 	13: "24f03e60c4e15c94cedec4932919617cfd925d2c4988b74f9383d10e7601a7f6",
 };
 const limit = 300_000;
+export function isRestoreBootId(value: unknown): value is string {
+	return (
+		typeof value === "string" &&
+		/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+			value,
+		)
+	);
+}
 function exact(
 	value: unknown,
 	keys: readonly string[],
@@ -85,10 +93,7 @@ function proof(
 		input.steps !== steps ||
 		input.parent !== parent ||
 		input.fingerprint !== fingerprint ||
-		typeof bootId !== "string" ||
-		!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
-			bootId,
-		) ||
+		!isRestoreBootId(bootId) ||
 		bootId === prior?.bootId ||
 		typeof elapsedMs !== "number" ||
 		!Number.isFinite(elapsedMs) ||
