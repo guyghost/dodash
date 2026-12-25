@@ -23,14 +23,23 @@ export default defineConfig(({ mode }) => {
 		maxInstances: 1,
 		ssh: { enabled: false },
 	});
+	const reconcile = mode === "reconcile";
 	const interlock = mode === "interlock";
 	const delayed = interlock || mode === "restore-wake";
-	const day = interlock ? 25 : delayed ? 24 : 23;
+
 	const restore = delayed || mode === "restore" || mode === "restore-dormant";
 	if (restore && !reference.includes("@sha256:")) throw Error("PIN_REQUIRED");
-	const armed = delayed || mode === "parity" || mode === "restore";
+	if (reconcile && !reference.includes("@sha256:")) throw Error("PIN_REQUIRED");
+	const armed = reconcile || delayed || mode === "parity" || mode === "restore";
 	const stamp = process.env.STOP_PROBE_AT;
 	const date = new Date(Number(stamp));
+	const day = reconcile
+		? date.getUTCDate()
+		: interlock
+			? 25
+			: delayed
+				? 24
+				: 23;
 	if (
 		armed &&
 		(!stamp ||
@@ -38,13 +47,18 @@ export default defineConfig(({ mode }) => {
 			Number(stamp) % 60000 !== 0 ||
 			date.getUTCFullYear() !== 2026 ||
 			date.getUTCMonth() !== 11 ||
+			(reconcile && day !== 25 && day !== 26) ||
 			date.getUTCDate() !== day)
 	)
 		throw Error("INVALID_PROBE_TIME");
 	return {
 		worker: {
 			name,
-			entrypoint: restore ? "restore-worker.ts" : "worker.ts",
+			entrypoint: reconcile
+				? "reconcile-worker.ts"
+				: restore
+					? "restore-worker.ts"
+					: "worker.ts",
 			compatibilityDate: "2026-12-22",
 			compatibilityFlags: ["nodejs_compat"],
 			workersDev: false,
