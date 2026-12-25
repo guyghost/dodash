@@ -14,7 +14,8 @@ import { loadShadowEngine } from "../../scripts/paper-stop-shadow-book.mjs";
 const { products, intervalMs, arms } = ABC_PROTOCOL;
 
 // Keep the raw collector history and the incremental connector in sync.
-function flatStep(state) {
+export function syntheticStopStep(state) {
+	const revision = state.revision + 1;
 	const close = state.book.closeAt + intervalMs;
 	const rows = state.history.map((history) => {
 		const last = history.at(-1);
@@ -26,12 +27,18 @@ function flatStep(state) {
 				T: close - 1,
 				o: last.c,
 				h: last.c,
-				l: last.c,
+				l:
+					revision === 15 && (last.s === "ETH" || last.s === "XRP")
+						? String(Number(last.c) * 0.999)
+						: last.c,
 			},
 		];
 	});
-	// The same +60 s observation time as the collector, two slots after revision 12.
-	const window = decodePublicPilot(state.start + 2 * intervalMs, rows);
+	// The same +60 s observation time as the collector, relative to revision 12.
+	const window = decodePublicPilot(
+		state.start + (revision - 12) * intervalMs,
+		rows,
+	);
 	if (typeof window === "string") throw Error("INVALID_GRID");
 	const batch = continuousBatch(
 		window.series.map(({ productId, candles }) => ({
@@ -39,7 +46,11 @@ function flatStep(state) {
 			candles: candles.slice(-2),
 		})),
 	);
-	const grid = { products, firstClose: close - 13 * intervalMs, endAt: close };
+	const grid = {
+		products,
+		firstClose: close - (revision - 1) * intervalMs,
+		endAt: close,
+	};
 	if (validateMarketGrid(grid, batch, close, state.last) !== "BATCH_READY")
 		throw Error("INVALID_GRID");
 	return { batch, history: rows.map((series) => series.slice(1)) };
@@ -57,7 +68,7 @@ export async function advanceReconciliation(id, snapshot) {
 	)
 		throw Error("INVALID_SNAPSHOT");
 	const state = JSON.parse(snapshot);
-	const { batch, history } = flatStep(state);
+	const { batch, history } = syntheticStopStep(state);
 	// The shadow loader resolves the TypeScript graph before the second import.
 	const { stepPaperAbcBook, enduranceIndicators } = await loadShadowEngine();
 	const step =

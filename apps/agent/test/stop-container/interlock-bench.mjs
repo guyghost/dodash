@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { fork } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -8,6 +7,7 @@ import { STOP_RESTORE_SNAPSHOTS } from "@dodash/models";
 import { computeRestoreStep } from "../../scripts/paper-stop-collector-engine.mjs";
 import { syntheticCollectorResponses } from "../../scripts/paper-stop-collector-fixture.mjs";
 import { openInterlock } from "./interlock-store.mjs";
+import { runStopChild } from "./stop-child.mjs";
 
 const clock = () => process.hrtime.bigint();
 const productId = "SOL-USD";
@@ -31,36 +31,6 @@ function verify(step, revision) {
 		closeAt: book.closeAt,
 		position: step.positions[productId],
 	};
-}
-
-// IPC orders STARTED before DONE. Never report the delivery barrier as compute time.
-function incremental(snapshot, onStarted) {
-	return new Promise((resolve, reject) => {
-		const child = fork(new URL("./interlock-child.mjs", import.meta.url), [], {
-			execArgv: [],
-			timeout: 110000,
-		});
-		let start, done;
-		child.once("error", reject);
-		child.on("message", (message) => {
-			try {
-				if (message.type === "STARTED" && start === undefined) {
-					start = BigInt(message.start);
-					onStarted();
-				} else if (message.type === "DONE" && start !== undefined && !done) {
-					done = { start, end: BigInt(message.end), result: message.result };
-				} else throw Error("INVALID_MESSAGE");
-			} catch (error) {
-				child.kill();
-				reject(error);
-			}
-		});
-		child.once("close", (code) => {
-			if (code === 0 && done && done.end > start) resolve(done);
-			else reject(Error("CHILD_FAILED"));
-		});
-		child.send(snapshot);
-	});
 }
 
 function sample(slotAt, bid) {
@@ -116,20 +86,24 @@ export async function runInterlockBench(directory) {
 		return { id, call, seq, token: state.token };
 	});
 	const marks = [];
-	const { start, end, result } = await incremental(base.snapshot, () => {
-		for (const { id, call, seq } of runs) {
-			const crossed = id === "crossing";
-			const bid = Math.floor(first.position.stop) + (crossed ? 0 : 1);
-			const frame = sample(slotAt, bid);
-			const before = clock();
-			const write = call((db) => db.append(seq, frame));
-			const after = clock();
-			assert.equal(write.state.status, crossed ? "closed" : "computing");
-			assert.equal(write.state.relay.fast.samples, 1);
-			assert.equal(call((db) => db.append(seq, frame)).code, "DUPLICATE");
-			marks.push({ before, after, bid });
-		}
-	});
+	const { start, end, result } = await runStopChild(
+		new URL("./interlock-child.mjs", import.meta.url),
+		base.snapshot,
+		() => {
+			for (const { id, call, seq } of runs) {
+				const crossed = id === "crossing";
+				const bid = Math.floor(first.position.stop) + (crossed ? 0 : 1);
+				const frame = sample(slotAt, bid);
+				const before = clock();
+				const write = call((db) => db.append(seq, frame));
+				const after = clock();
+				assert.equal(write.state.status, crossed ? "closed" : "computing");
+				assert.equal(write.state.relay.fast.samples, 1);
+				assert.equal(call((db) => db.append(seq, frame)).code, "DUPLICATE");
+				marks.push({ before, after, bid });
+			}
+		},
+	);
 	const second = verify(result, 13);
 	assert.equal(second.position, null);
 	assert.equal(second.closeAt, slotAt);
