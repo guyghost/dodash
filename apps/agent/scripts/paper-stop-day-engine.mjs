@@ -106,13 +106,33 @@ export async function* daySteps(previous = null, limit = grid.count) {
 	)
 		throw Error("INVALID_CONNECTOR");
 	const { stepPaperAbcBook } = await loadShadowEngine();
+	for await (const inputs of dayIndicatorInputs(
+		batches.slice(cursor, limit),
+		cursor,
+		previous?.candles,
+	)) {
+		const step = await applyDayInputs(
+			stepPaperAbcBook,
+			previous,
+			batches[cursor],
+			inputs,
+		);
+		cursor = step.book.revision;
+		previous = step.book;
+		yield step;
+	}
+}
+// Parallelise independent market windows only. No account data enters Tau.
+export async function* dayIndicatorInputs(batches, start, candles) {
+	let cursor = start;
+	let history = candles;
+	const limit = start + batches.length;
 	const pool = [];
 	try {
 		while (cursor < limit) {
 			const jobs = [];
-			let history = previous?.candles;
 			for (let i = cursor; i < Math.min(cursor + 4, limit); i++) {
-				const batch = batches[i];
+				const batch = batches[i - start];
 				const index = i - cursor;
 				pool[index] ??= new Worker(new URL(import.meta.url), {
 					workerData: "DAY_TAU",
@@ -129,15 +149,8 @@ export async function* daySteps(previous = null, limit = grid.count) {
 				);
 			}
 			for (const inputs of await Promise.all(jobs)) {
-				const step = await applyDayInputs(
-					stepPaperAbcBook,
-					previous,
-					batches[cursor],
-					inputs,
-				);
-				cursor = step.book.revision;
-				previous = step.book;
-				yield step;
+				cursor++;
+				yield inputs;
 			}
 		}
 	} finally {
