@@ -23,7 +23,7 @@
     "verify:formal": "node --test scripts/verify-formal.test.mjs && node scripts/verify-formal.mjs",
     "verify:local": "npm run lint && npm run scan:secrets && npm run check && npm test && npm run coverage && npm run build && npm --prefix apps/dashboard run test:sites",
     "verify:commit": "npm run check",
-    "verify:push": "pnpm audit --audit-level=high && pnpm lint && pnpm scan:secrets && pnpm check && pnpm test && pnpm coverage && pnpm build && pnpm --filter @dodash/dashboard test:sites"
+    "verify:push": "pnpm audit --audit-level=high && pnpm lint && pnpm scan:secrets && pnpm check && pnpm test --concurrency=1 && pnpm coverage --concurrency=1 && pnpm build && pnpm --filter @dodash/dashboard test:sites"
   },
   "simple-git-hooks": {
     "pre-commit": "npm run verify:commit",
