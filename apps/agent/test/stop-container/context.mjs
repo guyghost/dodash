@@ -31,11 +31,17 @@ async function bundle(options) {
 // Keep the worker's import.meta.url separate from the HTTP entrypoint: the
 // worker starts the economic module again and must never start a second server.
 export function bundleEngine(restore = false) {
+	const reconciliation =
+		restore === "reconcile"
+			? `
+ export {advanceReconciliation} from './reconcile-step.mjs';
+ export {settleReconciliation} from './reconcile-settlement.mjs';`
+			: "";
 	return bundle({
 		stdin: {
 			resolveDir: dir,
 			contents: `export {${restore ? "computeRestoreStep" : "createCollectorEngine"}} from '../../scripts/paper-stop-collector-engine.mjs';
- export {syntheticCollectorResponses} from '../../scripts/paper-stop-collector-fixture.mjs';`,
+ export {syntheticCollectorResponses} from '../../scripts/paper-stop-collector-fixture.mjs';${reconciliation}`,
 		},
 		banner: {
 			js: `import {createRequire} from 'node:module';const require=createRequire(import.meta.url);`,
@@ -64,21 +70,28 @@ export function bundleEngine(restore = false) {
 }
 
 function bundleProbe(restore) {
+	const reconcile = restore === "reconcile";
+	const allowed = [
+		"../../scripts/paper-stop-collector-engine.mjs",
+		"../../scripts/paper-stop-collector-fixture.mjs",
+	];
+	if (reconcile)
+		allowed.push("./reconcile-settlement.mjs", "./reconcile-step.mjs");
 	return bundle({
-		entryPoints: [restore ? "restore.mjs" : "probe.mjs"],
+		entryPoints: [
+			reconcile
+				? "reconcile-server.mjs"
+				: restore
+					? "restore.mjs"
+					: "probe.mjs",
+		],
 		plugins: [
 			{
 				name: "probe-imports",
 				setup(b) {
 					b.onResolve({ filter: /.*/ }, ({ path, kind }) => {
 						if (kind === "entry-point" || isBuiltin(path)) return;
-						if (
-							![
-								"../../scripts/paper-stop-collector-engine.mjs",
-								"../../scripts/paper-stop-collector-fixture.mjs",
-							].includes(path)
-						)
-							throw Error("UNEXPECTED_PROBE_IMPORT");
+						if (!allowed.includes(path)) throw Error("UNEXPECTED_PROBE_IMPORT");
 						return { path: "./engine.mjs", external: true };
 					});
 				},
@@ -110,7 +123,10 @@ if (
 	process.argv[1] &&
 	pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
-	const restore = process.argv.length === 4 && process.argv[3] === "--restore";
+	const restore =
+		process.argv.length === 4 && process.argv[3] === "--reconcile"
+			? "reconcile"
+			: process.argv.length === 4 && process.argv[3] === "--restore";
 	if (!restore && process.argv.length !== 3)
 		throw Error("NEW_DIRECTORY_REQUIRED");
 	await createImageContext(process.argv[2], restore);

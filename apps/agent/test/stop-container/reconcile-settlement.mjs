@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { createOrderIntent } from "@dodash/domain";
 import {
 	initialStopInterlock,
@@ -117,7 +118,7 @@ function sell(p, exit) {
 		equity: cash,
 	};
 }
-export function settleReconciliation(id, raw12, raw13) {
+export function settleReconciliation(id, raw12, raw13, ...observed) {
 	check(id === "crossing" || id === "control");
 	const source = read(raw12, 12).book,
 		market = read(raw13, 13);
@@ -133,7 +134,10 @@ export function settleReconciliation(id, raw12, raw13) {
 		initialStopInterlock(),
 	);
 	check(projection.status === (id === "crossing" ? "closed" : "flat"));
-	const { exit } = projection;
+	// Only the historical three-argument rehearsal derives its own exit. The
+	// cloud caller must supply the actual journal value, even for the null control.
+	const exit = observed.length === 0 ? projection.exit : observed[0];
+	check(observed.length <= 1 && isDeepStrictEqual(exit, projection.exit));
 	const broker = exit ? sell(original, exit) : null;
 	let snapshot = raw13;
 	if (broker) {

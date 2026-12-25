@@ -8,6 +8,52 @@ import { expect, it } from "vitest";
 const run = promisify(execFile);
 const generator = join(import.meta.dirname, "context.mjs");
 
+it("V2: detached reconciliation authenticates the observed exit and resumes both branches", async () => {
+	const root = await mkdtemp(join(tmpdir(), "reconcile-context-"));
+	const context = join(root, "image");
+	try {
+		await run(process.execPath, [generator, context, "--reconcile"]);
+		expect((await readdir(context)).sort()).toEqual([
+			"Dockerfile",
+			"engine.mjs",
+			"probe.mjs",
+		]);
+		await run(process.execPath, ["--check", "probe.mjs"], {
+			cwd: context,
+			env: {},
+		});
+		const source = `
+ import assert from 'node:assert/strict';
+ import {createHash} from 'node:crypto';
+ import {computeRestoreStep,syntheticCollectorResponses,settleReconciliation,advanceReconciliation} from './image/engine.mjs';
+ const inputs=n=>syntheticCollectorResponses(n,Date.UTC(2026,11,23,12,1));
+ const {snapshot:a}=await computeRestoreStep(12,null,inputs(12));
+ const {snapshot:b}=await computeRestoreStep(13,a,inputs(13));
+ const hashes={};
+ for (const id of ['control','crossing']) {
+ const reference=settleReconciliation(id,a,b);
+ const exit=structuredClone(reference.event.exit);
+ for(const invalid of [undefined,{...exit,vwap:164},{...exit,extra:true}])
+ assert.throws(()=>settleReconciliation(id,a,b,invalid),/INVALID_SETTLEMENT/);
+ const result=settleReconciliation(id,a,b,exit);
+ assert.equal(result.event.exit,exit);
+ assert.deepEqual(result,reference);
+ hashes[id]=createHash('sha256').update(await advanceReconciliation(id,result.snapshot)).digest('hex');
+ }
+ console.log(JSON.stringify(hashes));`;
+		await writeFile(join(root, "check.mjs"), source);
+		const { stdout } = await run(process.execPath, ["check.mjs"], {
+			cwd: root,
+			env: {},
+			timeout: 220000,
+		});
+		const { STOP_RESUMED_HASH } = await import("@dodash/models");
+		expect(JSON.parse(stdout)).toEqual(STOP_RESUMED_HASH);
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+}, 230000);
+
 it("V2: builds only allowlisted files, refuses reused contexts, runs the detached Node worker through --once", async () => {
 	const root = await mkdtemp(join(tmpdir(), "stop-context-"));
 	const context = join(root, "image");
