@@ -1,0 +1,193 @@
+{
+  "protocol": "P2.1q",
+  "node": "22.23.3",
+  "repetitions": 2,
+  "sourceSha256": "98ce5279058556a1a4b0d62743dcf4965e95a217692b2f4895ffb8cdd899409a",
+  "sqliteSha256": "8a8961d9e9117accc1cd34fd4481428390386a455081492d7f8b922c99e5480d",
+  "scenarios": {
+    "control": {
+      "status": "ended",
+      "code": "ENDED",
+      "totals": {
+        "cash": 38539.379864060735,
+        "equity": 39993.99052506203,
+        "realizedPnl": -5.8640138718725,
+        "fees": 0.7447125233961877,
+        "dailyPnl": -6.00947493797139,
+        "exposure": 1454.6106610012926
+      },
+      "fills": [],
+      "risk": {
+        "exposure": 1454.6106610012926,
+        "dailyPnl": -6.00947493797139,
+        "under": true,
+        "over": false,
+        "loss": false
+      },
+      "hash": "8d2e79a0e59b45dc13725b8aa0fbceb0bc3d3767a4bb9ed15b868c3371676c2f"
+    },
+    "eth": {
+      "status": "ended",
+      "code": "ENDED",
+      "totals": {
+        "cash": 39260.616528420636,
+        "equity": 39987.92185892128,
+        "realizedPnl": -12.005410545670443,
+        "fees": 1.1777143230919442,
+        "dailyPnl": -12.078141078720364,
+        "exposure": 727.3053305006463
+      },
+      "fills": [
+        {
+          "productId": "ETH-USD",
+          "side": "SELL",
+          "quantity": 0.30463050492173666,
+          "price": 2369,
+          "fee": 0.4330017996957565,
+          "executedAt": 1798028400030
+        }
+      ],
+      "risk": {
+        "exposure": 727.3053305006463,
+        "dailyPnl": -12.078141078720364,
+        "under": true,
+        "over": false,
+        "loss": false
+      },
+      "hash": "ecba71fb67a4f6071b900dc1e92d6bc8d4c463fd5066cdf6611e326708b04fa6"
+    },
+    "xrp": {
+      "status": "ended",
+      "code": "ENDED",
+      "totals": {
+        "cash": 39260.46795793004,
+        "equity": 39987.77328843069,
+        "realizedPnl": -12.153981036260358,
+        "fees": 1.177625127280103,
+        "dailyPnl": -12.226711569310282,
+        "exposure": 727.3053305006463
+      },
+      "fills": [
+        {
+          "productId": "XRP-USD",
+          "side": "SELL",
+          "quantity": 311.94163703985834,
+          "price": 2.313,
+          "fee": 0.4329126038839154,
+          "executedAt": 1798028400040
+        }
+      ],
+      "risk": {
+        "exposure": 727.3053305006463,
+        "dailyPnl": -12.226711569310282,
+        "under": true,
+        "over": false,
+        "loss": false
+      },
+      "hash": "3fcb31896d4035d824c860e4ee8ee85f78ea69180b916b4abc2abe4845d9129d"
+    },
+    "both": {
+      "status": "ended",
+      "code": "ENDED",
+      "totals": {
+        "cash": 39981.704622289944,
+        "equity": 39981.704622289944,
+        "realizedPnl": -18.2953777100583,
+        "fees": 1.6106269269758595,
+        "dailyPnl": -18.295377710059256,
+        "exposure": 0
+      },
+      "fills": [
+        {
+          "productId": "ETH-USD",
+          "side": "SELL",
+          "quantity": 0.30463050492173666,
+          "price": 2369,
+          "fee": 0.4330017996957565,
+          "executedAt": 1798028400030
+        },
+        {
+          "productId": "XRP-USD",
+          "side": "SELL",
+          "quantity": 311.94163703985834,
+          "price": 2.313,
+          "fee": 0.4329126038839154,
+          "executedAt": 1798028400040
+        }
+      ],
+      "risk": {
+        "exposure": 0,
+        "dailyPnl": -18.295377710059256,
+        "under": true,
+        "over": false,
+        "loss": false
+      },
+      "hash": "6c68bd6e90400c3cae1a3412253b81569fd89d4b03f3b946758f007ec9ef3e22"
+    },
+    "shallow": {
+      "status": "halted",
+      "code": "INSUFFICIENT_DEPTH",
+      "totals": {
+        "cash": 39260.46795793004,
+        "equity": 39987.77328843069,
+        "realizedPnl": -12.153981036260358,
+        "fees": 1.177625127280103,
+        "dailyPnl": -12.226711569310282,
+        "exposure": 727.3053305006463
+      },
+      "fills": [
+        {
+          "productId": "XRP-USD",
+          "side": "SELL",
+          "quantity": 311.94163703985834,
+          "price": 2.313,
+          "fee": 0.4329126038839154,
+          "executedAt": 1798028400040
+        }
+      ],
+      "risk": {
+        "exposure": 727.3053305006463,
+        "dailyPnl": -12.226711569310282,
+        "under": false,
+        "over": false,
+        "loss": false
+      },
+      "hash": "3fcb31896d4035d824c860e4ee8ee85f78ea69180b916b4abc2abe4845d9129d"
+    }
+  },
+  "variants": {
+    "PRIOR_STOP": {
+      "decision": "CANCEL",
+      "reserved": 0,
+      "released": 23.875
+    },
+    "RETAINED": {
+      "decision": "RETAIN",
+      "reserved": 800,
+      "headroom": {
+        "proposal": 18145.389338998706,
+        "free": true,
+        "held": false
+      },
+      "risk": {
+        "exposure": 800,
+        "dailyPnl": -18.295377710059256,
+        "under": true,
+        "over": false,
+        "loss": false
+      }
+    },
+    "AMBIGUOUS": {
+      "decision": "BLOCK",
+      "reserved": 23.875
+    },
+    "FILLED": {
+      "decision": "BLOCK",
+      "reserved": 23.875
+    },
+    "EXPIRED": {
+      "decision": "BLOCK",
+      "reserved": 23.875
+    }
+  }
+}
