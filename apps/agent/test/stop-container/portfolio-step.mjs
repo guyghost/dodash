@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { ABC_PROTOCOL, STOP_RESUMED_HASH } from "@dodash/models";
+import {
+	ABC_PROTOCOL,
+	STOP_RESUMED_HASH,
+	STOP_SETTLEMENT_HASH,
+} from "@dodash/models";
 import { applyDayInputs } from "../../scripts/paper-stop-day-inputs.mjs";
 import { loadShadowEngine } from "../../scripts/paper-stop-shadow-book.mjs";
 import { snapshotDigest } from "./reconcile-settlement.mjs";
@@ -8,8 +12,7 @@ import { syntheticStopStep } from "./reconcile-step.mjs";
 // Full raw snapshots, not hashes of a user-supplied projection.
 const hashes = Object.freeze({
 	14: STOP_RESUMED_HASH.crossing,
-	15: "5e1c0e289fa2aed03e2be2cb4c00a9b36e092103170ae16b5a1a87f1de751af3",
-	16: "8d2e79a0e59b45dc13725b8aa0fbceb0bc3d3767a4bb9ed15b868c3371676c2f",
+	...STOP_SETTLEMENT_HASH,
 });
 export function portfolioProof(raw, revision) {
 	if (

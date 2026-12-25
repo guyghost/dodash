@@ -23,7 +23,7 @@ function source(path) {
 		db.close();
 	}
 }
-function observe(productId, slotAt, hit, shallow) {
+export function observe(productId, slotAt, hit, shallow) {
 	const isEth = productId === eth;
 	const bid = isEth ? (hit ? 2369 : 2370) : hit ? 2.313 : 2.315;
 	const level = (px) => [
