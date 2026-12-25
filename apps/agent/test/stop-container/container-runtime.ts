@@ -26,7 +26,7 @@ export async function runContainer(
 	container: Container,
 	signal: AbortSignal,
 	request?: {
-		revision: 12 | 13;
+		revision: 12 | 13 | 14;
 		body: string | undefined;
 		trace: RestoreTrace;
 		trial?:

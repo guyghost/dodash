@@ -38,7 +38,7 @@ function verify(proof: Proof, index: 0 | 3) {
 function project(
 	sql: SqlStorage,
 	id: (typeof runs)[number],
-	prefix: 0 | 2 | 3,
+	prefix: 0 | 2 | 3 | 4,
 ) {
 	const rows = sql
 		.exec<{ seq: number; event: string; state: string }>(
@@ -114,6 +114,32 @@ function project(
 	} finally {
 		actor.stop();
 	}
+}
+
+// Recheck both complete journals, including the ignored late RESULT. Return the
+// recorded exit itself, not the projection used as the independent oracle.
+export function readInterlockExit(sql: SqlStorage) {
+	const timing = sql
+		.exec<{
+			post: number;
+			begin: number;
+			sync: number;
+			headers: number;
+			code: string;
+		}>("SELECT post,begin,sync,headers,code FROM interlock_trial WHERE id=1")
+		.one();
+	const crossing = project(sql, "crossing", 3),
+		control = project(sql, "control", 4);
+	check(
+		timing.code === "MATCH" &&
+			resolveInterlockTrial({ ...timing, crossing, control }) === "MATCH",
+	);
+	const row = sql
+		.exec<{ exit: string }>(
+			"SELECT exit FROM interlock_exit WHERE runId='crossing'",
+		)
+		.one();
+	return JSON.parse(row.exit) as StopInterlockExit;
 }
 
 export function createInterlockTrial(

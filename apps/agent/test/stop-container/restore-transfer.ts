@@ -25,7 +25,7 @@ type Phase =
 const limit = 2 * 1024 * 1024;
 // Never copy an error, header string, snapshot, or transaction payload to telemetry.
 export class RestoreTrace {
-	revision: 12 | 13 = 12;
+	revision: 12 | 13 | 14 = 12;
 	private phase: Phase = "REPLAY";
 	private failed = false;
 	mark(phase: Phase, details: { bytes?: number; status?: number } = {}) {
