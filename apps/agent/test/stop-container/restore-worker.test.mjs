@@ -694,46 +694,49 @@ describe("P2.1k V3: isolated container restore", () => {
 	});
 });
 
+function alarmFixture(tick, id, mode, source) {
+	const due = tick + 120_000;
+	vi.setSystemTime(tick);
+	const f = fixture(source);
+	f.controller.scheduledTime = tick;
+	f.ctx.id.equals = (name) => name === id;
+	Object.assign(f.env, { PROBE_WAKE: mode, PROBE_AT: String(tick) });
+	let alarm = null;
+	const storage = Object.assign(f.storage, {
+		setAlarm: vi.fn(async (time) => {
+			alarm = Number(time);
+		}),
+		getAlarm: vi.fn(async () => alarm),
+		deleteAlarm: vi.fn(async () => {
+			alarm = null;
+		}),
+	});
+	f.restart();
+	// Every delivery runs in a fresh object. Only storage survives eviction.
+	async function deliver(now = due, info = {}) {
+		vi.setSystemTime(now);
+		const event = {
+			scheduledTime: due,
+			retryCount: 0,
+			isRetry: false,
+			...info,
+		};
+		if (event.scheduledTime === alarm) alarm = null;
+		await new ContainerProbe(f.ctx, f.env).alarm(event);
+	}
+	const events = () =>
+		f.db
+			.prepare("SELECT event FROM journal ORDER BY seq")
+			.all()
+			.map((row) => JSON.parse(row.event).type);
+	return { ...f, storage, deliver, events };
+}
+
 describe("P2.1k3 V9: delayed durable restore", () => {
 	const tick = Date.UTC(2026, 11, 24, 12, 1);
 	const due = tick + 120_000;
 	const id = "P2.1k-v3";
-	function delayedFixture(source) {
-		vi.setSystemTime(tick);
-		const f = fixture(source);
-		f.controller.scheduledTime = tick;
-		f.ctx.id.equals = (name) => name === id;
-		Object.assign(f.env, { PROBE_WAKE: "DELAYED", PROBE_AT: String(tick) });
-		let alarm = null;
-		const storage = Object.assign(f.storage, {
-			setAlarm: vi.fn(async (time) => {
-				alarm = Number(time);
-			}),
-			getAlarm: vi.fn(async () => alarm),
-			deleteAlarm: vi.fn(async () => {
-				alarm = null;
-			}),
-		});
-		f.restart();
-		// Every delivery runs in a fresh object. Only storage survives eviction.
-		async function deliver(now = due, info = {}) {
-			vi.setSystemTime(now);
-			const event = {
-				scheduledTime: due,
-				retryCount: 0,
-				isRetry: false,
-				...info,
-			};
-			if (event.scheduledTime === alarm) alarm = null;
-			await new ContainerProbe(f.ctx, f.env).alarm(event);
-		}
-		const events = () =>
-			f.db
-				.prepare("SELECT event FROM journal ORDER BY seq")
-				.all()
-				.map((row) => JSON.parse(row.event).type);
-		return { ...f, storage, deliver, events };
-	}
+	const delayedFixture = (source) => alarmFixture(tick, id, "DELAYED", source);
 	it("syncs STOPPED_12 before arming once, then restores from SQLite only on the original alarm", async () => {
 		const {
 			schedule,
@@ -953,5 +956,218 @@ describe("P2.1k3 V9: delayed durable restore", () => {
 		expect(cold.storage.setAlarm).not.toHaveBeenCalled();
 		expect(cold.container.start).not.toHaveBeenCalled();
 		expect(cold.port.fetch).not.toHaveBeenCalled();
+	});
+});
+
+describe("P2.1m V2: delayed restore with concurrent SOL protection", () => {
+	const tick = Date.UTC(2026, 11, 25, 12, 1),
+		due = tick + 120000,
+		id = "P2.1m-v1";
+	const interlock = () => alarmFixture(tick, id, "INTERLOCK");
+	const logs = (event) =>
+		log.mock.calls
+			.map(([text]) => JSON.parse(text))
+			.filter((row) => row.event === event);
+	const posts = (f) =>
+		f.port.fetch.mock.calls
+			.filter(([, opts]) => opts.method === "POST")
+			.map(([url]) => new URL(url).pathname);
+	function projection(f, id) {
+		return f.db
+			.prepare(
+				"SELECT seq,event,state FROM interlock_journal WHERE runId=? ORDER BY seq",
+			)
+			.all(id)
+			.map((row) => [
+				row.seq,
+				JSON.parse(row.event).type,
+				JSON.parse(row.state).status,
+			]);
+	}
+	const exits = (f) =>
+		f.db
+			.prepare("SELECT runId,seq,exit FROM interlock_exit")
+			.all()
+			.map((row) => [row.runId, row.seq, JSON.parse(row.exit)]);
+	async function wake(f, respond) {
+		const posted = Promise.withResolvers();
+		const original = f.port.fetch.getMockImplementation();
+		f.port.fetch.mockImplementation((url, opts) => {
+			if (!url.endsWith("/13")) return original(url, opts);
+			posted.resolve(Date.now());
+			return respond();
+		});
+		const job = f.deliver();
+		// Wait for real WebCrypto verification, not a guessed number of microtasks.
+		expect(await Promise.race([posted.promise, job])).toBe(due);
+		return { job };
+	}
+	it.each([
+		[400, "MATCH"],
+		[0, "NO_OVERLAP"],
+	])(
+		"reports concurrency independently from restore for headers after %i ms",
+		async (delay, code) => {
+			const f = interlock();
+			await f.schedule();
+			expect(f.ns.get).toHaveBeenCalledWith(id);
+			expect(f.controller.noRetry).toHaveBeenCalledOnce();
+			expect(f.read()).toMatchObject({ status: "offline", revision: 12 });
+			expect(await f.storage.getAlarm()).toBe(due);
+			f.restart();
+			await f.schedule();
+			expect(f.storage.setAlarm).toHaveBeenCalledOnce();
+			expect(posts(f)).toEqual(["/12"]);
+			const { job } = await wake(f, async () => {
+				if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+				return Response.json(replies[13]);
+			});
+			const prepared = [
+				[1, "PUBLISH", "watching"],
+				[2, "BEGIN", "computing"],
+			];
+			for (const run of ["crossing", "control"])
+				expect(projection(f, run)).toEqual(prepared);
+			await vi.advanceTimersByTimeAsync(249);
+			expect(exits(f)).toEqual([]);
+			expect(f.read()).toMatchObject({ status: "computing13", revision: 12 });
+			expect(f.checkpoints().map((row) => row.revision)).toEqual([12]);
+			expect(logs("INTERLOCK")).toEqual([]);
+			await vi.advanceTimersByTimeAsync(1);
+			if (delay) {
+				expect(f.read().status).toBe("computing13");
+				expect(f.container.running).toBe(true);
+				expect(exits(f)).toHaveLength(1);
+				expect(projection(f, "crossing").at(-1)).toEqual([3, "BOOK", "closed"]);
+				expect(projection(f, "control").at(-1)).toEqual([
+					3,
+					"BOOK",
+					"computing",
+				]);
+				await vi.advanceTimersByTimeAsync(delay - 250);
+			}
+			await job;
+			expect(f.read()).toMatchObject({
+				status: "ended",
+				code: "MATCH",
+				revision: 13,
+			});
+			expect(logs("INTERLOCK")).toEqual([{ event: "INTERLOCK", code }]);
+			expect(logs("WAKE_RESULT")).toEqual([
+				expect.objectContaining({ code: "MATCH" }),
+			]);
+			expect(faults()).toEqual([]);
+			expect(f.db.prepare("SELECT * FROM interlock_trial").all()).toEqual([
+				{
+					id: 1,
+					post: due,
+					begin: due + 250,
+					sync: due + 250,
+					headers: due + delay,
+					code,
+				},
+			]);
+			expect(projection(f, "crossing")).toEqual([
+				...prepared,
+				[3, "BOOK", "closed"],
+			]);
+			expect(projection(f, "control")).toEqual([
+				...prepared,
+				[3, "BOOK", "computing"],
+				[4, "RESULT", "flat"],
+			]);
+			expect(exits(f)).toEqual([
+				[
+					"crossing",
+					3,
+					expect.objectContaining({
+						productId: "SOL-USD",
+						revision: 12,
+						vwap: 165,
+					}),
+				],
+			]);
+			expect(f.events()).toEqual([
+				"RESERVE_12",
+				"SAVE_12",
+				"STOPPED_12",
+				"RESERVE_13",
+				"SAVE_13",
+				"STOPPED_13",
+			]);
+			expect(f.checkpoints().map((row) => hash(row.snapshot))).toEqual([
+				replies[12].proof.snapshotHash,
+				replies[13].proof.snapshotHash,
+			]);
+			await f.deliver(Date.now());
+			expect(posts(f)).toEqual(["/12", "/13"]);
+			expect(logs("INTERLOCK")).toHaveLength(1);
+			expect(f.container.start).toHaveBeenCalledTimes(2);
+			expect(f.container.destroy).toHaveBeenCalledTimes(2);
+			expect(f.container.running).toBe(false);
+		},
+	);
+	it.each([
+		"previous day",
+		"expired tick",
+		"old singleton",
+		"disarmed",
+		"DELAYED mode",
+	])("does not arm on %s", async (reason) => {
+		const f = interlock();
+		if (reason === "previous day") {
+			const wrong = tick - 86400000;
+			vi.setSystemTime(wrong);
+			f.controller.scheduledTime = wrong;
+			f.env.PROBE_AT = String(wrong);
+		}
+		if (reason === "expired tick") vi.setSystemTime(tick + 60000);
+		if (reason === "old singleton")
+			f.ctx.id.equals = (name) => name === "P2.1k-v3";
+		if (reason === "disarmed") delete f.env.PROBE_AT;
+		if (reason === "DELAYED mode") f.env.PROBE_WAKE = "DELAYED";
+		await f.schedule();
+		expect(f.controller.noRetry).toHaveBeenCalledOnce();
+		expect(f.db.prepare("SELECT name FROM sqlite_schema").all()).toEqual([]);
+		expect(f.storage.setAlarm).not.toHaveBeenCalled();
+		expect(f.container.start).not.toHaveBeenCalled();
+		expect(f.port.fetch).not.toHaveBeenCalled();
+	});
+	it("refuses retries, late or foreign alarms and wakes only its own singleton", async () => {
+		const f = interlock();
+		await f.schedule();
+		const original = f.read();
+		f.storage.sync.mockClear();
+		await f.deliver(due, { retryCount: 1, isRetry: true });
+		await f.deliver(due, { scheduledTime: due + 1 });
+		await f.deliver(due + 60000);
+		f.ctx.id.equals = (name) => name === "P2.1k-v3";
+		await f.deliver();
+		expect(f.read()).toEqual(original);
+		expect(f.storage.sync).not.toHaveBeenCalled();
+		expect(posts(f)).toEqual(["/12"]);
+		expect(logs("INTERLOCK")).toEqual([]);
+	});
+	it("does not run a deferred book after transport rejection or resend on duplicate wake", async () => {
+		const f = interlock();
+		await f.schedule();
+		const { job } = await wake(f, async () => {
+			throw Error("sensitive-detail");
+		});
+		await vi.advanceTimersByTimeAsync(0);
+		await job;
+		expect(f.read()).toMatchObject({ status: "failed", revision: 12 });
+		const syncs = f.storage.sync.mock.calls.length;
+		await vi.advanceTimersByTimeAsync(1000);
+		await f.deliver(Date.now());
+		expect(f.storage.sync).toHaveBeenCalledTimes(syncs);
+		expect(exits(f)).toEqual([]);
+		expect(projection(f, "crossing")).toHaveLength(2);
+		expect(f.container.running).toBe(false);
+		expect(posts(f)).toEqual(["/12", "/13"]);
+		expect(logs("INTERLOCK")).not.toContainEqual({
+			event: "INTERLOCK",
+			code: "MATCH",
+		});
 	});
 });

@@ -23,8 +23,9 @@ export default defineConfig(({ mode }) => {
 		maxInstances: 1,
 		ssh: { enabled: false },
 	});
-	const delayed = mode === "restore-wake";
-	const day = delayed ? 24 : 23;
+	const interlock = mode === "interlock";
+	const delayed = interlock || mode === "restore-wake";
+	const day = interlock ? 25 : delayed ? 24 : 23;
 	const restore = delayed || mode === "restore" || mode === "restore-dormant";
 	if (restore && !reference.includes("@sha256:")) throw Error("PIN_REQUIRED");
 	const armed = delayed || mode === "parity" || mode === "restore";
@@ -61,7 +62,9 @@ export default defineConfig(({ mode }) => {
 					worker: name,
 					exportName: "ContainerProbe",
 				}),
-				...(delayed ? { PROBE_WAKE: bindings.json("DELAYED") } : {}),
+				...(delayed
+					? { PROBE_WAKE: bindings.json(interlock ? "INTERLOCK" : "DELAYED") }
+					: {}),
 				...(armed ? { PROBE_AT: bindings.json(String(stamp)) } : {}),
 			},
 			exports: {

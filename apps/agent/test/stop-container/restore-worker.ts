@@ -5,6 +5,8 @@ import {
 	initialPaperStopRestore,
 	RESTORE_DELAY_MS,
 	resolveContainerTick,
+	resolveInterlockTick,
+	resolveInterlockWake,
 	resolvePaperStopRestore,
 	resolveRestoreTick,
 	resolveRestoreWake,
@@ -12,6 +14,7 @@ import {
 	type PaperStopRestoreState as State,
 } from "@dodash/models";
 import { bounded, runContainer } from "./container-runtime.js";
+import { createInterlockTrial } from "./interlock-cloud.js";
 import { RestoreTrace } from "./restore-transfer.js";
 
 interface Env {
@@ -19,10 +22,16 @@ interface Env {
 	PROBE_AT?: string;
 	PROBE_WAKE?: string;
 }
-const delayed = (env: Env) => env.PROBE_WAKE === "DELAYED";
-const singleton = (env: Env) => (delayed(env) ? "P2.1k-v3" : "P2.1k-v2");
+const interlock = (env: Env) => env.PROBE_WAKE === "INTERLOCK";
+const delayed = (env: Env) => interlock(env) || env.PROBE_WAKE === "DELAYED";
+const singleton = (env: Env) =>
+	interlock(env) ? "P2.1m-v1" : delayed(env) ? "P2.1k-v3" : "P2.1k-v2";
 const tickGuard = (env: Env) =>
-	delayed(env) ? resolveRestoreTick : resolveContainerTick;
+	interlock(env)
+		? resolveInterlockTick
+		: delayed(env)
+			? resolveRestoreTick
+			: resolveContainerTick;
 const deny = () => new Response(null, { status: 403 });
 const log = (data: unknown) => console.log(JSON.stringify(data));
 function admit(env: Env, tick: number) {
@@ -216,15 +225,18 @@ export class ContainerProbe extends DurableObject<Env> {
 			const { status } = initial;
 			// Even recovery of an uncertain reservation requires the original alarm.
 			const stopped = db.stopped;
+			const wakeGuard = interlock(this.env)
+				? resolveInterlockWake
+				: resolveRestoreWake;
 			const wake = () =>
 				stopped
-					? resolveRestoreWake(this.env.PROBE_AT, stopped, info, Date.now())
+					? wakeGuard(this.env.PROBE_AT, stopped, info, Date.now())
 					: "INVALID_STATE";
 			if (tick === null) {
 				const first = db.initialAt;
 				const code =
 					first !== null &&
-					resolveRestoreTick(this.env.PROBE_AT, first, first) === "ADMIT"
+					tickGuard(this.env)(this.env.PROBE_AT, first, first) === "ADMIT"
 						? wake()
 						: "INVALID_STATE";
 				log({
@@ -249,6 +261,14 @@ export class ContainerProbe extends DurableObject<Env> {
 				if (tick === null && wake() !== "ADMIT") throw Error("OUTSIDE_WINDOW");
 				trace.mark("RESERVE");
 				await db.append(revision === 12 ? "RESERVE_12" : "RESERVE_13");
+				let trial: ReturnType<typeof createInterlockTrial> | undefined;
+				if (revision === 13 && interlock(this.env)) {
+					trace.mark("INTERLOCK");
+					const first = db.current().first;
+					if (!first) throw Error("MISSING_FIRST");
+					trial = createInterlockTrial(storage, first);
+					await bounded(8000, () => trial!.prepare());
+				}
 				trace.mark("WINDOW");
 				if (
 					tick === null
@@ -259,7 +279,7 @@ export class ContainerProbe extends DurableObject<Env> {
 				if (revision === 13) db.protection(12);
 				try {
 					const result = await bounded(255000, (signal) =>
-						runContainer(container, signal, { revision, body, trace }),
+						runContainer(container, signal, { revision, body, trace, trial }),
 					);
 					trace.mark("ENVELOPE");
 					if (
@@ -279,6 +299,14 @@ export class ContainerProbe extends DurableObject<Env> {
 					);
 					trace.mark("SAVED");
 					if (revision === 13) db.protection(13);
+					if (trial) {
+						trace.mark("INTERLOCK");
+						const second = db.current().second;
+						if (!second) throw Error("MISSING_SECOND");
+						const code = await bounded(8000, () => trial.finish(second));
+						log({ event: "INTERLOCK", code });
+						if (code === "INVALID_TRACE") throw Error("INVALID_TRACE");
+					}
 				} catch (error) {
 					trace.fault();
 					throw error;

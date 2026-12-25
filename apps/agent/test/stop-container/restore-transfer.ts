@@ -1,4 +1,5 @@
 type Phase =
+	| "INTERLOCK"
 	| "ALARM"
 	| "REPLAY"
 	| "RESERVE"

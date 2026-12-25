@@ -29,6 +29,15 @@ export async function runContainer(
 		revision: 12 | 13;
 		body: string | undefined;
 		trace: RestoreTrace;
+		trial?:
+			| {
+					observe<T>(
+						send: () => Promise<Response>,
+						signal: AbortSignal,
+						receive: (response: Response) => Promise<T>,
+					): Promise<T>;
+			  }
+			| undefined;
 	},
 ) {
 	request?.trace.mark("START");
@@ -65,14 +74,17 @@ export async function runContainer(
 				? 0
 				: new TextEncoder().encode(request.body).length,
 	});
-	const response = await port.fetch(
-		`http://localhost:8080/${request?.revision ?? "probe"}`,
-		{
+	const send = () =>
+		port.fetch(`http://localhost:8080/${request?.revision ?? "probe"}`, {
 			...options,
 			method: "POST",
 			...(request?.body === undefined ? {} : { body: request.body }),
-		},
-	);
+		});
+	if (request?.trial)
+		return request.trial.observe(send, signal, (r) =>
+			request.trace.receive(r, signal),
+		);
+	const response = await send();
 	if (request) return request.trace.receive(response, signal);
 	if (response.status !== 200) throw Error("INVALID_RESPONSE");
 	return response.json<unknown>();
