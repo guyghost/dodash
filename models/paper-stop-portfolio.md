@@ -1,0 +1,29 @@
+# P2.1p — Surveiller plusieurs positions pendant un même calcul de C
+
+Statut : normatif (2026-12-25), sous réserve de validation humaine. Banc local synthétique, sans réseau.
+
+## Constat
+
+[P2.1o](../docs/operations/paper-stop-reconcile-cloud-2026-12-25.md) se termine à la révision 14 avec deux limites BUY (ETH et XRP, 727,305331 USD réservés chacune) et aucune position. Une limite ne doit pas recevoir un stop de position. [P2.1l](paper-stop-interlock.md) protège une seule entrée. Une sortie doit invalider le résultat global de C, mais pas les protections des autres entrées.
+
+## Résolution pure et effets
+
+`resolveStopPortfolio(state, event) → StopPortfolioState`, orchestré par `paperStopPortfolioMachine` XState v5. Réutiliser `resolveStopInterlock` et le relais par produit, sans état partagé mutable. Limiter le banc à une publication initiale, un calcul et sa livraison. La coquille Node 22 injecte les temps synthétiques UTC entiers, les carnets et les preuves, gère SQLite et lance le calcul. Les décisions utilisent des codes fermés.
+
+1. `idle + PUBLISH → watching` : livre C avec empreinte, révision et clôture communes, BTC/ETH/SOL/XRP exactement une fois. Vérifier les quatre poches, leurs horloges, les positions signées et leurs protections (identité produit, sens, entrée, quantité absolue, stop). Un relais par position protégée, aucune pour une poche à plat. Exiger au moins deux positions. Refuser toute limite encore en attente dans le livre de départ, toute protection orpheline ou position non protégée. Ne jamais fabriquer de position à partir d’une réservation.
+2. `watching + BEGIN → computing` : réserver un seul calcul du livre entier avec jeton (identité d’essai, empreinte source, révision, génération globale) et jetons locaux. `computing + BOOK | MISS` : router une observation vers son seul produit et sa génération locale, à son prochain créneau de 5 s. Aucune hypothèse de synchronisme entre les réponses de produits distincts. Aucune consommation du créneau voisin. Rejeter les identités étrangères ; un doublon exact ou une réponse tardive sur une position fermée reste sans effet. Traiter les observations dans l’ordre durable ; conserver l’ordre temporel par produit. Un trou n’est pas une preuve d’absence de contact.
+3. Premier franchissement à profondeur complète : clôturer seulement cette projection au VWAP du relais, enregistrer une sortie unique et révoquer le jeton global. L’état reste `computing` ; les autres protections et jetons locaux restent valides, y compris si plusieurs contacts concernent le même créneau. Profondeur insuffisante : conserver la position et le contact, bloquer la publication sans prix fictif, continuer à observer les autres produits. Aucun ordre ni règlement comptable de stop dans cette phase.
+4. `computing + RESULT` : une livraison pour le jeton initial, parent exact, quatre produits, grille +300 000 ms et révision +1. Si sortie enregistrée → `reconcileRequired`, ou `halted` si profondeur insuffisante : refuser le livre entier, sans fusion partielle, garder chaque sortie et les protections restantes. Sans révocation → `accepted` seulement après validation intégrale de la publication suivante ; la décision porte sur le livre complet, pas quatre acceptations séparées. Toute incohérence structurelle ou de séquence → `failed`. `HALT → halted`. Terminaux stables ; `RESET` seulement par nouvel essai. Après la livraison, la projection est une preuve figée, pas un service permanent.
+5. SQLite local : chaque événement, état et éventuelle sortie dans une transaction synchrone avec comparaison de version. Identité de sortie unique par essai, produit, sens et entrée. Déduplication par identité logique d’événement et contenu : rejeu identique sans effet, même clé différente refusée. Relire la tête, vérifier journal et sorties au redémarrage, refuser une corruption sans réparer ni renvoyer le calcul. Une erreur de transaction n’efface aucune sortie antérieure.
+
+## Invariants
+
+1. Une sortie au plus par identité. Un contact ETH ne peut ni fermer XRP, ni invalider son observation en vol. L’ordre de deux réponses indépendantes ne change ni les sorties finales par produit ni le veto global.
+2. Aucune publication même partielle d’un résultat périmé. Aucun débit de frais de sortie, aucune correction du capital et aucune modification du moteur standard ou des références P2.1n/o. Les frais d’ouverture simulés par C restent ceux du témoin.
+3. Aucune clé, collecte, activation, modification distante ou écriture dans une base existante. Pas de conclusion de performance ou de couverture continue.
+
+## Vérification requise
+
+- V1 — modèle et acteur : quatre poches, LONG/SHORT, isolation, contact simple et double dans les deux ordres, égalité, trou, profondeur insuffisante sur un produit avec sortie sur l’autre, jetons, données mal associées, doublons et terminaux. Résultat tardif conservant des positions et témoin sans contact.
+- V2 — SQLite : deux lecteurs concurrents, rollback, reprise entre contacts, collision de clé, corruption, interdiction de réémettre et unicité des sorties après rejeu.
+- V3 — repartir du 14 corrigé [P2.1n](../docs/operations/evidence-paper-stop-reconcile-2026-12-25.json) authentifié. Bougie suivante synthétique : ouvertures et clôtures au dernier prix, volume inchangé, franchissement des deux limites par les bas ETH et XRP (−0,1 %), autres prix plats. Utiliser le pas ordinaire de C et ses indicateurs ; prouver les deux exécutions et protections avant toute observation, sinon documenter le blocage sans forcer le résultat. Pendant la réservation du pas suivant à bougie plate, comparer sans contact, ETH seul, XRP seul, double contact avec redémarrage et profondeur insuffisante. Deux répétitions, contrôle indépendant des journaux, des sorties et du témoin, rapport français et régressions. Distinguer une livraison retenue d’un chevauchement CPU mesuré.
