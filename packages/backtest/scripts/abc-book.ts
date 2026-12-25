@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import {
 	type Candle,
 	createProductId,
@@ -13,12 +14,14 @@ import {
 	type PassiveReservation,
 	resolveDailyRiskWindow,
 	resolvePassiveReservation,
+	type StopSettlementState,
 } from "@dodash/models";
 import { createActor } from "xstate";
 import type { PaperAbcOmission } from "../src/paper-abc-economic.js";
 import {
 	type PaperAbcProductState,
 	prepareReconciledSol,
+	prepareSettledSales,
 	stepPaperAbcProduct,
 } from "../src/replay.js";
 import { abcConfig, strategies } from "./parity-config.js";
@@ -86,26 +89,56 @@ export async function stepReconciledAbcBook(input: PaperAbcStep) {
 		const stepSol = await prepareReconciledSol(encoded);
 		if (!stepSol) return "INVALID" as const;
 		const book: PaperAbcBook = JSON.parse(encoded);
-		for (const id of products) {
-			const prior = book.candles[id]!.at(-1)!;
-			const bar = closedBatch[id]?.[0];
-			if (
-				!bar ||
-				bar.start !== book.closeAt ||
-				bar.volume !== prior.volume ||
-				![bar.open, bar.high, bar.low, bar.close].every(
-					(value) => value === prior.close,
-				)
-			)
-				return "INVALID" as const;
-		}
-		return advanceBook(
+		return advanceFlat(
 			{ previous: book, arm, closedBatch, indicators },
-			stepSol,
+			new Map([["SOL-USD", stepSol]]),
 		);
 	} catch {
 		return "INVALID" as const;
 	}
+}
+
+/** P2.1r only: the source reader supplies the authenticated terminal decision.
+ * Detach before the first await. No control, halted branch or later revision. */
+export async function stepSettledAbcBook(
+	input: PaperAbcStep,
+	state: StopSettlementState,
+) {
+	try {
+		const { previous, arm, closedBatch, indicators } = structuredClone(input);
+		if (arm !== "C" || previous?.arm !== "C" || previous.revision !== 16)
+			return "INVALID" as const;
+		const pair = [previous, structuredClone(state)];
+		const encoded = JSON.stringify(pair);
+		if (!isDeepStrictEqual(pair, JSON.parse(encoded)))
+			return "INVALID" as const;
+		const steps = await prepareSettledSales(encoded);
+		if (!steps) return "INVALID" as const;
+		return advanceFlat({ previous, arm, closedBatch, indicators }, steps);
+	} catch {
+		return "INVALID" as const;
+	}
+}
+
+type SaleSteps = ReadonlyMap<string, typeof stepPaperAbcProduct>;
+function advanceFlat(
+	input: PaperAbcStep & { previous: PaperAbcBook },
+	steps: SaleSteps,
+) {
+	for (const id of products) {
+		const prior = input.previous.candles[id]!.at(-1)!;
+		const bar = input.closedBatch[id]?.[0];
+		if (
+			!bar ||
+			bar.start !== input.previous.closeAt ||
+			bar.volume !== prior.volume ||
+			![bar.open, bar.high, bar.low, bar.close].every(
+				(value) => value === prior.close,
+			)
+		)
+			return "INVALID" as const;
+	}
+	return advanceBook(input, steps);
 }
 
 /** Only the first batch supplies warmup. Each later call appends one observation.
@@ -114,7 +147,7 @@ export async function stepReconciledAbcBook(input: PaperAbcStep) {
  * Neither the previous proposal nor its verdict is used for the next admission. */
 async function advanceBook(
 	{ previous, arm, closedBatch, indicators }: PaperAbcStep,
-	stepSol?: typeof stepPaperAbcProduct,
+	saleSteps?: SaleSteps,
 ) {
 	const actor = createActor(multiProductPortfolioMachine, {
 		input: { products, limits: portfolioRisk },
@@ -214,7 +247,7 @@ async function advanceBook(
 			candles[id] = window.slice(-warmup);
 			const mark = batch.at(-1)!.close;
 			let reservation: PassiveReservation | null = null;
-			const step = stepSol && id === "SOL-USD" ? stepSol : stepPaperAbcProduct;
+			const step = saleSteps?.get(id) ?? stepPaperAbcProduct;
 			const result = await step(
 				previous?.pockets[id] ?? null,
 				window,
