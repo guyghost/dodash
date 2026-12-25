@@ -1,0 +1,201 @@
+{
+  "protocol": "P2.1n",
+  "node": "v22.23.1",
+  "base": {
+    "revision": 12,
+    "closeAt": 1798027200000,
+    "hash": "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+    "equity": {
+      "BTC-USD": 10000,
+      "ETH-USD": 10000,
+      "SOL-USD": 9998.294014486815,
+      "XRP-USD": 10000
+    },
+    "totalEquity": 39998.29401448682,
+    "exposure": {
+      "BTC-USD": 0,
+      "ETH-USD": 0,
+      "SOL-USD": 858.9662370243564,
+      "XRP-USD": 0
+    },
+    "pending": [],
+    "sol": {
+      "cash": 9139.327777462458,
+      "positionQuantity": 5.183766069736804,
+      "averagePrice": 166.0322265625,
+      "fees": 0.08605861639211491,
+      "realizedPnl": 0,
+      "lastTradeAt": 1798027200000,
+      "lastDailyPnl": -1.7059855131847144
+    }
+  },
+  "scenarios": [
+    {
+      "id": "control",
+      "exit": null,
+      "broker": null,
+      "settled": {
+        "revision": 13,
+        "closeAt": 1798027500000,
+        "hash": "ff88de28fca03d57ed9f670626ee474e3c389c5036a44b847bc27c76e1aa0c83",
+        "equity": {
+          "BTC-USD": 10000,
+          "ETH-USD": 10000,
+          "SOL-USD": 9985.062553163229,
+          "XRP-USD": 10000
+        },
+        "totalEquity": 39985.062553163225,
+        "exposure": {
+          "BTC-USD": 0,
+          "ETH-USD": 0,
+          "SOL-USD": 0,
+          "XRP-USD": 0
+        },
+        "pending": [],
+        "sol": {
+          "cash": 9985.062553163229,
+          "positionQuantity": 0,
+          "averagePrice": 0,
+          "fees": 0.5938041291202135,
+          "realizedPnl": -14.937446836771642,
+          "lastTradeAt": 1798027500001,
+          "lastDailyPnl": -14.937446836771414
+        }
+      },
+      "resumed": {
+        "revision": 14,
+        "closeAt": 1798027800000,
+        "hash": "2697147fc22cdc768b7de9a48a966a0719fd969f70e2226df97ce6939e7c7fc2",
+        "equity": {
+          "BTC-USD": 10000,
+          "ETH-USD": 10000,
+          "SOL-USD": 9985.062553163229,
+          "XRP-USD": 10000
+        },
+        "totalEquity": 39985.062553163225,
+        "exposure": {
+          "BTC-USD": 0,
+          "ETH-USD": 727.3053305006463,
+          "SOL-USD": 0,
+          "XRP-USD": 727.3053305006463
+        },
+        "pending": [
+          "ETH-USD",
+          "XRP-USD"
+        ],
+        "sol": {
+          "cash": 9985.062553163229,
+          "positionQuantity": 0,
+          "averagePrice": 0,
+          "fees": 0.5938041291202135,
+          "realizedPnl": -14.937446836771642,
+          "lastTradeAt": 1798027500001,
+          "lastDailyPnl": -14.937446836771414
+        }
+      },
+      "directMatch": true
+    },
+    {
+      "id": "crossing",
+      "exit": {
+        "side": "LONG",
+        "quantity": 5.183766069736804,
+        "stop": 165.1895926307038,
+        "enteredAt": 1798027200000,
+        "productId": "SOL-USD",
+        "revision": 12,
+        "generation": 1,
+        "slotAt": 1798027500000,
+        "bookAt": 1798027500005,
+        "receivedAt": 1798027500030,
+        "vwap": 165
+      },
+      "broker": {
+        "side": "SELL",
+        "quantity": 5.183766069736804,
+        "price": 165,
+        "fee": 0.5131928409039436,
+        "cash": 9994.135986128127,
+        "realizedPnl": -5.8640138718725,
+        "fees": 0.5992514572960584,
+        "lastTradeAt": 1798027500030,
+        "lastDailyPnl": -5.864013871872885,
+        "equity": 9994.135986128127
+      },
+      "settled": {
+        "revision": 13,
+        "closeAt": 1798027500000,
+        "hash": "8eb1fc65240bf5303ac627a8b7a6639f8a3b53b1d918396dd58079e8d3ff40b4",
+        "equity": {
+          "BTC-USD": 10000,
+          "ETH-USD": 10000,
+          "SOL-USD": 9994.135986128127,
+          "XRP-USD": 10000
+        },
+        "totalEquity": 39994.13598612812,
+        "exposure": {
+          "BTC-USD": 0,
+          "ETH-USD": 0,
+          "SOL-USD": 0,
+          "XRP-USD": 0
+        },
+        "pending": [],
+        "sol": {
+          "cash": 9994.135986128127,
+          "positionQuantity": 0,
+          "averagePrice": 0,
+          "fees": 0.5992514572960584,
+          "realizedPnl": -5.8640138718725,
+          "lastTradeAt": 1798027500030,
+          "lastDailyPnl": -5.864013871872885
+        }
+      },
+      "resumed": {
+        "revision": 14,
+        "closeAt": 1798027800000,
+        "hash": "bc4e4da725ceeaef8cee094818f57c1d81ae6d1512b900c62b5f24a0266e6437",
+        "equity": {
+          "BTC-USD": 10000,
+          "ETH-USD": 10000,
+          "SOL-USD": 9994.135986128127,
+          "XRP-USD": 10000
+        },
+        "totalEquity": 39994.13598612812,
+        "exposure": {
+          "BTC-USD": 0,
+          "ETH-USD": 727.3053305006463,
+          "SOL-USD": 0,
+          "XRP-USD": 727.3053305006463
+        },
+        "pending": [
+          "ETH-USD",
+          "XRP-USD"
+        ],
+        "sol": {
+          "cash": 9994.135986128127,
+          "positionQuantity": 0,
+          "averagePrice": 0,
+          "fees": 0.5992514572960584,
+          "realizedPnl": -5.8640138718725,
+          "lastTradeAt": 1798027500030,
+          "lastDailyPnl": -5.864013871872885
+        }
+      },
+      "directMatch": true
+    }
+  ],
+  "verification": {
+    "runs": 2,
+    "sqliteSha256": "78b17d765d3177819add9be5f597929e98144cf70eabe6185c77e23132b192e5",
+    "stdoutSha256": "220cfd2e1e24e8aaca074c1fa81ae11350766bfbb6d5b2841a6e5db9dfaa4fcc",
+    "journalRows": 4,
+    "exitRows": 1,
+    "previousExitMatch": true,
+    "decimalCheckUsd": {
+      "exitFee": "0.5131928409039435960",
+      "cash": "9994.1359861281267164040",
+      "realizedPnl": "-5.8640138718725000686562500",
+      "absoluteTolerance": "1e-9"
+    }
+  }
+}
