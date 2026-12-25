@@ -1,3 +1,7 @@
+import type { PaperAbcStep } from "./abc-book.types.js";
+import { indicators as abcIndicators } from "./abc-indicators.js";
+import { rebuildDepthStep, type DepthStepProof } from "./depth-replay.js";
+import { sameDepthValue } from "./depth-settlement.js";
 import { allocatePaperAbc, type PaperAbcOmission } from "./paper-abc-economic.js";
 import { allocateSignals, type AllocationError } from "@dodash/allocator";
 import {
@@ -470,6 +474,29 @@ export async function stepPaperAbcProduct(
 async function bookDigest(encoded: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(encoded));
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// P2.1t: do not expose advanceProduct or an option to trust a corrected pocket.
+// Each sale gets a private, single-use capability for this precise market window.
+export async function prepareDepthSales(input: PaperAbcStep, proof: DepthStepProof) {
+  const verified = await rebuildDepthStep(input, proof);
+  if (!verified) return null;
+  const steps = new Map<string, typeof stepPaperAbcProduct>();
+  for (const [id, { candles, snapshot }] of verified.windows) {
+    const pocket = verified.input.previous.pockets[id]!;
+    let used = false;
+    steps.set(id, async (previous, window, config, indicators, diagnostic, seed) => {
+      if (used) return err({ code: "INVALID_BACKTEST_CONFIG" });
+      used = true;
+      if (seed !== undefined || config.intervalMs !== 300_000 || config.productId !== id ||
+          config.runId !== pocket.runId || !sameDepthValue(config.indicators, abcIndicators) ||
+          !sameDepthValue(previous, pocket) || !sameDepthValue(window, candles) ||
+          !sameDepthValue(indicators, snapshot)) return err({ code: "INVALID_BACKTEST_CONFIG" });
+      return advanceProduct(pocket, pocket, candles, config, snapshot, diagnostic);
+    });
+  }
+  // The returned input cannot mutate anything captured by the closures.
+  return { input: structuredClone(verified.input), steps };
 }
 
 // P2.1r: SHA-256(JSON.stringify([complete book 16, complete P2.1q terminal state])).

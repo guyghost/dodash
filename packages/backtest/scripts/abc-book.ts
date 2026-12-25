@@ -17,9 +17,12 @@ import {
 	type StopSettlementState,
 } from "@dodash/models";
 import { createActor } from "xstate";
+import type { PaperAbcBook, PaperAbcStep } from "../src/abc-book.types.js";
+import type { DepthStepProof } from "../src/depth-replay.js";
 import type { PaperAbcOmission } from "../src/paper-abc-economic.js";
 import {
 	type PaperAbcProductState,
+	prepareDepthSales,
 	prepareReconciledSol,
 	prepareSettledSales,
 	stepPaperAbcProduct,
@@ -27,34 +30,15 @@ import {
 import { abcConfig, strategies } from "./parity-config.js";
 import { publishedLeader } from "./parity-leader.js";
 
+export type { PaperAbcBook, PaperAbcStep } from "../src/abc-book.types.js";
 export { abcConfig };
 
 const { products, warmup, intervalMs, portfolioRisk, initialCapital } =
 	abcConfig;
-type Arm = keyof typeof ABC_PROTOCOL.arms;
-type Grid<T> = Readonly<Record<string, readonly T[]>>;
-export type PaperAbcBook = Readonly<{
-	version: 1;
-	arm: Arm;
-	configHash: string;
-	revision: number;
-	closeAt: number;
-	candles: Grid<Candle>;
-	pockets: Readonly<Record<string, PaperAbcProductState>>;
-	equity: Readonly<Record<string, number>>;
-	exposure: Readonly<Record<string, number>>;
-}>;
 export type PaperAbcOperation = { product: string; id: string } & (
 	| { kind: "ADMISSION"; order: NonNullable<ParityRow["order"]> }
 	| { kind: "SETTLEMENT"; settlement: ParitySettlement }
 );
-export type PaperAbcStep = Readonly<{
-	previous: PaperAbcBook | null;
-	arm: Arm;
-	closedBatch: Grid<Candle>;
-	indicators: Grid<IndicatorSnapshot | null>;
-}>;
-
 function validSnapshot(
 	s: IndicatorSnapshot | null | undefined,
 	start: number,
@@ -115,6 +99,21 @@ export async function stepSettledAbcBook(
 		const steps = await prepareSettledSales(encoded);
 		if (!steps) return "INVALID" as const;
 		return advanceFlat({ previous, arm, closedBatch, indicators }, steps);
+	} catch {
+		return "INVALID" as const;
+	}
+}
+
+/** P2.1t: never take a corrected book as input. Without a sale the caller
+ * uses stepPaperAbcBook directly, as it must for the following revision. */
+export async function stepDepthSettledAbcBook(
+	input: PaperAbcStep,
+	proof: DepthStepProof,
+) {
+	try {
+		const prepared = await prepareDepthSales(input, proof);
+		if (!prepared) return "INVALID" as const;
+		return await advanceBook(prepared.input, prepared.steps);
 	} catch {
 		return "INVALID" as const;
 	}

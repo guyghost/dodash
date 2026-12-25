@@ -1,5 +1,4 @@
 import { createSignal, err, ok, TIMEFRAME_MILLISECONDS } from "@dodash/domain";
-import type { IndicatorConfig } from "@dodash/indicators-prolog";
 import {
 	createBreakoutStrategy,
 	createEmaCrossStrategy,
@@ -10,6 +9,7 @@ import {
 	withConfidenceCalibration,
 	withTargetSignalNotional,
 } from "@dodash/strategies";
+import { indicators } from "../src/abc-indicators.js";
 
 const intervalMs = TIMEFRAME_MILLISECONDS.FIVE_MINUTE;
 const products: readonly string[] = Object.freeze([
@@ -19,22 +19,9 @@ const products: readonly string[] = Object.freeze([
 	"XRP-USD",
 ]);
 const warmup: number = 200;
-export const indicators: IndicatorConfig = Object.freeze({
-	rsiPeriod: 14,
-	emaFastPeriod: 9,
-	emaSlowPeriod: 21,
-	atrPeriod: 14,
-	historicalVolatilityPeriod: 20,
-	momentumPeriod: 10,
-	returnPeriods: Object.freeze([1, 5, 20]),
-	vwapPeriod: 20,
-	relativeVolumePeriod: 20,
-	volumeSpikeThreshold: 2,
-	volumeTrendPeriod: 20,
-	trendStrengthPeriod: 14,
-	rsiMode: "WILDER",
-	adxWarmupMultiplier: 2,
-});
+
+export { indicators };
+
 const portfolioRisk: Readonly<{
 	maxGrossExposure: number;
 	maxDailyLoss: number;
