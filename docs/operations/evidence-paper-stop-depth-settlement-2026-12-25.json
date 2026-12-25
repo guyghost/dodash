@@ -1,0 +1,295 @@
+{
+  "protocol": "P2.1t",
+  "node": "22.23.3",
+  "sourceSha256": "5e1c0e289fa2aed03e2be2cb4c00a9b36e092103170ae16b5a1a87f1de751af3",
+  "restartAfter": "SETTLED",
+  "scenarios": {
+    "control": {
+      "status": "ended",
+      "code": "ENDED",
+      "observations": 10,
+      "fills": [],
+      "settledEquity": 39993.99052506203,
+      "settledExposure": 1454.6106610012926,
+      "finalHash": "a408751a03f1597860410169ff1208b9eedca5974ad65efe906786d5b1e16f64",
+      "steps": [
+        {
+          "revision": 16,
+          "equity": 39993.55414186373,
+          "exposure": 1454.1742778029923,
+          "operations": [
+            [
+              "ETH-USD",
+              "ADMISSION"
+            ],
+            [
+              "XRP-USD",
+              "ADMISSION"
+            ]
+          ]
+        },
+        {
+          "revision": 17,
+          "equity": 39993.40872443595,
+          "exposure": 0,
+          "operations": [
+            [
+              "ETH-USD",
+              "SETTLEMENT"
+            ],
+            [
+              "XRP-USD",
+              "SETTLEMENT"
+            ]
+          ]
+        }
+      ]
+    },
+    "eth": {
+      "status": "ended",
+      "code": "ENDED",
+      "observations": 9,
+      "fills": [
+        {
+          "productId": "ETH-USD",
+          "side": "SELL",
+          "quantity": 0.30463050492173666,
+          "price": 2368.512613227196,
+          "fee": 0.4329127159685416,
+          "lastTradeAt": 1798028390351,
+          "cash": 9993.710219531238,
+          "realizedPnl": -6.289780468762126,
+          "fees": 0.5056432490186062,
+          "lastDailyPnl": -6.289780468761819,
+          "equity": 9993.710219531238
+        }
+      ],
+      "settledEquity": 39987.77347512632,
+      "settledExposure": 727.3053305006463,
+      "finalHash": "45d6050133b38996d8845b5d197140b87a02e214d29d4d361a80c27b62a60405",
+      "steps": [
+        {
+          "revision": 16,
+          "equity": 39987.482552994115,
+          "exposure": 727.0144083684461,
+          "operations": [
+            [
+              "XRP-USD",
+              "ADMISSION"
+            ]
+          ]
+        },
+        {
+          "revision": 17,
+          "equity": 39987.40985155328,
+          "exposure": 0,
+          "operations": [
+            [
+              "XRP-USD",
+              "SETTLEMENT"
+            ]
+          ]
+        }
+      ]
+    },
+    "both": {
+      "status": "ended",
+      "code": "ENDED",
+      "observations": 4,
+      "fills": [
+        {
+          "productId": "ETH-USD",
+          "side": "SELL",
+          "quantity": 0.30463050492173666,
+          "price": 2368.512613227196,
+          "fee": 0.4329127159685416,
+          "lastTradeAt": 1798028380351,
+          "cash": 9993.710219531238,
+          "realizedPnl": -6.289780468762126,
+          "fees": 0.5056432490186062,
+          "lastDailyPnl": -6.289780468761819,
+          "equity": 9993.710219531238
+        },
+        {
+          "productId": "XRP-USD",
+          "side": "SELL",
+          "quantity": 311.94163703985834,
+          "price": 2.3123205727871055,
+          "fee": 0.4327854389016915,
+          "lastTradeAt": 1798028380351,
+          "cash": 9993.498218363555,
+          "realizedPnl": -6.50178163644544,
+          "fees": 0.5055159719517561,
+          "lastDailyPnl": -6.50178163644523,
+          "equity": 9993.498218363555
+        }
+      ],
+      "settledEquity": 39981.34442402292,
+      "settledExposure": 0,
+      "finalHash": "10ebecad28db6d4017df95a4e5ab451ceb870fd7d50f721d5a82ee95921261c1",
+      "steps": [
+        {
+          "revision": 16,
+          "equity": 39981.34442402292,
+          "exposure": 0,
+          "operations": []
+        },
+        {
+          "revision": 17,
+          "equity": 39981.34442402292,
+          "exposure": 0,
+          "operations": []
+        }
+      ]
+    },
+    "reverse": {
+      "status": "ended",
+      "code": "ENDED",
+      "observations": 4,
+      "fills": [
+        {
+          "productId": "ETH-USD",
+          "side": "SELL",
+          "quantity": 0.30463050492173666,
+          "price": 2368.512613227196,
+          "fee": 0.4329127159685416,
+          "lastTradeAt": 1798028380351,
+          "cash": 9993.710219531238,
+          "realizedPnl": -6.289780468762126,
+          "fees": 0.5056432490186062,
+          "lastDailyPnl": -6.289780468761819,
+          "equity": 9993.710219531238
+        },
+        {
+          "productId": "XRP-USD",
+          "side": "SELL",
+          "quantity": 311.94163703985834,
+          "price": 2.3123205727871055,
+          "fee": 0.4327854389016915,
+          "lastTradeAt": 1798028380351,
+          "cash": 9993.498218363555,
+          "realizedPnl": -6.50178163644544,
+          "fees": 0.5055159719517561,
+          "lastDailyPnl": -6.50178163644523,
+          "equity": 9993.498218363555
+        }
+      ],
+      "settledEquity": 39981.34442402292,
+      "settledExposure": 0,
+      "finalHash": "10ebecad28db6d4017df95a4e5ab451ceb870fd7d50f721d5a82ee95921261c1",
+      "steps": [
+        {
+          "revision": 16,
+          "equity": 39981.34442402292,
+          "exposure": 0,
+          "operations": []
+        },
+        {
+          "revision": 17,
+          "equity": 39981.34442402292,
+          "exposure": 0,
+          "operations": []
+        }
+      ]
+    },
+    "deep": {
+      "status": "ended",
+      "code": "ENDED",
+      "observations": 4,
+      "fills": [
+        {
+          "productId": "ETH-USD",
+          "side": "SELL",
+          "quantity": 0.30463050492173666,
+          "price": 2369.070666334989,
+          "fee": 0.43301471596854163,
+          "lastTradeAt": 1798028380351,
+          "cash": 9993.880117531238,
+          "realizedPnl": -6.119882468762122,
+          "fees": 0.5057452490186063,
+          "lastDailyPnl": -6.119882468761716,
+          "equity": 9993.880117531238
+        },
+        {
+          "productId": "XRP-USD",
+          "side": "SELL",
+          "quantity": 311.94163703985834,
+          "price": 2.3123205727871055,
+          "fee": 0.4327854389016915,
+          "lastTradeAt": 1798028380351,
+          "cash": 9993.498218363555,
+          "realizedPnl": -6.50178163644544,
+          "fees": 0.5055159719517561,
+          "lastDailyPnl": -6.50178163644523,
+          "equity": 9993.498218363555
+        }
+      ],
+      "settledEquity": 39981.51432202292,
+      "settledExposure": 0,
+      "finalHash": "e69705f371e323e02a4433912f5615c91964c960d2c6a6bc55db6869d6f1deac",
+      "steps": [
+        {
+          "revision": 16,
+          "equity": 39981.51432202292,
+          "exposure": 0,
+          "operations": []
+        },
+        {
+          "revision": 17,
+          "equity": 39981.51432202292,
+          "exposure": 0,
+          "operations": []
+        }
+      ]
+    },
+    "thin": {
+      "status": "halted",
+      "code": "INSUFFICIENT_DEPTH",
+      "observations": 4,
+      "fills": [
+        {
+          "productId": "XRP-USD",
+          "side": "SELL",
+          "quantity": 311.94163703985834,
+          "price": 2.3123205727871055,
+          "fee": 0.4327854389016915,
+          "lastTradeAt": 1798028380351,
+          "cash": 9993.498218363555,
+          "realizedPnl": -6.50178163644544,
+          "fees": 0.5055159719517561,
+          "lastDailyPnl": -6.50178163644523,
+          "equity": 9993.498218363555
+        }
+      ],
+      "settledEquity": 39987.56147395863,
+      "settledExposure": 727.3053305006463,
+      "finalHash": "ae72f9432eaec9cf84921eff8a5b6461993653992ed18a63f2d16f72ccd54216",
+      "steps": []
+    },
+    "miss": {
+      "status": "halted",
+      "code": "INCOMPLETE",
+      "observations": 3,
+      "fills": [
+        {
+          "productId": "XRP-USD",
+          "side": "SELL",
+          "quantity": 311.94163703985834,
+          "price": 2.3123205727871055,
+          "fee": 0.4327854389016915,
+          "lastTradeAt": 1798028380351,
+          "cash": 9993.498218363555,
+          "realizedPnl": -6.50178163644544,
+          "fees": 0.5055159719517561,
+          "lastDailyPnl": -6.50178163644523,
+          "equity": 9993.498218363555
+        }
+      ],
+      "settledEquity": 39987.56147395863,
+      "settledExposure": 727.3053305006463,
+      "finalHash": "ae72f9432eaec9cf84921eff8a5b6461993653992ed18a63f2d16f72ccd54216",
+      "steps": []
+    }
+  },
+  "sqliteSha256": "aa221e65a036203eb5c3f87d577560e177bc050837e65abba749c2b956b5d4fe"
+}
