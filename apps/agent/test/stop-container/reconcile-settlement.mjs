@@ -66,20 +66,24 @@ function amounts(p) {
 		mark: p.previousMark.price,
 	};
 }
-function sell(p, exit) {
+export function sellProtectedLong(p, exit, protocol) {
+	const productId = p.productId;
 	check(
-		exit.productId === sol &&
+		exit.productId === productId &&
+			(protocol === "P21N"
+				? productId === sol
+				: protocol === "P21Q" && ["ETH-USD", "XRP-USD"].includes(productId)) &&
 			exit.side === "LONG" &&
 			exit.quantity === p.portfolio.positionQuantity &&
 			exit.enteredAt === p.enteredAt &&
 			exit.stop === p.protection.stopLossPrice,
 	);
-	const key = `P21N-${sol}-${exit.enteredAt}`;
+	const key = `${protocol}-${productId}-${exit.enteredAt}`;
 	const intent = createOrderIntent({
 		clientOrderId: key,
 		decisionId: key,
-		productId: sol,
-		strategyIds: ["P21N-STOP"],
+		productId,
+		strategyIds: [`${protocol}-STOP`],
 		side: "SELL",
 		quantity: exit.quantity,
 		type: "MARKET",
@@ -138,7 +142,7 @@ export function settleReconciliation(id, raw12, raw13, ...observed) {
 	// cloud caller must supply the actual journal value, even for the null control.
 	const exit = observed.length === 0 ? projection.exit : observed[0];
 	check(observed.length <= 1 && isDeepStrictEqual(exit, projection.exit));
-	const broker = exit ? sell(original, exit) : null;
+	const broker = exit ? sellProtectedLong(original, exit, "P21N") : null;
 	let snapshot = raw13;
 	if (broker) {
 		// Keep only the verified market context of 13; replace the entire SOL accounting leg.
