@@ -1,0 +1,119 @@
+{
+  "protocol": "P2.1o",
+  "code": "MATCH",
+  "trial": [
+    {
+      "type": "RESERVE_12",
+      "now": 1798238000810
+    },
+    {
+      "type": "STOPPED_12",
+      "now": 1798238062660
+    },
+    {
+      "type": "RESERVE_13",
+      "now": 1798238182885
+    },
+    {
+      "type": "AUTHORIZE_SETTLEMENT",
+      "now": 1798238190189
+    },
+    {
+      "type": "SETTLED",
+      "now": 1798238190431
+    },
+    {
+      "type": "STOPPED_13",
+      "now": 1798238190836
+    },
+    {
+      "type": "RESERVE_14",
+      "now": 1798238311031
+    },
+    {
+      "type": "SAVE_14",
+      "now": 1798238322795
+    },
+    {
+      "type": "STOPPED_14",
+      "now": 1798238323941
+    }
+  ],
+  "distinctBoots": 3,
+  "restoreTransitions": 6,
+  "computeMs": [
+    59083.000822,
+    4892.708132
+  ],
+  "alarmLagMs": [
+    225,
+    195
+  ],
+  "timing": {
+    "post": 1798238184892,
+    "begin": 1798238185142,
+    "sync": 1798238185151,
+    "headers": 1798238190001
+  },
+  "leadMs": 4850,
+  "exitRows": 1,
+  "exit": {
+    "side": "LONG",
+    "quantity": 5.183766069736804,
+    "stop": 165.1895926307038,
+    "enteredAt": 1798027200000,
+    "productId": "SOL-USD",
+    "revision": 12,
+    "generation": 1,
+    "slotAt": 1798027500000,
+    "bookAt": 1798027500005,
+    "receivedAt": 1798027500030,
+    "vwap": 165
+  },
+  "broker": {
+    "side": "SELL",
+    "quantity": 5.183766069736804,
+    "price": 165,
+    "fee": 0.5131928409039436,
+    "cash": 9994.135986128127,
+    "realizedPnl": -5.8640138718725,
+    "fees": 0.5992514572960584,
+    "lastTradeAt": 1798027500030,
+    "lastDailyPnl": -5.864013871872885,
+    "equity": 9994.135986128127
+  },
+  "hashes": {
+    "control": [
+      "ff88de28fca03d57ed9f670626ee474e3c389c5036a44b847bc27c76e1aa0c83",
+      "2697147fc22cdc768b7de9a48a966a0719fd969f70e2226df97ce6939e7c7fc2"
+    ],
+    "crossing": [
+      "8eb1fc65240bf5303ac627a8b7a6639f8a3b53b1d918396dd58079e8d3ff40b4",
+      "bc4e4da725ceeaef8cee094818f57c1d81ae6d1512b900c62b5f24a0266e6437"
+    ]
+  },
+  "accountingRowsMatchLocal": true,
+  "projectionRowsMatchPrevious": true,
+  "sqliteSha256": "2c669e944c20755db8e563f7cfc5111dfdaf32fc3ffdc8f5b3feba94a533d81c",
+  "absoluteToleranceUsd": "1e-9",
+  "decimalCheck": true,
+  "scheduledTime": 1798237980000,
+  "deploymentLeadMs": 1358887,
+  "image": "sha256:01957ce6da12f1d2c399f617d39e51a769ff25e0652dec82153c404090041bbf",
+  "armedVersion": "0f4a153b-acb0-4ff0-9365-d297323223d2",
+  "dormantVersion": "a1ea5d12-b84d-4bf9-920e-c4e270e61223",
+  "identicalExports": 2,
+  "previousObjectsUnchanged": 5,
+  "otherWorkerTimestampsUnchanged": 41,
+  "closure": {
+    "originalImageRestored": true,
+    "triggers": 0,
+    "bindings": [
+      "PROBE"
+    ],
+    "urls": 0,
+    "active": 0,
+    "starting": 0,
+    "scheduling": 0
+  }
+}
