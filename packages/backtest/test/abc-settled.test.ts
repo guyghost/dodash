@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -17,8 +17,8 @@ import {
 	stepReconciledAbcBook,
 	stepSettledAbcBook,
 } from "../scripts/abc-book.js";
-import { strategies } from "../scripts/parity-config.js";
 import { prepareSettledSales } from "../src/replay.js";
+import { callPocket, depthReplayCases } from "./depth-replay-cases.js";
 
 // Exercise the real decision bytes rather than mocking the digest or depending on
 // a developer's SQLite archive. Only the test executes the local synthetic CLIs.
@@ -53,6 +53,8 @@ async function flat(book: PaperAbcBook) {
 	return { arm: "C" as const, closedBatch, indicators };
 }
 let market: Awaited<ReturnType<typeof flat>>;
+let raw15: string;
+depthReplayCases(() => raw15);
 beforeAll(async () => {
 	const root = mkdtempSync(join(tmpdir(), "abc-settled-"));
 	try {
@@ -75,6 +77,7 @@ beforeAll(async () => {
 		run("reconcile", base);
 		run("portfolio", join(base, "settlement.sqlite"), source);
 		run("settlement", source, out);
+		raw15 = readFileSync(join(source, "15.json"), "utf8");
 		const db = new DatabaseSync(join(out, "settlement.sqlite"), {
 			readOnly: true,
 		});
@@ -209,34 +212,13 @@ it("V2: each sold pocket consumes one authorization even on a failed attempt", a
 	const steps = await prepareSettledSales(JSON.stringify([book, state]));
 	expect([...steps!.keys()]).toEqual([eth, xrp]);
 	for (const id of [eth, xrp]) {
-		const p = book.pockets[id]!;
 		const window = [...book.candles[id]!.slice(1), ...market.closedBatch[id]!];
-		const step = steps!.get(id)!;
-		const call = (candles: Candle[]) =>
-			step(
-				p,
-				candles,
-				{
-					...abcConfig,
-					runId: p.runId,
-					agentId: "parity",
-					productId: p.productId,
-					strategies: strategies(book.closeAt),
-					paperSignalPolicy: abcConfig.policy,
-				},
-				market.indicators[id]![0]!,
-				{
-					warmup: abcConfig.warmup,
-					marketMode: "PAPER_WAKE",
-					passiveAnchor: "SETTLEMENT_CLOSE",
-					dailyRiskMode: "PREVIOUS_MARK",
-					priorStopMode: "STOP_FIRST",
-					abc: { arm: "C", configHash: book.configHash, record() {} },
-					async beforeStep() {},
-					propose: () => null,
-					commit() {},
-				},
-			);
+		const call = callPocket(
+			steps!.get(id)!,
+			book,
+			market.indicators[id]![0]!,
+			id,
+		);
 		expect((await call(id === eth ? window : window.slice(1))).ok).toBe(
 			id === eth,
 		);
