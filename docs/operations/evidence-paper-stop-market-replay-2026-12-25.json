@@ -1,0 +1,86 @@
+{
+  "protocol": "P2.1s",
+  "mode": "PUBLIC_ONCE",
+  "status": "ended",
+  "code": "MATCH",
+  "startAt": 1798241765208,
+  "closeAt": 1798241700000,
+  "publishedAt": 1798241772044,
+  "firstSlotAt": 1798241775000,
+  "lastAt": 1798241783273,
+  "events": 21,
+  "candleReservations": 4,
+  "l2Reservations": 4,
+  "unresolved": 0,
+  "valid": 4,
+  "missed": 0,
+  "coverage": "COMPLETE",
+  "protectedCount": 0,
+  "contacts": 0,
+  "sourceHash": "5ace1a8fec447193fa751e12d726735755fef4f5b99911dfd5153f9fb7ed85da",
+  "checkpointHash": "151af68c5f9ea2037c9d005e4932a1172ab13a2fdecce2ecd3d2d915eb56a61d",
+  "traceHash": "a84839d9f9fb55050e6109978d88f3fe387a7b2aea639a9f2350592d4a630eb3",
+  "bookHash": "20c5e9ff0f8a495dcb3ea94c2ce5134665e2572f6eb04c9c7ed39c46b462d4ac",
+  "resumedHash": "20c5e9ff0f8a495dcb3ea94c2ce5134665e2572f6eb04c9c7ed39c46b462d4ac",
+  "fullHash": "20c5e9ff0f8a495dcb3ea94c2ce5134665e2572f6eb04c9c7ed39c46b462d4ac",
+  "node": "22.23.3",
+  "sqliteSha256": "acb666fa1392e97c38868c1376ef2835706a91f700c346f809784dd0041a6b51",
+  "technicalTimings": {
+    "BTC-USD": {
+      "CANDLE": {
+        "receivedAt": 1798241765595
+      },
+      "L2": {
+        "sentAt": 1798241775004,
+        "receivedAt": 1798241775326,
+        "bookAt": 1798241774545,
+        "delayMs": 322,
+        "ageMs": 781,
+        "bidLevels": 20,
+        "askLevels": 20
+      }
+    },
+    "ETH-USD": {
+      "CANDLE": {
+        "receivedAt": 1798241765597
+      },
+      "L2": {
+        "sentAt": 1798241775008,
+        "receivedAt": 1798241775315,
+        "bookAt": 1798241774545,
+        "delayMs": 307,
+        "ageMs": 770,
+        "bidLevels": 20,
+        "askLevels": 20
+      }
+    },
+    "SOL-USD": {
+      "CANDLE": {
+        "receivedAt": 1798241765599
+      },
+      "L2": {
+        "sentAt": 1798241775010,
+        "receivedAt": 1798241775334,
+        "bookAt": 1798241774545,
+        "delayMs": 324,
+        "ageMs": 789,
+        "bidLevels": 20,
+        "askLevels": 20
+      }
+    },
+    "XRP-USD": {
+      "CANDLE": {
+        "receivedAt": 1798241765601
+      },
+      "L2": {
+        "sentAt": 1798241775013,
+        "receivedAt": 1798241775332,
+        "bookAt": 1798241774545,
+        "delayMs": 319,
+        "ageMs": 787,
+        "bidLevels": 20,
+        "askLevels": 20
+      }
+    }
+  }
+}
