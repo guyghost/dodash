@@ -430,7 +430,7 @@ type ProductStep = {
 };
 
 function coherentPocket(state: PaperAbcProductState, config: BacktestConfig,
-  abc: NonNullable<PaperReplayDiagnostic["abc"]>, prior: Candle): boolean {
+  abc: NonNullable<PaperReplayDiagnostic["abc"]>, prior: Candle, verifiedSol: PaperAbcProductState | null): boolean {
   const { portfolio, closeAt, previousMark, lastTradeAt, enteredAt, protection, dailyRiskWindow } = state;
   if (state.version !== 1 || state.runId !== config.runId || state.productId !== config.productId ||
       state.arm !== abc.arm || state.configHash !== abc.configHash ||
@@ -440,7 +440,8 @@ function coherentPocket(state: PaperAbcProductState, config: BacktestConfig,
       !dailyRiskWindow || !portfolio || portfolio.cash < 0 || state.fees < 0 ||
       ![state.fees, state.realizedPnl, state.lastDailyPnl, portfolio.cash,
         portfolio.positionQuantity, portfolio.averagePrice].every(Number.isFinite) ||
-      (lastTradeAt !== null && (!Number.isSafeInteger(lastTradeAt) || lastTradeAt < 0 || lastTradeAt > closeAt + 1))) {
+      (lastTradeAt !== null && (!Number.isSafeInteger(lastTradeAt) || lastTradeAt < 0 ||
+        (lastTradeAt > closeAt + 1 && state !== verifiedSol)))) {
     return false;
   }
   if (portfolio.positionQuantity === 0) {
@@ -462,6 +463,41 @@ export async function stepPaperAbcProduct(
   diagnostic: PaperReplayDiagnostic,
   initialPrevious?: IndicatorSnapshot,
 ): Promise<Result<PaperAbcProductState, BacktestReplayError>> {
+  return advanceProduct(null, previous, candles, config, indicators, diagnostic, initialPrevious);
+}
+
+// P2.1n: issue a single-use step only for the complete corrected book. Bind
+// the pocket to authenticated bytes, never to an object held by the caller.
+export async function prepareReconciledSol(encoded: string): Promise<typeof stepPaperAbcProduct | null> {
+  if (typeof encoded !== "string") return null;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(encoded));
+  const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  if (hash !== "2b8d216e16652219fb76147063f56f0bffe7d08d652e80b2d3fc77b11bf5c95c") return null;
+  const book = JSON.parse(encoded);
+  const sol: PaperAbcProductState = book.pockets["SOL-USD"];
+  const history: Candle[] = book.candles["SOL-USD"];
+  const prior = history.at(-1)!;
+  if (sol.arm !== "C" || sol.revision !== 13 || sol.productId !== "SOL-USD" ||
+      sol.closeAt !== Date.UTC(2026, 11, 23, 12, 5) || sol.lastTradeAt !== sol.closeAt + 30) return null;
+  let used = false;
+  return async (previous, candles, config, indicators, diagnostic, initialPrevious) => {
+    if (used) return err({ code: "INVALID_BACKTEST_CONFIG" });
+    used = true;
+    const window = structuredClone(candles);
+    const bar = window.at(-1);
+    if (JSON.stringify(previous) !== JSON.stringify(sol) || config.intervalMs !== 300_000 ||
+        JSON.stringify(window.slice(0, -1)) !== JSON.stringify(history.slice(1)) ||
+        !bar || bar.start !== sol.closeAt || bar.volume !== prior.volume ||
+        ![bar.open, bar.high, bar.low, bar.close].every(value => value === prior.close)) {
+      return err({ code: "INVALID_BACKTEST_CONFIG" });
+    }
+    return advanceProduct(sol, sol, window, config, indicators, diagnostic, initialPrevious);
+  };
+}
+
+async function advanceProduct(verifiedSol: PaperAbcProductState | null,
+  ...[previous, candles, config, indicators, diagnostic, initialPrevious]: Parameters<typeof stepPaperAbcProduct>
+): Promise<Result<PaperAbcProductState, BacktestReplayError>> {
   const current = candles.at(-1);
   const prior = candles.at(-2);
   const seed = previous === null ? initialPrevious : previous?.previousIndicators;
@@ -472,7 +508,7 @@ export async function stepPaperAbcProduct(
       // A priority reduction skips evaluation, so its last snapshot is one bar older.
       (seed.candleClosedAt !== prior.start &&
         (previous === null || seed.candleClosedAt !== prior.start - config.intervalMs)) ||
-      (previous !== null && (initialPrevious !== undefined || !coherentPocket(previous, config, abc, prior)))) {
+      (previous !== null && (initialPrevious !== undefined || !coherentPocket(previous, config, abc, prior, verifiedSol)))) {
     return err({ code: "INVALID_BACKTEST_CONFIG" });
   }
   return replay(candles, config, undefined, { paperDiagnostic: diagnostic }, { previous, seed, indicators });

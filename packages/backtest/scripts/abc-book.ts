@@ -18,6 +18,7 @@ import { createActor } from "xstate";
 import type { PaperAbcOmission } from "../src/paper-abc-economic.js";
 import {
 	type PaperAbcProductState,
+	prepareReconciledSol,
 	stepPaperAbcProduct,
 } from "../src/replay.js";
 import { abcConfig, strategies } from "./parity-config.js";
@@ -66,16 +67,55 @@ function validSnapshot(
 	);
 }
 
+export async function stepPaperAbcBook(input: PaperAbcStep) {
+	return advanceBook(input);
+}
+
+/** P2.1n only. Detach all inputs before hashing or awaiting any product. */
+export async function stepReconciledAbcBook(input: PaperAbcStep) {
+	try {
+		const { previous, arm, closedBatch, indicators } = structuredClone(input);
+		if (
+			!previous ||
+			arm !== "C" ||
+			previous.arm !== "C" ||
+			previous.revision !== 13
+		)
+			return "INVALID" as const;
+		const encoded = JSON.stringify(previous);
+		const stepSol = await prepareReconciledSol(encoded);
+		if (!stepSol) return "INVALID" as const;
+		const book: PaperAbcBook = JSON.parse(encoded);
+		for (const id of products) {
+			const prior = book.candles[id]!.at(-1)!;
+			const bar = closedBatch[id]?.[0];
+			if (
+				!bar ||
+				bar.start !== book.closeAt ||
+				bar.volume !== prior.volume ||
+				![bar.open, bar.high, bar.low, bar.close].every(
+					(value) => value === prior.close,
+				)
+			)
+				return "INVALID" as const;
+		}
+		return advanceBook(
+			{ previous: book, arm, closedBatch, indicators },
+			stepSol,
+		);
+	} catch {
+		return "INVALID" as const;
+	}
+}
+
 /** Only the first batch supplies warmup. Each later call appends one observation.
  * A disposable actor restores the running gate from its sufficient statistics:
  * exposure (including pending limits) and the last published PnL of each pocket.
  * Neither the previous proposal nor its verdict is used for the next admission. */
-export async function stepPaperAbcBook({
-	previous,
-	arm,
-	closedBatch,
-	indicators,
-}: PaperAbcStep) {
+async function advanceBook(
+	{ previous, arm, closedBatch, indicators }: PaperAbcStep,
+	stepSol?: typeof stepPaperAbcProduct,
+) {
 	const actor = createActor(multiProductPortfolioMachine, {
 		input: { products, limits: portfolioRisk },
 	}).start();
@@ -174,7 +214,8 @@ export async function stepPaperAbcBook({
 			candles[id] = window.slice(-warmup);
 			const mark = batch.at(-1)!.close;
 			let reservation: PassiveReservation | null = null;
-			const result = await stepPaperAbcProduct(
+			const step = stepSol && id === "SOL-USD" ? stepSol : stepPaperAbcProduct;
+			const result = await step(
 				previous?.pockets[id] ?? null,
 				window,
 				{
