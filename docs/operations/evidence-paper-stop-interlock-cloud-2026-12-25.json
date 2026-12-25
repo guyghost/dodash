@@ -1,0 +1,249 @@
+{
+  "protocol": "P2.1m",
+  "imageDigest": "sha256:da9ef6da0b6e52bd11f9283013bff24db1010ea5691ca04815766947318e9e41",
+  "deploymentCompletedAt": 1798227090244,
+  "target": 1798228440000,
+  "sqliteSHA256": "a73e465170aa35e46d3f25299406140fbd9da80ef9c8fb000ce93b443e3aace1",
+  "journal": [
+    {
+      "seq": 1,
+      "event": "RESERVE_12",
+      "at": 1798228488996,
+      "code": "RESERVED_12",
+      "revision": 0
+    },
+    {
+      "seq": 2,
+      "event": "SAVE_12",
+      "at": 1798228552254,
+      "code": "SAVED",
+      "revision": 12
+    },
+    {
+      "seq": 3,
+      "event": "STOPPED_12",
+      "at": 1798228552842,
+      "code": "OFFLINE",
+      "revision": 12
+    },
+    {
+      "seq": 4,
+      "event": "RESERVE_13",
+      "at": 1798228672889,
+      "code": "RESERVED_13",
+      "revision": 12
+    },
+    {
+      "seq": 5,
+      "event": "SAVE_13",
+      "at": 1798228679749,
+      "code": "RESTORED",
+      "revision": 13
+    },
+    {
+      "seq": 6,
+      "event": "STOPPED_13",
+      "at": 1798228680035,
+      "code": "MATCH",
+      "revision": 13
+    }
+  ],
+  "proofs": [
+    {
+      "scenario": "P2.1k",
+      "node": "v22.23.3",
+      "platform": "linux",
+      "arch": "x64",
+      "bootId": "20b50048-f7a5-4689-a0e6-51ed2d9c3890",
+      "revision": 12,
+      "steps": 12,
+      "parent": null,
+      "snapshotHash": "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+      "snapshotBytes": 196039,
+      "positions": {
+        "BTC-USD": null,
+        "ETH-USD": null,
+        "SOL-USD": {
+          "side": "LONG",
+          "quantity": 5.183766069736804,
+          "enteredAt": 1798027200000,
+          "stop": 165.1895926307038
+        },
+        "XRP-USD": null
+      },
+      "fingerprint": "7284aa9686519a1b1a1d15b4c24b8e2f544b187153b2aabc019bd531a4f7c021",
+      "elapsedMs": 61454.86611
+    },
+    {
+      "scenario": "P2.1k",
+      "node": "v22.23.3",
+      "platform": "linux",
+      "arch": "x64",
+      "bootId": "937ec594-f9ef-4c56-813f-1f20f679c062",
+      "revision": 13,
+      "steps": 1,
+      "parent": "5f1370f933260f48fe8d6ff1a49cdde748895f8773ce02967d56772dd9fb3b5f",
+      "snapshotHash": "ff88de28fca03d57ed9f670626ee474e3c389c5036a44b847bc27c76e1aa0c83",
+      "snapshotBytes": 195821,
+      "positions": {
+        "BTC-USD": null,
+        "ETH-USD": null,
+        "SOL-USD": null,
+        "XRP-USD": null
+      },
+      "fingerprint": "24f03e60c4e15c94cedec4932919617cfd925d2c4988b74f9383d10e7601a7f6",
+      "elapsedMs": 5282.18986
+    }
+  ],
+  "observations": [
+    {
+      "event": "TICK",
+      "scheduledTime": 1798228488000,
+      "now": 1798228488710,
+      "code": "ADMIT"
+    },
+    {
+      "event": "START_REQUESTED",
+      "at": 1798228489011
+    },
+    {
+      "event": "READY",
+      "at": 1798228490684
+    },
+    {
+      "event": "ARMED",
+      "due": 1798228672842,
+      "at": 1798228552965
+    },
+    {
+      "event": "WAKE",
+      "at": 1798228672889,
+      "scheduledTime": 1798228672842,
+      "code": "ADMIT"
+    },
+    {
+      "event": "PROTECTION",
+      "revision": 12,
+      "positions": {
+        "BTC-USD": null,
+        "ETH-USD": null,
+        "SOL-USD": {
+          "side": "LONG",
+          "quantity": 5.183766069736804,
+          "enteredAt": 1798027200000,
+          "stop": 165.1895926307038
+        },
+        "XRP-USD": null
+      }
+    },
+    {
+      "event": "START_REQUESTED",
+      "at": 1798228672911
+    },
+    {
+      "event": "READY",
+      "at": 1798228674359
+    },
+    {
+      "event": "PROTECTION",
+      "revision": 13,
+      "positions": {
+        "BTC-USD": null,
+        "ETH-USD": null,
+        "SOL-USD": null,
+        "XRP-USD": null
+      }
+    }
+  ],
+  "previousControlUnchanged": true,
+  "interlock": {
+    "event": "INTERLOCK_TIMING",
+    "post": 1798228674359,
+    "begin": 1798228674609,
+    "sync": 1798228674621,
+    "headers": 1798228679710,
+    "code": "MATCH"
+  },
+  "projection": [
+    {
+      "runId": "control",
+      "seq": 1,
+      "event": "PUBLISH",
+      "status": "watching",
+      "generation": 1
+    },
+    {
+      "runId": "control",
+      "seq": 2,
+      "event": "BEGIN",
+      "status": "computing",
+      "generation": 1
+    },
+    {
+      "runId": "control",
+      "seq": 3,
+      "event": "BOOK",
+      "status": "computing",
+      "generation": 1
+    },
+    {
+      "runId": "control",
+      "seq": 4,
+      "event": "RESULT",
+      "status": "flat",
+      "generation": 2
+    },
+    {
+      "runId": "crossing",
+      "seq": 1,
+      "event": "PUBLISH",
+      "status": "watching",
+      "generation": 1
+    },
+    {
+      "runId": "crossing",
+      "seq": 2,
+      "event": "BEGIN",
+      "status": "computing",
+      "generation": 1
+    },
+    {
+      "runId": "crossing",
+      "seq": 3,
+      "event": "BOOK",
+      "status": "closed",
+      "generation": 2
+    }
+  ],
+  "exit": {
+    "side": "LONG",
+    "quantity": 5.183766069736804,
+    "stop": 165.1895926307038,
+    "enteredAt": 1798027200000,
+    "productId": "SOL-USD",
+    "revision": 12,
+    "generation": 1,
+    "slotAt": 1798027500000,
+    "bookAt": 1798027500005,
+    "receivedAt": 1798027500030,
+    "vwap": 165
+  },
+  "localProjectionMatch": true,
+  "priorObjectsUnchanged": 4,
+  "matchingSQLiteExports": 2,
+  "armedVersion": "77bfa50e-3549-429d-a787-78a6359ea1f3",
+  "dormantVersion": "3813decf-9c73-4e32-90fc-4c7911a1243e",
+  "closure": {
+    "firstAttempt": "FETCH_FAILED",
+    "targets": 0,
+    "bindings": [
+      "PROBE"
+    ],
+    "urls": 0,
+    "active": 0,
+    "starting": 0,
+    "scheduling": 0,
+    "otherDodashWorkersChanged": 0,
+    "otherWorkerTimestampsChangedOutsideDodash": 7
+  }
+}
