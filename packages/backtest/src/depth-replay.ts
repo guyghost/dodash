@@ -9,7 +9,7 @@ import {
 	STOP_SETTLEMENT_HASH,
 	type StopDepthSettlementEvent,
 } from "@dodash/models";
-import type { PaperAbcStep } from "./abc-book.types.js";
+import type { PaperAbcBook, PaperAbcStep } from "./abc-book.types.js";
 import { indicators as config } from "./abc-indicators.js";
 import {
 	sameDepthValue as same,
@@ -96,6 +96,19 @@ export async function rebuildDepthStep(
 			return null;
 		sold.add(id);
 	}
+	return verifySaleWindows(
+		{ arm, previous, closedBatch, indicators },
+		book,
+		sold,
+	);
+}
+
+export async function verifySaleWindows(
+	{ arm, previous, closedBatch, indicators }: PaperAbcStep,
+	book: PaperAbcBook,
+	sold: ReadonlySet<string>,
+) {
+	if (!previous || !sold.size) return null;
 	// The next candle cannot affect pricing. Recalculate all four snapshots after
 	// settlement, even for unsold products contributing to the portfolio gate.
 	if (

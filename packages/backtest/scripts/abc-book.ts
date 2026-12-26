@@ -21,8 +21,10 @@ import type { PaperAbcBook, PaperAbcStep } from "../src/abc-book.types.js";
 import type { DepthStepProof } from "../src/depth-replay.js";
 import type { PaperAbcOmission } from "../src/paper-abc-economic.js";
 import {
+	type MarketWindowProof,
 	type PaperAbcProductState,
 	prepareDepthSales,
+	prepareMarketWindowSales,
 	prepareReconciledSol,
 	prepareSettledSales,
 	stepPaperAbcProduct,
@@ -112,6 +114,20 @@ export async function stepDepthSettledAbcBook(
 ) {
 	try {
 		const prepared = await prepareDepthSales(input, proof);
+		if (!prepared) return "INVALID" as const;
+		return await advanceBook(prepared.input, prepared.steps);
+	} catch {
+		return "INVALID" as const;
+	}
+}
+
+/** P2.1u: original step 12 plus START…SETTLED; never accept a corrected input. */
+export async function stepMarketWindowAbcBook(
+	input: PaperAbcStep,
+	proof: MarketWindowProof,
+) {
+	try {
+		const prepared = await prepareMarketWindowSales(input, proof);
 		if (!prepared) return "INVALID" as const;
 		return await advanceBook(prepared.input, prepared.steps);
 	} catch {

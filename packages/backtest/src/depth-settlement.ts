@@ -1,12 +1,16 @@
 import { createOrderIntent } from "@dodash/domain";
 import {
 	initialStopDepthSettlement,
+	initialStopMarketWindow,
 	resolveDailyRiskWindow,
 	resolveStopDepthSettlement,
+	resolveStopMarketWindow,
 	STOP_SETTLEMENT_HASH,
+	type StopDepthExit,
 	type StopDepthFill,
 	type StopDepthSettlementEvent,
 	type StopDepthSettlementState,
+	type StopMarketWindowEvent,
 } from "@dodash/models";
 import { executePaperOrder } from "@dodash/paper-execution";
 import type { PaperAbcBook } from "./abc-book.types.js";
@@ -55,7 +59,12 @@ export function sameDepthValue(actual: unknown, expected: unknown): boolean {
 	);
 }
 
-function sell(p: PaperAbcProductState, price: number, executedAt: number) {
+function sell(
+	protocol: "P21T" | "P21U",
+	p: PaperAbcProductState,
+	price: number,
+	executedAt: number,
+) {
 	const { productId, enteredAt } = p,
 		quantity = p.portfolio.positionQuantity;
 	if (
@@ -65,12 +74,12 @@ function sell(p: PaperAbcProductState, price: number, executedAt: number) {
 		quantity <= 0
 	)
 		throw Error("INVALID_SETTLEMENT");
-	const key = `P21T-${productId}-${enteredAt}`;
+	const key = `${protocol}-${productId}-${enteredAt}`;
 	const intent = createOrderIntent({
 		clientOrderId: key,
 		decisionId: key,
 		productId,
-		strategyIds: ["P21T-STOP"],
+		strategyIds: [`${protocol}-STOP`],
 		type: "MARKET",
 		side: "SELL",
 		quantity,
@@ -149,10 +158,29 @@ export async function settleDepthEvents(
 		if (pricing.status !== (last ? "pricing" : "watching"))
 			throw Error(pricing.code);
 	}
+	const { book, fills } = applyDepthSales("P21T", source, pricing.exits);
+	const event: Extract<StopDepthSettlementEvent, { type: "SETTLED" }> = {
+		type: "SETTLED",
+		fills,
+	};
+	const state: StopDepthSettlementState = resolveStopDepthSettlement(
+		pricing,
+		event,
+	);
+	if (state.status !== "ready" && state.status !== "halted")
+		throw Error("INVALID_SETTLEMENT");
+	return { event, book, state };
+}
+
+function applyDepthSales(
+	protocol: "P21T" | "P21U",
+	source: PaperAbcBook,
+	exits: readonly StopDepthExit[],
+) {
 	const pockets = { ...source.pockets },
 		equity = { ...source.equity },
 		exposure = { ...source.exposure };
-	const fills = pricing.exits.map((exit): StopDepthFill => {
+	const fills = exits.map((exit): StopDepthFill => {
 		const { productId, enteredAt } = exit;
 		const p = pockets[productId];
 		if (
@@ -164,7 +192,7 @@ export async function settleDepthEvents(
 			exit.stop !== p.protection?.stopLossPrice
 		)
 			throw Error("INVALID_SETTLEMENT");
-		const { pocket, fill } = sell(p, exit.vwap, exit.receivedAt);
+		const { pocket, fill } = sell(protocol, p, exit.vwap, exit.receivedAt);
 		pockets[productId] = pocket;
 		equity[productId] = pocket.portfolio.cash;
 		exposure[productId] = 0;
@@ -182,16 +210,48 @@ export async function settleDepthEvents(
 			equity: pocket.portfolio.cash,
 		};
 	});
-	const event: Extract<StopDepthSettlementEvent, { type: "SETTLED" }> = {
-		type: "SETTLED",
-		fills,
-	};
-	const state: StopDepthSettlementState = resolveStopDepthSettlement(
-		pricing,
-		event,
-	);
-	if (state.status !== "ready" && state.status !== "halted")
-		throw Error("INVALID_SETTLEMENT");
-	const book: PaperAbcBook = { ...source, pockets, equity, exposure };
-	return { event, book, state };
+	return { book: { ...source, pockets, equity, exposure }, fills };
+}
+
+// Only the Node caller has the complete 1→12 source trace. This projection
+// prices the authenticated native book; it never grants a right to advance.
+export async function settleMarketWindow(
+	events: readonly StopMarketWindowEvent[],
+) {
+	// START + four reserve/result pairs + grid + publication + ≤188 pairs + SEAL.
+	if (
+		!Array.isArray(events) ||
+		events.length < 12 ||
+		events.length > 12 + 2 * 188
+	)
+		throw Error("INVALID_JOURNAL");
+	const journal = structuredClone(events);
+	if (
+		journal[0]?.type !== "START" ||
+		journal.at(-1)?.type !== "SEAL" ||
+		!sameDepthValue(journal, JSON.parse(JSON.stringify(journal)))
+	)
+		throw Error("INVALID_JOURNAL");
+	let state = initialStopMarketWindow();
+	let source: PaperAbcBook | undefined;
+	for (const event of journal) {
+		if (event.type === "PUBLISHED") source = event.book as PaperAbcBook;
+		state = resolveStopMarketWindow(state, event);
+		if (
+			state.status === "failed" ||
+			state.status === "halted" ||
+			event.type === "RESET" ||
+			event.type === "SETTLED"
+		)
+			throw Error("INVALID_JOURNAL");
+	}
+	if (
+		!source ||
+		state.status !== "pricing" ||
+		source.revision !== 12 ||
+		source.arm !== "C" ||
+		!source.candles
+	)
+		throw Error("INVALID_BOOK");
+	return applyDepthSales("P21U", source, state.exits);
 }

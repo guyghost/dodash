@@ -1,11 +1,12 @@
-import type { PaperAbcStep } from "./abc-book.types.js";
+import type { PaperAbcBook, PaperAbcStep } from "./abc-book.types.js";
 import { indicators as abcIndicators } from "./abc-indicators.js";
-import { rebuildDepthStep, type DepthStepProof } from "./depth-replay.js";
-import { sameDepthValue } from "./depth-settlement.js";
+import { rebuildDepthStep, verifySaleWindows, type DepthStepProof } from "./depth-replay.js";
+import { sameDepthValue, settleMarketWindow } from "./depth-settlement.js";
 import { allocatePaperAbc, type PaperAbcOmission } from "./paper-abc-economic.js";
 import { allocateSignals, type AllocationError } from "@dodash/allocator";
 import {
   createOrderIntent,
+  createProductId,
   createClientOrderId,
   createSignal,
   err,
@@ -28,6 +29,10 @@ import {
   type IndicatorSnapshot,
 } from "@dodash/indicators-prolog";
 import {
+  ABC_PROTOCOL,
+  initialStopMarketWindow,
+  resolveStopMarketWindow,
+  type StopMarketWindowEvent,
   activeProtectivePolicyEquals,
   calibrateConfidence,
   computePaperRiskBasedAllocationBounds,
@@ -434,8 +439,8 @@ type ProductStep = {
   readonly indicators: IndicatorSnapshot;
 };
 
-function coherentPocket(state: PaperAbcProductState, config: BacktestConfig,
-  abc: NonNullable<PaperReplayDiagnostic["abc"]>, prior: Candle, verifiedSale: PaperAbcProductState | null): boolean {
+function coherentPocket(state: PaperAbcProductState, config: Pick<BacktestConfig, "runId" | "productId" | "intervalMs">,
+  abc: Pick<NonNullable<PaperReplayDiagnostic["abc"]>, "arm" | "configHash">, prior: Candle, verifiedSale: PaperAbcProductState | null): boolean {
   const { portfolio, closeAt, previousMark, lastTradeAt, enteredAt, protection, dailyRiskWindow } = state;
   if (state.version !== 1 || state.runId !== config.runId || state.productId !== config.productId ||
       state.arm !== abc.arm || state.configHash !== abc.configHash ||
@@ -476,10 +481,61 @@ async function bookDigest(encoded: string) {
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
 }
 
+export type MarketWindowProof = Readonly<{
+  events: readonly StopMarketWindowEvent[];
+  step12: Readonly<{
+    book: PaperAbcBook;
+    decisions: readonly ParityRow[];
+    operations: readonly unknown[];
+    omissions: readonly PaperAbcOmission[];
+  }>;
+}>;
+
+// P2.1u: the caller reconstructs the entire trace, not just its published hash.
+// Check the original with no sale exception *before* any settlement can erase
+// invalid protection, trade time, or entry identity. Only then derive sold steps.
+export async function prepareMarketWindowSales(input: PaperAbcStep, proof: MarketWindowProof) {
+  const request = structuredClone(input), evidence = structuredClone(proof);
+  const { previous, arm } = request, { events, step12 } = evidence;
+  const { products, intervalMs, warmup } = ABC_PROTOCOL;
+  if (arm !== "C" || previous?.arm !== "C" || previous.revision !== 12 ||
+      previous.configHash !== ABC_PROTOCOL.arms.C.configHash || Object.keys(evidence).length !== 2 ||
+      !Array.isArray(events) || events.length > 389 || events.at(-1)?.type !== "SETTLED" ||
+      Object.keys(step12).length !== 4 || !Array.isArray(step12.decisions) ||
+      step12.decisions.length !== products.length || !Array.isArray(step12.operations) ||
+      !Array.isArray(step12.omissions) || !sameDepthValue(evidence, JSON.parse(JSON.stringify(evidence)))) return null;
+  const published = events.find(e => e.type === "PUBLISHED");
+  if (!published || !sameDepthValue(previous, step12.book) || !sameDepthValue(previous, published.book) ||
+      published.hash !== await bookDigest(JSON.stringify(step12))) return null;
+  for (const [rank, id] of products.entries()) {
+    const product = createProductId(id), p = previous.pockets[id], history = previous.candles[id];
+    const row = step12.decisions[rank];
+    if (!product.ok || !p || p.revision !== 12 || p.closeAt !== previous.closeAt ||
+        !history || history.length !== warmup || !validateMarketDataIntegrity(history, intervalMs, null).ok ||
+        !coherentPocket(p, { runId: `parity:${id}`, productId: product.value, intervalMs }, previous, history.at(-1)!, null) ||
+        !row || row.productId !== id || row.closeAt !== p.closeAt || row.lastTradeAt !== p.lastTradeAt ||
+        row.cash !== p.portfolio.cash || row.positionQuantity !== p.portfolio.positionQuantity ||
+        row.averagePrice !== p.portfolio.averagePrice || !sameDepthValue(row.protection, p.protection)) return null;
+  }
+  const { book, fills } = await settleMarketWindow(events.slice(0, -1));
+  const settled = events.at(-1)!;
+  if (!fills.length || settled.type !== "SETTLED" || !sameDepthValue(settled.fills, fills) ||
+      settled.hash !== await bookDigest(JSON.stringify(book))) return null;
+  const state = events.reduce(resolveStopMarketWindow, initialStopMarketWindow());
+  if (state.status !== "waiting" || state.bookHash !== published.hash || state.settledHash !== settled.hash ||
+      state.closeAt !== previous.closeAt || !sameDepthValue(state.fills, fills)) return null;
+  const sold = new Set(fills.map(f => f.productId));
+  if (sold.size !== fills.length) return null;
+  return bindDepthSteps(await verifySaleWindows(request, book, sold));
+}
+
 // P2.1t: do not expose advanceProduct or an option to trust a corrected pocket.
 // Each sale gets a private, single-use capability for this precise market window.
 export async function prepareDepthSales(input: PaperAbcStep, proof: DepthStepProof) {
-  const verified = await rebuildDepthStep(input, proof);
+  return bindDepthSteps(await rebuildDepthStep(input, proof));
+}
+
+function bindDepthSteps(verified: Awaited<ReturnType<typeof rebuildDepthStep>>) {
   if (!verified) return null;
   const steps = new Map<string, typeof stepPaperAbcProduct>();
   for (const [id, { candles, snapshot }] of verified.windows) {
