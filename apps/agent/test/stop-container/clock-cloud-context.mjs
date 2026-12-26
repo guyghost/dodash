@@ -15,7 +15,7 @@ const worker = "paper-stop-market-clock-worker",
 
 // Keep the day worker, fork and verifier on distinct URLs even if esbuild
 // moves their code into a shared chunk. Neither older replay CLI is an entry.
-function setup(b) {
+function setup(b, checkpoint) {
 	b.onResolve({ filter: /^clock:engine$/ }, () => ({
 		path: "engine",
 		namespace: "clock",
@@ -27,7 +27,12 @@ function setup(b) {
  export {windowCandles} from './paper-stop-market-window-fixture.mjs';
  export {clockCandidateJob} from './paper-stop-market-clock-job.mjs';
  export {T} from './paper-stop-market-relay-fixture.mjs';
- export {runInjectedMarketClock} from './paper-stop-market-clock-runner.mjs';
+ ${
+		checkpoint
+			? `export {runInjectedCheckpointMarketClock} from './paper-stop-market-clock-runner.mjs';
+ export {clockSimulation} from './paper-stop-market-clock-injected.mjs';`
+			: `export {runInjectedMarketClock} from './paper-stop-market-clock-runner.mjs';`
+ }
  `,
 	}));
 	b.onLoad({ filter: /paper-stop-shadow-book\.mjs$/ }, ({ path }) => {
@@ -56,7 +61,19 @@ function setup(b) {
 		},
 	);
 }
-async function bundle() {
+// Only the remote writer adds the checkpoint image's bounded entry point.
+export const checkpointClockFiles = () => bundle(true);
+async function bundle(checkpoint = false) {
+	const child = "paper-stop-market-clock-checkpoint-child";
+	const entryPoints = {
+		server: checkpoint
+			? "clock-cloud-server-checkpoint.mjs"
+			: "clock-cloud-server.mjs",
+		engine: "clock:engine",
+		[worker]: `../../scripts/${worker}.mjs`,
+		[verifier]: `../../scripts/${verifier}.mjs`,
+	};
+	if (checkpoint) entryPoints[child] = `../../scripts/${child}.mjs`;
 	const { outputFiles, metafile } = await build({
 		absWorkingDir: dir,
 		bundle: true,
@@ -69,20 +86,13 @@ async function bundle() {
 		outdir: "out",
 		outExtension: { ".js": ".mjs" },
 		legalComments: "none",
-		entryPoints: {
-			server: "clock-cloud-server.mjs",
-			engine: "clock:engine",
-			[worker]: `../../scripts/${worker}.mjs`,
-			[verifier]: `../../scripts/${verifier}.mjs`,
-		},
+		entryPoints,
 		banner: {
 			js: `import {createRequire as makeRequire} from 'node:module';const require=makeRequire(import.meta.url);`,
 		},
-		plugins: [{ name: "static-clock", setup }],
+		plugins: [{ name: "static-clock", setup: (b) => setup(b, checkpoint) }],
 	});
-	const names = new Set(
-		["server", "engine", worker, verifier].map((n) => `${n}.mjs`),
-	);
+	const names = new Set(Object.keys(entryPoints).map((n) => `${n}.mjs`));
 	for (const [name, out] of Object.entries(metafile.outputs)) {
 		if (
 			!names.has(basename(name)) &&

@@ -11,7 +11,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { createClockCloudImage } from "./clock-cloud-context.mjs";
+import {
+	checkpointClockFiles,
+	createClockCloudImage,
+} from "./clock-cloud-context.mjs";
 
 // Keep the P2.1x image unchanged. GNU timeout (Debian coreutils) is PID 1
 // here: SIGTERM at 775 s, then SIGKILL even if the Node loop is blocked.
@@ -54,10 +57,32 @@ export async function createClockRemoteImage(destination) {
 		await rm(root, { recursive: true, force: true });
 	}
 }
+export async function createClockRemoteCheckpointImage(destination) {
+	if (!destination) throw Error("NEW_DIRECTORY_REQUIRED");
+	const files = await checkpointClockFiles();
+	const names = files.map(([name]) => name).sort();
+	if (
+		!names.includes("server.mjs") ||
+		!names.includes("paper-stop-market-clock-checkpoint-child.mjs") ||
+		names.some((name) => !/^[-\w]+\.mjs$/.test(name))
+	)
+		throw Error("INVALID_IMAGE");
+	const recipe = `FROM ${pinned}\nWORKDIR /app\nCOPY --chmod=0444 ${names.join(" ")} ./\nUSER node\nEXPOSE 8080\n${remote}\n`;
+	await mkdir(destination, { mode: 0o700 });
+	for (const [name, bytes] of [...files, ["Dockerfile", recipe]])
+		await writeFile(join(destination, name), bytes, {
+			flag: "wx",
+			mode: 0o644,
+		});
+}
 if (
 	process.argv[1] &&
 	pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
-	if (process.argv.length !== 3) throw Error("NEW_DIRECTORY_REQUIRED");
-	await createClockRemoteImage(process.argv[2]);
+	const [option, directory] = process.argv.slice(2);
+	if (process.argv.length === 4 && option === "--checkpoint")
+		await createClockRemoteCheckpointImage(directory);
+	else if (process.argv.length === 3 && option && !option.startsWith("--"))
+		await createClockRemoteImage(option);
+	else throw Error("NEW_DIRECTORY_REQUIRED");
 }
