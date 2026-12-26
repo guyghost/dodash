@@ -1,12 +1,8 @@
-import {
-	close15,
-	near,
-	readPockets,
-} from "./paper-stop-depth-settlement.book.js";
+import { depthExits, verifyDepthFills } from "./paper-stop-depth-accounting.js";
+import { close15, readPockets } from "./paper-stop-depth-settlement.book.js";
 import type {
 	StopDepthSettlementEvent as Event,
 	StopDepthSettlementState as State,
-	StopDepthExit,
 	StopDepthFill,
 } from "./paper-stop-depth-settlement.types.js";
 import { resolvePaperStopMarket } from "./paper-stop-market.js";
@@ -134,86 +130,22 @@ function observe(
 	});
 }
 function seal(s: State): State {
-	const exits: StopDepthExit[] = [];
-	for (const { contact: c, position: p, misses } of Object.values(s.observers))
-		if (p && c && c.vwap !== null && !misses)
-			exits.push(
-				Object.freeze({
-					productId: p.productId,
-					side: "LONG",
-					enteredAt: p.enteredAt,
-					stop: p.stop,
-					quantity: p.quantity,
-					vwap: c.vwap,
-					receivedAt: c.receivedAt,
-				}),
-			);
 	return Object.freeze({
 		...s,
 		status: "pricing",
 		code: "PRICING",
-		exits: Object.freeze(exits),
+		exits: depthExits(s),
 	});
 }
 function settle(s: State, fills: readonly StopDepthFill[]): State {
-	const invalid = () => fail(s, "INVALID_SETTLEMENT");
-	if (!Array.isArray(fills) || fills.length !== s.exits.length)
-		return invalid();
-	const pockets = { ...s.pockets },
-		verified: StopDepthFill[] = [];
-	for (const x of s.exits) {
-		const p = pockets[x.productId]!,
-			f: StopDepthFill | undefined = fills.find(
-				(y) => y?.productId === x.productId,
-			);
-		const n = x.quantity * x.vwap,
-			fee = n * 0.0006,
-			cash = p.portfolio.cash + n - fee,
-			realized =
-				p.realizedPnl + (x.vwap - p.portfolio.averagePrice) * x.quantity - fee;
-		if (
-			f?.side !== "SELL" ||
-			f.price !== x.vwap ||
-			f.quantity !== x.quantity ||
-			f.lastTradeAt !== x.receivedAt ||
-			!(f.fee > 0) ||
-			!near(f.fee, fee) ||
-			!near(f.cash, cash) ||
-			!near(f.equity, cash) ||
-			!near(f.realizedPnl, realized) ||
-			!near(f.fees, p.fees + fee) ||
-			!near(f.lastDailyPnl, cash - p.dailyRiskWindow.openingEquity)
-		)
-			return invalid();
-		verified.push(Object.freeze({ ...f }));
-		pockets[x.productId] = Object.freeze({
-			...p,
-			portfolio: Object.freeze({
-				cash: f.cash,
-				positionQuantity: 0,
-				averagePrice: 0,
-			}),
-			enteredAt: null,
-			protection: null,
-			lastTradeAt: f.lastTradeAt,
-			fees: f.fees,
-			realizedPnl: f.realizedPnl,
-			lastDailyPnl: f.lastDailyPnl,
-		});
-	}
-	const all = Object.values(s.observers);
-	const code = all.some((o) => o.misses || !o.samples || o.nextAt !== null)
-		? "INCOMPLETE"
-		: all.some((o) => o.contact?.vwap === null)
-			? "INSUFFICIENT_DEPTH"
-			: "READY";
-	return Object.freeze({
-		...s,
-		status: code === "READY" ? "ready" : "halted",
-		code,
-		pockets: Object.freeze(pockets),
-		fills: Object.freeze(verified),
-	});
+	const result = verifyDepthFills(s, fills);
+	return result
+		? Object.freeze({
+				...s,
+				...result,
+				status: result.code === "READY" ? "ready" : "halted",
+			})
+		: fail(s, "INVALID_SETTLEMENT");
 }
 export function resolveStopDepthSettlement(s: State, e: Event): State {
 	if (["ended", "failed", "halted"].includes(s.status))

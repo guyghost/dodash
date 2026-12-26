@@ -10,7 +10,14 @@ const positive = (n: number) => Number.isFinite(n) && n > 0;
 const time = (n: number | null): n is number =>
 	n !== null && Number.isSafeInteger(n) && n >= 0;
 const day = Math.floor(close15 / 86400000) * 86400000;
-function valid(p: StopDepthPocket, b: StopDepthBook, id: string) {
+export function validPocketAmounts(
+	p: StopDepthPocket,
+	b: StopDepthBook,
+	id: string,
+	utcDayStart: number,
+	exposure: number,
+	tradeCutoff = b.closeAt,
+) {
 	if (
 		!p?.portfolio ||
 		!p.previousMark ||
@@ -24,27 +31,33 @@ function valid(p: StopDepthPocket, b: StopDepthBook, id: string) {
 	)
 		return false;
 	const { cash, positionQuantity: q, averagePrice: a } = p.portfolio,
-		{ price } = p.previousMark,
-		{ pending: o, protection: r } = p;
+		{ price } = p.previousMark;
 	if (
 		!Number.isFinite(cash) ||
 		cash < 0 ||
 		!Number.isFinite(q) ||
-		q < 0 ||
 		!Number.isFinite(p.fees) ||
 		p.fees < 0 ||
 		!Number.isFinite(p.realizedPnl) ||
 		!positive(price) ||
 		p.previousMark.candleClosedAt !== b.closeAt ||
-		p.dailyRiskWindow.utcDayStart !== day ||
+		p.dailyRiskWindow.utcDayStart !== utcDayStart ||
 		!positive(p.dailyRiskWindow.openingEquity) ||
-		!near(b.exposure[id]!, q * price) ||
+		!near(b.exposure[id]!, exposure) ||
 		!near(b.equity[id]!, cash + q * price) ||
 		!near(p.lastDailyPnl, b.equity[id]! - p.dailyRiskWindow.openingEquity) ||
 		!near(cash + q * a, 10000 + p.realizedPnl) ||
 		(p.lastTradeAt !== null &&
-			(!time(p.lastTradeAt) || p.lastTradeAt > b.closeAt))
+			(!time(p.lastTradeAt) || p.lastTradeAt > tradeCutoff))
 	)
+		return false;
+	return true;
+}
+function valid(p: StopDepthPocket, b: StopDepthBook, id: string) {
+	if (!p?.portfolio || !p.previousMark) return false;
+	const { positionQuantity: q, averagePrice: a } = p.portfolio,
+		{ pending: o, protection: r } = p;
+	if (q < 0 || !validPocketAmounts(p, b, id, day, q * p.previousMark.price))
 		return false;
 	if (
 		o !== null &&
@@ -120,42 +133,45 @@ export function readPockets(
 			(prior && (!prior[id] || !follows(p, prior[id])))
 		)
 			return null;
-		const {
-			version,
-			arm,
-			configHash,
-			closeAt,
-			revision,
-			productId,
-			portfolio,
-			fees,
-			realizedPnl,
-			lastTradeAt,
-			lastDailyPnl,
-			enteredAt,
-			dailyRiskWindow,
-			previousMark,
-			protection,
-			pending,
-		} = p;
-		result[id] = Object.freeze({
-			version,
-			arm,
-			configHash,
-			closeAt,
-			revision,
-			productId,
-			fees,
-			realizedPnl,
-			lastTradeAt,
-			lastDailyPnl,
-			enteredAt,
-			portfolio: Object.freeze({ ...portfolio }),
-			dailyRiskWindow: Object.freeze({ ...dailyRiskWindow }),
-			previousMark: Object.freeze({ ...previousMark }),
-			protection: protection && Object.freeze({ ...protection }),
-			pending: pending && Object.freeze({ ...pending }),
-		});
+		result[id] = freezePocket(p);
 	}
 	return Object.freeze(result);
+}
+export function freezePocket(p: StopDepthPocket) {
+	const {
+		version,
+		arm,
+		configHash,
+		closeAt,
+		revision,
+		productId,
+		portfolio,
+		fees,
+		realizedPnl,
+		lastTradeAt,
+		lastDailyPnl,
+		enteredAt,
+		dailyRiskWindow,
+		previousMark,
+		protection,
+		pending,
+	} = p;
+	return Object.freeze({
+		version,
+		arm,
+		configHash,
+		closeAt,
+		revision,
+		productId,
+		fees,
+		realizedPnl,
+		lastTradeAt,
+		lastDailyPnl,
+		enteredAt,
+		portfolio: Object.freeze({ ...portfolio }),
+		dailyRiskWindow: Object.freeze({ ...dailyRiskWindow }),
+		previousMark: Object.freeze({ ...previousMark }),
+		protection: protection && Object.freeze({ ...protection }),
+		pending: pending && Object.freeze({ ...pending }),
+	});
 }
