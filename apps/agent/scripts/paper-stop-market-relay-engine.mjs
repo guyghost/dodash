@@ -241,7 +241,7 @@ async function compare(dir, events, payloads) {
 	return digest(state.book);
 }
 const maxBytes = 40 * 1024 * 1024;
-export async function verifyRelay(dir, events, payloads) {
+export async function verifyRelay(dir, events, payloads, signal) {
 	try {
 		check(
 			Array.isArray(events) &&
@@ -255,7 +255,7 @@ export async function verifyRelay(dir, events, payloads) {
 		const job = promisify(execFile)(
 			process.execPath,
 			["--no-experimental-fetch", fileURLToPath(import.meta.url), dir],
-			{ env: {}, timeout: 240000, maxBuffer: 4096 },
+			{ env: {}, timeout: 240000, maxBuffer: 4096, signal },
 		);
 		job.child.stdin.on("error", () => job.child.kill());
 		job.child.stdin.end(text);
