@@ -1,0 +1,8 @@
+# Revue — Servir les stops toutes les cinq secondes jusqu’à la publication effective (2026-12-26)
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine.
+
+- Le [modèle](paper-stop-market-clock.md) sépare l’autorité économique du relais et l’ordonnancement. La grille de marché reste synthétique ; le temps réellement écoulé pilote chaque réveil. `BEGIN.now` est une clé logique de P2.1v, pas une mesure de ponctualité. Les bornes de lancement se vérifient indépendamment sur les mesures effectives, sans assouplir les anciens gardes.
+- Risque principal : une lecture ou un commit empiète sur la publication. On sérialise les écritures, jamais l’attente du calcul. Recontrôler l’heure après préparation et refuser le verdict temporel si le commit rend l’attribution d’un créneau ambiguë. La vente pendant le calcul est prioritaire même si la livraison arrive avant son enregistrement. Un historique économique exact ne suffit pas à valider la cadence.
+- Le scénario est falsifiable : (670−75)/5+1 = 120 départs. Le dernier est à D14+70 s, 736 ms après l’ancienne publication et 10 s après le lancement nominal de C14. Une attente isolée de 12 s avant calcul rend ce cas reproductible sans retarder la remise d’un résultat déjà disponible. Ce délai ne constitue ni une mesure de Tau ni une latence de marché. C13 sert de témoin sans délai ajouté.
+- Limites acceptées : environ dix minutes de surveillance réelle, deux clôtures, une seule position LONG synthétique, pas de changement de jour ou de réarmement. Le banc valide la coordination sur cet hôte seulement. Un incident reste un résultat, sans seconde tentative implicite. Toute collecte publique, intégration autonome distante ou modification du pilote requiert une décision séparée.
