@@ -23,23 +23,28 @@ export default defineConfig(({ mode }) => {
 		maxInstances: 1,
 		ssh: { enabled: false },
 	});
+	const remote = mode === "clock-remote";
 	const reconcile = mode === "reconcile";
 	const interlock = mode === "interlock";
 	const delayed = interlock || mode === "restore-wake";
 
 	const restore = delayed || mode === "restore" || mode === "restore-dormant";
-	if (restore && !reference.includes("@sha256:")) throw Error("PIN_REQUIRED");
-	if (reconcile && !reference.includes("@sha256:")) throw Error("PIN_REQUIRED");
-	const armed = reconcile || delayed || mode === "parity" || mode === "restore";
+	if ((remote || restore || reconcile) && !reference.includes("@sha256:"))
+		throw Error("PIN_REQUIRED");
+	if (remote && reference.endsWith("0".repeat(64)))
+		throw Error("INVALID_IMAGE");
+	const armed =
+		remote || reconcile || delayed || mode === "parity" || mode === "restore";
 	const stamp = process.env.STOP_PROBE_AT;
 	const date = new Date(Number(stamp));
-	const day = reconcile
-		? date.getUTCDate()
-		: interlock
-			? 25
-			: delayed
-				? 24
-				: 23;
+	const day =
+		remote || reconcile
+			? date.getUTCDate()
+			: interlock
+				? 25
+				: delayed
+					? 24
+					: 23;
 	if (
 		armed &&
 		(!stamp ||
@@ -47,6 +52,7 @@ export default defineConfig(({ mode }) => {
 			Number(stamp) % 60000 !== 0 ||
 			date.getUTCFullYear() !== 2026 ||
 			date.getUTCMonth() !== 11 ||
+			(remote && day !== 26 && day !== 27) ||
 			(reconcile && day !== 25 && day !== 26) ||
 			date.getUTCDate() !== day)
 	)
@@ -54,11 +60,13 @@ export default defineConfig(({ mode }) => {
 	return {
 		worker: {
 			name,
-			entrypoint: reconcile
-				? "reconcile-worker.ts"
-				: restore
-					? "restore-worker.ts"
-					: "worker.ts",
+			entrypoint: remote
+				? "clock-remote-worker.mjs"
+				: reconcile
+					? "reconcile-worker.ts"
+					: restore
+						? "restore-worker.ts"
+						: "worker.ts",
 			compatibilityDate: "2026-12-22",
 			compatibilityFlags: ["nodejs_compat"],
 			workersDev: false,
@@ -76,6 +84,14 @@ export default defineConfig(({ mode }) => {
 					worker: name,
 					exportName: "ContainerProbe",
 				}),
+				...(remote
+					? {
+							PROBE_IMAGE: bindings.json(
+								reference.slice(reference.indexOf("@") + 1),
+							),
+							VERSION: bindings.versionMetadata(),
+						}
+					: {}),
 				...(delayed
 					? { PROBE_WAKE: bindings.json(interlock ? "INTERLOCK" : "DELAYED") }
 					: {}),
