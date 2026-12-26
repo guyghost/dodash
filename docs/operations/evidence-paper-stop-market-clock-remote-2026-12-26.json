@@ -1,0 +1,140 @@
+{
+  "protocol": "P2.1y-v1",
+  "source": "SYNTHETIC",
+  "outcome": "EXPIRED",
+  "audit": "UNVERIFIED",
+  "launchAuthorized": false,
+  "versions": [
+    17,
+    18,
+    19
+  ],
+  "minuteUtc": "2026-12-26T13:49:00Z",
+  "offsetsFromMinuteMs": {
+    "deployed": -1335183,
+    "propagated": -1308197,
+    "admitted": 53945,
+    "reserved": 54301,
+    "started": 54396,
+    "running": 55013,
+    "ready": 56148,
+    "workDeadline": 810000,
+    "alarm": 810664,
+    "cronResult": 811149,
+    "inactive": 811000,
+    "dormantWorkerCreated": 822373,
+    "originalAppUpdated": 871437
+  },
+  "traceMs": {
+    "scheduled": {
+      "cpu": 2,
+      "wall": 757187
+    },
+    "jsrpc": {
+      "cpu": 1201,
+      "wall": 756912
+    },
+    "alarm": {
+      "cpu": 470,
+      "wall": 1151
+    }
+  },
+  "containerFullCpuEstimateUsd": 0.027095,
+  "market": {
+    "slots": 120,
+    "stepMs": 5000,
+    "fromC12Ms": [
+      75000,
+      670000
+    ],
+    "sendLagMs": {
+      "min": 95,
+      "median": 103,
+      "max": 263,
+      "p95": 117
+    },
+    "maxReceiptLagMs": 263,
+    "sendIntervalMs": {
+      "min": 4838,
+      "median": 5000,
+      "max": 5154
+    },
+    "cycles": [
+      {
+        "parent": 12,
+        "books": 59,
+        "fromClose": 14,
+        "sendLagAtWakeMs": 251,
+        "eventOffsetsFromCloseMs": {
+          "BEGIN": 60000,
+          "RESULT": 67047,
+          "PUBLISH": 67283
+        }
+      },
+      {
+        "parent": 13,
+        "books": 61,
+        "fromClose": 15,
+        "sendLagAtWakeMs": 263,
+        "eventOffsetsFromCloseMs": {
+          "BEGIN": 60000,
+          "RESULT": 78161,
+          "PUBLISH": 78438
+        }
+      }
+    ],
+    "confirmedPublicationTimes": null
+  },
+  "settlement": {
+    "sales": 1,
+    "sequence": 246,
+    "bidLevels": 2,
+    "feeBps": 6,
+    "receivedFromC12Ms": 670096,
+    "recordEventFromC12Ms": 670098,
+    "beforeResultEventMs": 8065,
+    "competingEffectsRejected": true,
+    "reopened": false,
+    "decimalComparison": "MATCH",
+    "productId": "SOL-USD",
+    "side": "SELL",
+    "quantity": 5.183766069736804,
+    "price": 164.19290993971316,
+    "fee": 0.5106825812621015
+  },
+  "exports": {
+    "identical": 2,
+    "sqliteBytes": 1957888,
+    "sha256": "04ea2de65fdfae6b3d8856024ba337e9dc00b800f9e58599ac20dd906671819d",
+    "usefulBytes": 2157503,
+    "pages": 14,
+    "maxPageBytes": 483892,
+    "integrity": "ok",
+    "roots": 498,
+    "expectedRoots": 502,
+    "parts": 507,
+    "events": 247,
+    "syncedFrames": 248,
+    "nodeAckCount": null,
+    "expectedAcks": 249,
+    "verifiedEvent": false,
+    "seal": false,
+    "lastEvent": "PUBLISH",
+    "control": "READY"
+  },
+  "offline": {
+    "scope": "C1-C14_THROUGH_PUBLISH_ONLY",
+    "bookSha256": "f2be091a42e38c20697f46f46bac5951198f7826926ae63a7149c4d2195da2cd",
+    "sameBook": true
+  },
+  "shutdown": {
+    "deployedVersion": 19,
+    "targets": 0,
+    "originalConfiguration": true,
+    "inactive": 7,
+    "unchangedExports": 6,
+    "unchangedOtherWorkers": 41,
+    "terminalPersistedProof": false,
+    "alarmClearedProof": false
+  }
+}
