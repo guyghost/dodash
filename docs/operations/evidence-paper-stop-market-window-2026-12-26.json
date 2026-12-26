@@ -1,0 +1,116 @@
+{
+  "report": {
+    "protocol": "P2.1u",
+    "mode": "PUBLIC_ONCE",
+    "status": "ended",
+    "code": "MATCH",
+    "startAt": 1798245661202,
+    "closeAt": 1798245600000,
+    "publishedAt": 1798245673205,
+    "firstSlotAt": null,
+    "settledAt": 1798245682934,
+    "advancedAt": 1798245969264,
+    "lastAt": 1798245978728,
+    "events": 24,
+    "candleReservations": 8,
+    "l2Reservations": 0,
+    "unresolved": 0,
+    "protectedCount": 0,
+    "valid": 0,
+    "missed": 0,
+    "coverage": "NOT_REQUIRED",
+    "contacts": 0,
+    "sales": 0,
+    "sourceHash": "5a3b7a3007bb9ecdf2f4826e75283e484e8e1a239bf252e9eb8bffa33df4e872",
+    "checkpointHash": "ea9b354ac485cabd90bbf27792ccca77a454fd59599269633d0298720354d72f",
+    "traceHash": "757445ebf34425ec4f716c329222e9a5dfb8ad5abbe11aa522004c00ede19426",
+    "bookHash": "916f2f60e5a963db44f1cb41528f53316255f546b02b9c61339e7a3a2955bf19",
+    "settledHash": "8cf278ce2b26c6caac237529c8cd0ecf554258e3537ed091845181eda66728b9",
+    "nextSourceHash": "7bf13fea5a5cc8d563af584c8e42d0d0f1a268fb70d0f2f229b8ec84052aa469",
+    "advancedHash": "fff493fedcf993e1c7528ba7d638b59edcafbe5d49a5747807496a0de2af23ed",
+    "verifiedHash": "fff493fedcf993e1c7528ba7d638b59edcafbe5d49a5747807496a0de2af23ed"
+  },
+  "readOnlyAudit": {
+    "timeOrigin": "closeAt",
+    "grid12": {
+      "rows": 848,
+      "firstReservationMs": 61207,
+      "lastReservationMs": 61226,
+      "lastResultMs": 61604
+    },
+    "grid13": {
+      "rows": 8,
+      "firstReservationMs": 360003,
+      "lastReservationMs": 360011,
+      "lastResultMs": 360374
+    },
+    "journalTip": "53d34f4cb5c31c66ab6d830fc3ce2a00f06bd04ea163a6222ec8b42f6f4cc8bd"
+  },
+  "injected": [
+    {
+      "scenario": "multiLevel",
+      "code": "MATCH",
+      "events": 28,
+      "candleReservations": 8,
+      "l2Reservations": 2,
+      "valid": 2,
+      "missed": 0,
+      "contacts": 1,
+      "sales": 1,
+      "advancedHash": "3b40d505f8d6b1625448fbcb78399831decb077bbf9d503533da96199d20ae61",
+      "verifiedHash": "3b40d505f8d6b1625448fbcb78399831decb077bbf9d503533da96199d20ae61"
+    },
+    {
+      "scenario": "noContact",
+      "code": "MATCH",
+      "events": 118,
+      "candleReservations": 8,
+      "l2Reservations": 47,
+      "valid": 47,
+      "missed": 0,
+      "contacts": 0,
+      "sales": 0,
+      "advancedHash": "be67e164616be96475af12d5bfb5d9b6cb00153aaf6f0ba19245ec2459863033",
+      "verifiedHash": "be67e164616be96475af12d5bfb5d9b6cb00153aaf6f0ba19245ec2459863033"
+    },
+    {
+      "scenario": "flat",
+      "code": "MATCH",
+      "events": 24,
+      "candleReservations": 8,
+      "l2Reservations": 0,
+      "valid": 0,
+      "missed": 0,
+      "contacts": 0,
+      "sales": 0,
+      "advancedHash": "f1f378947d448ab54a3968a31aa3b628a4e941a93526f1e32c8e5bef54d4c9e5",
+      "verifiedHash": "f1f378947d448ab54a3968a31aa3b628a4e941a93526f1e32c8e5bef54d4c9e5"
+    },
+    {
+      "scenario": "gap",
+      "code": "INCOMPLETE",
+      "events": 17,
+      "candleReservations": 4,
+      "l2Reservations": 2,
+      "valid": 1,
+      "missed": 1,
+      "contacts": 1,
+      "sales": 0,
+      "advancedHash": null,
+      "verifiedHash": null
+    },
+    {
+      "scenario": "shallow",
+      "code": "INSUFFICIENT_DEPTH",
+      "events": 17,
+      "candleReservations": 4,
+      "l2Reservations": 2,
+      "valid": 2,
+      "missed": 0,
+      "contacts": 1,
+      "sales": 0,
+      "advancedHash": null,
+      "verifiedHash": null
+    }
+  ]
+}
