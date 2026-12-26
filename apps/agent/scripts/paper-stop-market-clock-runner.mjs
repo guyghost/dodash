@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual as same } from "node:util";
 import { createStopMarketClockActor } from "@dodash/models";
+import { checkpointSupervisor } from "./paper-stop-market-clock-checkpoint.mjs";
 import { marketClockQuote } from "./paper-stop-market-clock-fixture.mjs";
 import { marketClockEffects } from "./paper-stop-market-clock-time.mjs";
 import {
@@ -28,7 +29,7 @@ const running = (s) => ["running", "verifying"].includes(s.status);
 function check(ok) {
 	if (!ok) throw Error("INVALID_JOURNAL");
 }
-async function recheck(dir, relay, signal) {
+function confirmedRows(dir, relay) {
 	const db = openMarketRelay(database(dir), { readOnly: true });
 	let events, payloads;
 	try {
@@ -38,6 +39,10 @@ async function recheck(dir, relay, signal) {
 	} finally {
 		db.close();
 	}
+	return { events, payloads };
+}
+async function recheck(dir, relay, signal) {
+	const { events, payloads } = confirmedRows(dir, relay);
 	if (events.at(-1)?.type === "VERIFIED") {
 		events.pop();
 		payloads.pop();
@@ -66,12 +71,12 @@ export function runDurableMarketClock(dir, signal, mirror) {
 	check(typeof mirror === "function");
 	return startMarketClock(dir, signal, mirror);
 }
-async function startMarketClock(dir, signal, mirror) {
+async function startMarketClock(dir, signal, mirror, early) {
 	check(typeof globalThis.fetch === "undefined");
 	mkdirSync(dir, { mode: 0o700 });
 	await computeMarketWindow(T + 60000, windowCandles(T + 60000, 12), dir);
 	signal.throwIfAborted();
-	return session(dir, "WALL", marketClockEffects, signal, mirror);
+	return session(dir, "WALL", marketClockEffects, signal, mirror, early);
 }
 export function runInjectedMarketClock(
 	dir,
@@ -81,7 +86,53 @@ export function runInjectedMarketClock(
 ) {
 	return session(dir, "INJECTED", () => effects, signal, mirror);
 }
-async function session(dir, mode, makeEffects, signal, mirror) {
+async function checkpointRun(options, run) {
+	const early = checkpointSupervisor(options);
+	try {
+		const proof = await run(early);
+		check(proof.state.code === "PASS");
+		return { proof, checkpoint: early.result() };
+	} finally {
+		await early.close();
+	}
+}
+export function runCheckpointMarketClock(dir, signal, mirror, identity) {
+	const progress = (event, at) => console.log(JSON.stringify({ event, at }));
+	return checkpointRun(
+		{ dir, signal, mirror, identity, mode: "WALL", now: Date.now, progress },
+		(early) => startMarketClock(dir, early.signal, early.confirm, early),
+	);
+}
+export function runInjectedCheckpointMarketClock(
+	dir,
+	effects,
+	signal,
+	mirror,
+	identity,
+	progress = () => {},
+) {
+	return checkpointRun(
+		{
+			dir,
+			signal,
+			mirror,
+			identity,
+			mode: "INJECTED",
+			now: () => effects.sample().now,
+			progress,
+		},
+		(early) =>
+			session(
+				dir,
+				"INJECTED",
+				() => effects,
+				early.signal,
+				early.confirm,
+				early,
+			),
+	);
+}
+async function session(dir, mode, makeEffects, signal, mirror, early) {
 	const {
 		data,
 		files,
@@ -261,7 +312,9 @@ async function session(dir, mode, makeEffects, signal, mirror) {
 			case "PUBLISH":
 				return publish();
 			case "VERIFY": {
-				const verified = await recheck(dir, s.relay, signal);
+				const verified = early
+					? await early.verify(() => confirmedRows(dir, s.relay))
+					: await recheck(dir, s.relay, signal);
 				if (!signal.aborted)
 					await commit({ type: "VERIFIED", now: sample().now, hash: verified });
 				return;

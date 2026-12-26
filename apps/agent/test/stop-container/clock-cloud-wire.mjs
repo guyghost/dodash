@@ -14,6 +14,12 @@ export function makeFrame(session, bootId, seq, previous, kind, data) {
 // One response in flight. Only the matching request from the durable side
 // releases the calculation; there is no resend, even when an ACK is lost.
 export function createClockCloudChannel(session, bootId) {
+	return channel(session, bootId, false);
+}
+export function createClockCheckpointChannel(bootId) {
+	return channel("P2.1x-v1", bootId, true);
+}
+function channel(session, bootId, receipts) {
 	let seq = 0,
 		previous = genesis,
 		buffer,
@@ -77,7 +83,19 @@ export function createClockCloudChannel(session, bootId) {
 					? 0
 					: Number((process.hrtime.bigint() - pending.start) / 1000000n),
 			);
-			pending.resolve();
+			// UTC receipt time is sampled only after the actual matching ACK. It
+			// neither substitutes for the monotonic duration nor enters the frame.
+			pending.resolve(
+				receipts
+					? Object.freeze({
+							session,
+							bootId,
+							seq,
+							digest: previous,
+							ackAt: Date.now(),
+						})
+					: undefined,
+			);
 			pending = undefined;
 		},
 		seal(trace) {
