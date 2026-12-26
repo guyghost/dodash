@@ -1,0 +1,162 @@
+{
+  "version": "P2.1z-v1",
+  "verifiedUtc": "2026-12-26",
+  "source": "SYNTHETIC",
+  "clock": "INJECTED",
+  "launch": "NOT_AUTHORIZED",
+  "remote": "UNVERIFIED",
+  "required": [
+    "ARTIFACT",
+    "NUMERIC_PARITY",
+    "WATCH",
+    "STOP",
+    "BUDGET",
+    "APPROVAL"
+  ],
+  "day": {
+    "version": "P2.1z-v1",
+    "run": "SIM-PAPER-C-DAY-v1",
+    "mode": "DAY",
+    "source": "SYNTHETIC",
+    "clock": "INJECTED",
+    "arm": "NOT_AUTHORIZED",
+    "status": "COMPLETE",
+    "segments": 1,
+    "startAt": 1801353600000,
+    "endAt": 1801440000000,
+    "summary": {
+      "candles": 1152,
+      "rows": 3100,
+      "books": 256,
+      "shared": 88,
+      "sales": 6,
+      "decisions": 1152,
+      "publications": 288,
+      "rejected": 2
+    },
+    "accounts": {
+      "initial": 40000,
+      "cash": 39965.38750388014,
+      "equity": 39965.38750388014,
+      "fees": 3.228618108334179,
+      "markedNet": -34.612496119858406,
+      "entries": 6,
+      "ordinaryExits": 0,
+      "stops": 6,
+      "intents": 6,
+      "maxOpen": 2,
+      "open": [],
+      "pending": []
+    },
+    "beforeClose": 2,
+    "duringCalculation": 4,
+    "watch": 360,
+    "recoveries": 0,
+    "rotations": 0,
+    "proof": {
+      "rows": 3061,
+      "receipts": 3060,
+      "manifest": "5fec30032098c35de651329ba7bc11061810e550bdc4c9c70010b1619453013a",
+      "root": "5d97cbf3deafe9115cc10b9ad8c4b366f93947396b5913b929e6583768af2381",
+      "ackRoot": "e93aaa381205b907c155fea9ae27fec50edfaac48e9b9c1b6c5cef3f97a28361",
+      "book": "a1c936e6603a6809cca7b8d8b9812e91c96e47a34b61fdc4b2759b4057018c3d",
+      "earlyAndCold": "MATCH"
+    },
+    "independentDecimalUsd": {
+      "cash": "39965.38750388014656586976789",
+      "fees": "3.228618108334179497224300781"
+    }
+  },
+  "continuous": {
+    "version": "P2.1z-v1",
+    "run": "SIM-PAPER-C-CONTINUOUS-v1",
+    "mode": "CONTINUOUS",
+    "source": "SYNTHETIC",
+    "clock": "INJECTED",
+    "arm": "NOT_AUTHORIZED",
+    "status": "COMPLETE",
+    "segments": 2,
+    "startAt": 1804723200000,
+    "endAt": 1804896000000,
+    "summary": {
+      "candles": 2304,
+      "rows": 5404,
+      "books": 256,
+      "shared": 88,
+      "sales": 6,
+      "decisions": 2304,
+      "publications": 576,
+      "rejected": 2
+    },
+    "accounts": {
+      "initial": 40000,
+      "cash": 39965.38750388014,
+      "equity": 39965.38750388014,
+      "fees": 3.228618108334179,
+      "markedNet": -34.612496119858406,
+      "entries": 6,
+      "ordinaryExits": 0,
+      "stops": 6,
+      "intents": 6,
+      "maxOpen": 2,
+      "open": [],
+      "pending": []
+    },
+    "beforeClose": 2,
+    "duringCalculation": 4,
+    "watch": 720,
+    "recoveries": 0,
+    "rotations": 1,
+    "proof": {
+      "rows": 5726,
+      "receipts": 5725,
+      "manifest": "9d6c2d7049ecc4d24cbfe6e82294087bdff540333a9beecd402ee0e6997cc792",
+      "root": "f9ec3a0cc49084822351f9e1e8ec685177bc097ef6e46fcbb94303ca2abcc05f",
+      "ackRoot": "cfddf9bbf7b05632871acefaf15949fbf281513403358db5b576d552faf60320",
+      "book": "5443f55152d63bded214acc29c8677c062f7dfcd001b0436babefb1fdef35ca2",
+      "earlyAndCold": "MATCH"
+    },
+    "independentDecimalUsd": {
+      "cash": "39965.38750388014656586976789",
+      "fees": "3.228618108334179497224300781"
+    }
+  },
+  "rotation": {
+    "seq": 3059,
+    "root": "6e4f4382655ae27797bce09a028718cc1eaa44d59bfb6823eec104dfbad2ab7b",
+    "bookHash": "72ef5021eabf0400246a6b982429cbcceba975f8b2d118e4f6d764d414acecbd",
+    "archiveHash": "e9e344299439a510d84dc3969717535c9e3f72190f7b87cb9049e50682a8513f"
+  },
+  "recovery": {
+    "checkpoint": 12,
+    "recoveredLong": true,
+    "exit": "STOP",
+    "revision": 16,
+    "summary": {
+      "candles": 64,
+      "rows": 924,
+      "books": 128,
+      "shared": 44,
+      "sales": 3,
+      "decisions": 64,
+      "publications": 16,
+      "rejected": 1
+    },
+    "rows": 348,
+    "receipts": 347,
+    "ackRoot": "ab5ccecf493a4e4336668773f87ede219e346a265286438e267755637d60ad92",
+    "root": "340130eb70326debc6236eb4f914d863e2f5c5712bad69c667c38c5e1a6f4ab5"
+  },
+  "interrupted": [
+    {
+      "mode": "DAY",
+      "revision": 12,
+      "code": "MISMATCH"
+    },
+    {
+      "mode": "CONTINUOUS",
+      "revision": 0,
+      "code": "INCOMPLETE"
+    }
+  ]
+}
