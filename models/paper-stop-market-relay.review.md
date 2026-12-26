@@ -1,0 +1,9 @@
+# Revue — Maintenir le stop publié pendant deux clôtures de C (2026-12-26)
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine.
+
+- Le [modèle](paper-stop-market-relay.md) traite les 69,264 s mesurées comme durée de référence injectée et non comme constante de production. Les créneaux de 0 à 65 s inclus correspondent à 14 observations par relais. Le témoin à position maintenue couvre (665−75)/5+1 = 119 créneaux sans décaler la cadence lors de la publication.
+- Point critique : `lastTradeAt` postérieur à la clôture. Un contact reçu après D ne doit ni modifier rétroactivement les décisions de D, ni être additionné à la clôture native. La reconstruction ne retient que le contexte de marché et exige la neutralité des autres poches. Un conflit non prouvé bloque l’avance, même quand les soldes paraissent cohérents. La stratégie et les gardes ordinaires ne changent pas.
+- La machine décide de la validité des observations, du veto et du relais. Le calcul de C est isolé ; une livraison n’est pas une autorisation de publier. Les écritures synchrones et la génération empêchent un résultat tardif de ressusciter une position. Les preuves synthétiques contrôlent le cas où la réponse arrive avant le changement de génération, et celui où elle le suit. La reprise n’est permise qu’à un point vérifié, jamais en répétant une lecture incertaine.
+- Limites assumées : deux transitions, une position au plus, pas de minuit ni de nouvel engagement pendant la surveillance. Le banc ne valide ni le multi-position en continu, ni l’efficacité sur carnet public, ni la persistance distante. Le rejeu complet reste un contrôle hors chemin courant, pas un deuxième moteur économique.
+- Pas de nouvel essai public : l’accord P2.1u est consommé. Toute collecte, mise en service autonome, modification de Cloudflare ou connexion au dashboard relève d’une décision distincte.
