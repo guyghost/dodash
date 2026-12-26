@@ -9,6 +9,11 @@ import { createClockCloudStore } from "./clock-cloud-store.mjs";
 import { digest } from "./clock-cloud-validate.mjs";
 import { readClockRemoteControl } from "./clock-remote-control.mjs";
 
+const checkpointProfile = "clock-remote-checkpoint";
+class Incomplete extends Error {}
+function refusal(error) {
+	return Error(error instanceof Incomplete ? "UNVERIFIED" : "INVALID_PROOF");
+}
 const pageLimit = 512 * 1024,
 	usefulLimit = 8 * 1024 * 1024,
 	partLimit = 128 * 1024;
@@ -51,6 +56,31 @@ function partSQL(offset, count) {
 	);
 	// Recheck the encoded budget inside SQLite in case rows changed after sizing.
 	return `SELECT version,part,CASE WHEN sum(length(CAST(json_quote(body) AS BLOB))+128) OVER ()<=${pageLimit - 4096} THEN body END AS body FROM (SELECT version,part,body FROM clock_cloud_part ORDER BY version,part LIMIT ${count} OFFSET ${offset}) ORDER BY version,part`;
+}
+// Do not use a nullable scalar subquery: a missing key must not look like a
+// cleared alarm. Retain the SQL evidence on both sides of the paged reads.
+async function readCheckpoint(read) {
+	const metadata = await read(
+		"SELECT key,typeof(value) AS alarmType FROM _cf_METADATA WHERE key=1 LIMIT 2",
+		"key alarmType",
+	);
+	if (!metadata.length) throw new Incomplete();
+	check(
+		metadata.length === 1 &&
+			metadata[0].key === 1 &&
+			metadata[0].alarmType === "null",
+	);
+	const rows = await read(
+		"SELECT id,substr(body,1,4096) AS body,length(CAST(body AS BLOB)) AS size FROM clock_remote_checkpoint ORDER BY id LIMIT 2",
+		"id body size",
+	);
+	if (!rows.length) throw new Incomplete();
+	const [row] = rows;
+	check(rows.length === 1 && row.id === 1);
+	text(row.body, row.size, 4096);
+	const checkpoint = JSON.parse(row.body);
+	check(JSON.stringify(checkpoint) === row.body);
+	return { metadata: metadata[0], checkpoint };
 }
 async function readHead(read) {
 	const heads = await read(
@@ -158,7 +188,9 @@ function restore(head, logs, parts, sale) {
 
 // Keep the individual pages, not only a claimed reconstructed proof. An
 // offline consumer can repeat every bound and both head checks without SQL.
-async function collect(query) {
+async function collect(query, profile) {
+	check(profile === "clock-remote" || profile === checkpointProfile);
+	const strict = profile === checkpointProfile;
 	const data = [];
 	async function read(sql, fields) {
 		check(data.length < 32);
@@ -183,7 +215,9 @@ async function collect(query) {
 	}
 	const head = await readHead(read);
 	const control = await readControl(read, head);
-	const state = readClockRemoteControl(control);
+	const state = readClockRemoteControl(control, profile);
+	if (strict && state.status !== "ended") throw new Incomplete();
+	const extra = strict ? await readCheckpoint(read) : null;
 	const logs = await read(logsSQL, "version kind parts root kindSize size");
 	const sizes = await read(sizesSQL, "version part size encoded");
 	check(
@@ -192,7 +226,9 @@ async function collect(query) {
 			logs.at(-1).root === head.root,
 	);
 	const pages = plan(logs, sizes);
-	check(data.length + pages.length + 2 + control.length <= 32);
+	check(
+		data.length + pages.length + 2 + control.length + (strict ? 2 : 0) <= 32,
+	);
 	const parts = [];
 	for (const [offset, count] of pages) {
 		const rows = await read(partSQL(offset, count), "version part body");
@@ -212,9 +248,10 @@ async function collect(query) {
 		text(r.identity, r.identitySize, 1024);
 		text(r.body, r.size, pageLimit);
 	}
+	if (strict) check(same(extra, await readCheckpoint(read)));
 	check(same(control, await readControl(read, head)));
 	check(same(head, await readHead(read)));
-	const useful = { head, control, logs, parts, sale };
+	const useful = { head, control, logs, parts, sale, ...extra };
 	const size = bytes(useful);
 	check(size <= usefulLimit);
 	const proof = restore(head, logs, parts, sale);
@@ -238,8 +275,32 @@ async function collect(query) {
 		);
 		check(same(JSON.parse(control[3].event).cloud, cloud));
 	}
+	if (strict) {
+		const { object, at, version, image, bootId } = state;
+		const { checkpoint } = extra;
+		check(
+			object === "P2.1y2-v1" &&
+				state.mode === profile &&
+				state.code === "RECORDED",
+		);
+		check(
+			checkpoint.prefix.ackAt >= JSON.parse(control[1].event).now &&
+				checkpoint.verifiedAt <= JSON.parse(control[2].event).now,
+		);
+		const { validateRemoteCheckpoint } = await import(
+			"./clock-remote-witness.mjs"
+		);
+		check(
+			(await validateRemoteCheckpoint(
+				checkpoint,
+				{ object, at, version, image, bootId },
+				proof,
+			)) === true,
+		);
+	}
 	return {
 		proof,
+		extra,
 		exported: {
 			state,
 			root: head.root,
@@ -252,25 +313,36 @@ async function collect(query) {
 }
 
 /** query(sql: string) returns { rows: object[], bytes: rawResponseByteCount }. */
-export async function readClockRemoteExport(query) {
+export async function readClockRemoteExport(query, profile = "clock-remote") {
 	try {
-		return (await collect(query)).exported;
-	} catch {
-		throw Error("INVALID_PROOF");
+		return (await collect(query, profile)).exported;
+	} catch (error) {
+		throw refusal(error);
 	}
 }
-export async function validateClockRemoteExport(input) {
+export async function validateClockRemoteExport(
+	input,
+	profile = "clock-remote",
+) {
 	try {
 		let cursor = 0;
-		const { proof, exported } = await collect(() => input.data[cursor++]);
+		const { proof, exported, extra } = await collect(
+			() => input.data[cursor++],
+			profile,
+		);
 		check(same(input, exported));
 		const { state, root, hash, bytes, pages } = exported;
-		return { proof, control: state, read: { state, root, hash, bytes, pages } };
-	} catch {
-		throw Error("INVALID_PROOF");
+		return {
+			proof,
+			control: state,
+			read: { state, root, hash, bytes, pages },
+			...(extra ? { checkpoint: extra.checkpoint, alarmCleared: true } : {}),
+		};
+	} catch (error) {
+		throw refusal(error);
 	}
 }
-export async function readClockRemoteSnapshot(file) {
+export async function readClockRemoteSnapshot(file, profile = "clock-remote") {
 	let db;
 	try {
 		const info = lstatSync(file);
@@ -286,12 +358,26 @@ export async function readClockRemoteSnapshot(file) {
 			readOnly: true,
 		});
 		db.exec("PRAGMA query_only=ON;PRAGMA trusted_schema=OFF");
-		return await readClockRemoteExport((sql) => {
-			const rows = db.prepare(sql).all();
-			return { rows, bytes: bytes(rows) };
-		});
-	} catch {
-		throw Error("INVALID_PROOF");
+		if (profile === checkpointProfile) {
+			const objects = db
+				.prepare(
+					"SELECT type FROM sqlite_schema WHERE name IN ('_cf_METADATA','clock_remote_checkpoint')",
+				)
+				.all();
+			if (objects.length !== 2) throw new Incomplete();
+			check(
+				objects.every((row) => row.type === "table") &&
+					db.prepare("PRAGMA quick_check(1)").get().quick_check === "ok",
+			);
+		}
+		return (
+			await collect((sql) => {
+				const rows = db.prepare(sql).all();
+				return { rows, bytes: bytes(rows) };
+			}, profile)
+		).exported;
+	} catch (error) {
+		throw refusal(error);
 	} finally {
 		db?.close();
 	}
