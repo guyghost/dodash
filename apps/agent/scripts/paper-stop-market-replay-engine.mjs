@@ -9,8 +9,10 @@ import {
 	continuousBatch,
 	decodePaperStopShadow,
 	initialStopMarketReplay,
+	initialStopMarketWindow,
 	resolvePaperStopShadow,
 	resolveStopMarketReplay,
+	resolveStopMarketWindow,
 	validateMarketGrid,
 } from "@dodash/models";
 import { dayIndicatorInputs } from "./paper-stop-day-engine.mjs";
@@ -28,13 +30,19 @@ function requireValid(value, code = "INVALID_JOURNAL") {
 }
 
 // Validate every full window and connector before starting the first indicator.
-function decode(start, responses) {
+function decode(start, responses, protocol = "P2.1s") {
 	try {
 		const source = structuredClone({ start, responses });
-		const initial = resolveStopMarketReplay(initialStopMarketReplay(), {
-			type: "START",
-			now: start,
-		});
+		const initial =
+			protocol === "P2.1u"
+				? resolveStopMarketWindow(initialStopMarketWindow(), {
+						type: "START",
+						now: start,
+					})
+				: resolveStopMarketReplay(initialStopMarketReplay(), {
+						type: "START",
+						now: start,
+					});
 		requireValid(initial.status === "collecting");
 		const endAt = initial.closeAt;
 		const grid = { products, firstClose: endAt - 11 * intervalMs, endAt };
@@ -82,7 +90,7 @@ function decode(start, responses) {
 			);
 			batches.push(batch);
 		}
-		return { source, sourceHash: digest(source), windows, batches };
+		return { source, sourceHash: digest(source), windows, batches, protocol };
 	} catch {
 		throw Error("INVALID_SOURCE");
 	}
@@ -199,19 +207,21 @@ function read(dir, name) {
 	requireValid(JSON.stringify(value) === text);
 	return value;
 }
-function checkpoint(sourceHash, step) {
-	return { protocol: "P2.1s", configHash, sourceHash, step };
+function checkpoint({ sourceHash, protocol }, step) {
+	return { protocol, configHash, sourceHash, step };
 }
 function hashes(data, trace) {
 	return {
 		sourceHash: data.sourceHash,
-		checkpointHash: digest(checkpoint(data.sourceHash, trace[10])),
+		checkpointHash: digest(checkpoint(data, trace[10])),
 		bookHash: digest(trace[11]),
 		traceHash: digest(trace),
 	};
 }
 export async function computeMarketReplay(start, responses, dir) {
-	const data = decode(start, responses);
+	return computePrefix(decode(start, responses), dir);
+}
+async function computePrefix(data, dir) {
 	try {
 		privateDir(dir);
 		for (const name of names)
@@ -224,19 +234,18 @@ export async function computeMarketReplay(start, responses, dir) {
 		const trace = [];
 		for await (const step of steps(data)) {
 			trace.push(step);
-			if (trace.length === 11)
-				save(dir, "11", checkpoint(data.sourceHash, step));
+			if (trace.length === 11) save(dir, "11", checkpoint(data, step));
 		}
-		const result = positions(start, trace[11]);
+		const result = positions(data.source.start, trace[11]);
 		const proof = hashes(data, trace);
 		save(dir, "12", trace[11]);
 		save(dir, "trace", {
-			protocol: "P2.1s",
+			protocol: data.protocol,
 			configHash,
 			...proof,
 			prefix: trace.slice(0, 10),
 		});
-		requireValid(same(evidence(dir).expected, proof));
+		requireValid(same(evidence(dir, data.protocol).expected, proof));
 		return { positions: result, ...proof };
 	} catch (error) {
 		throw Error(
@@ -245,14 +254,14 @@ export async function computeMarketReplay(start, responses, dir) {
 	}
 }
 
-function evidence(dir) {
+function evidence(dir, protocol = "P2.1s") {
 	try {
 		privateDir(dir);
 		const source = read(dir, "source"),
 			saved = read(dir, "11"),
 			last = read(dir, "12"),
 			manifest = read(dir, "trace");
-		const data = decode(source.start, source.responses);
+		const data = decode(source.start, source.responses, protocol);
 		requireValid(
 			same(source, data.source) &&
 				Array.isArray(manifest.prefix) &&
@@ -263,7 +272,7 @@ function evidence(dir) {
 		requireValid(
 			digest(saved) === expected.checkpointHash &&
 				same(manifest, {
-					protocol: "P2.1s",
+					protocol: data.protocol,
 					configHash,
 					...expected,
 					prefix: manifest.prefix,
@@ -276,21 +285,38 @@ function evidence(dir) {
 		throw Error("INVALID_JOURNAL");
 	}
 }
-async function compare(dir) {
-	const { data, trace, expected } = evidence(dir);
-	let resumed;
-	for await (const step of steps(data, trace[10].book)) resumed = step;
-	requireValid(same(resumed, trace[11]), "MISMATCH");
+
+// Shared offline economic replay, not an authorization to advance the book.
+export { checkStep as checkMarketReplayStep };
+// Keep P2.1s admission and persisted proof identity separate from the dynamic
+// injected calendar. Neither caller can supply a calendar or validation flag.
+export const marketWindowPrefix = Object.freeze({
+	sourceHash: (start, responses) =>
+		decode(start, responses, "P2.1u").sourceHash,
+	compute: async (start, responses, dir) =>
+		computePrefix(decode(start, responses, "P2.1u"), dir),
+	evidence: (dir) => evidence(dir, "P2.1u"),
+});
+export async function replayMarketPrefix({ data, trace, expected }) {
 	const full = [];
 	for await (const step of steps(data)) {
 		requireValid(same(step, trace[full.length]), "MISMATCH");
 		full.push(step);
 	}
 	requireValid(same(hashes(data, full), expected), "MISMATCH");
+	return full[11];
+}
+async function compare(dir) {
+	const proof = evidence(dir);
+	const { data, trace, expected } = proof;
+	let resumed;
+	for await (const step of steps(data, trace[10].book)) resumed = step;
+	requireValid(same(resumed, trace[11]), "MISMATCH");
+	const last = await replayMarketPrefix(proof);
 	return {
 		...expected,
 		resumedHash: digest(resumed),
-		fullHash: digest(full[11]),
+		fullHash: digest(last),
 	};
 }
 export async function verifyMarketReplay(dir) {
