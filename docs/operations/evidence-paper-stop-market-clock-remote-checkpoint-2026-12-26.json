@@ -1,0 +1,251 @@
+{
+  "verdict": "MATCH",
+  "sale": true,
+  "chronology": true,
+  "dormant": true,
+  "exportHash": "a7f2282242c96d921ae623273ac7492806da9b2bfe5c927efec1be37e0ab8b70",
+  "profile": "clock-remote-checkpoint",
+  "sourceCommit": "de859fabefc6be90d4bc53623c396cc02e9b2b39",
+  "previousTrial": "UNVERIFIED",
+  "pilot": "DISABLED",
+  "priorWorkerVersion": 19,
+  "otherWorkersUnchanged": 41,
+  "monitor": {
+    "admitMs": 53326,
+    "returnMs": 720048,
+    "runningMs": 55104,
+    "inactiveMs": 719000,
+    "observedDurationMs": 663896,
+    "fullCpuEstimateUSD": 0.023794,
+    "trace": {
+      "jsrpc": {
+        "cpuTimeMs": 4580,
+        "wallTimeMs": 666398,
+        "outcome": "ok"
+      },
+      "scheduled": {
+        "cpuTimeMs": 1,
+        "wallTimeMs": 666717,
+        "outcome": "ok"
+      }
+    },
+    "rollbackStartedMs": 721531,
+    "rollbackDeployedMs": 736205,
+    "originalImageRestoredMs": 779548,
+    "firstReadAt": 1798304783081,
+    "secondReadAt": 1798304790488,
+    "stopObservedAt": 1798302811516
+  },
+  "slotTableSha256": "7608884e9aeb48e5f1ccfd0c4355b793781a5a4857944df6e72db8f1e80b5dc1",
+  "saleSummary": {
+    "productId": "SOL-USD",
+    "side": "SELL",
+    "quantity": 5.183766069736804,
+    "price": 164.19290993971316,
+    "fee": 0.5106825812621015
+  },
+  "exposureAfter": 0,
+  "sealEnvelopeBytes": 55882,
+  "scheduledOffsetMs": 53000,
+  "protocol": "P2.1y2",
+  "dateUtc": "2026-12-26",
+  "market": "SYNTHETIC",
+  "runtime": "PRIVATE_CLOUDFLARE",
+  "instance": "standard-2",
+  "node": "22.23.3",
+  "workerVersion": 20,
+  "dormantVersion": 21,
+  "imageDigest": "sha256:fce694f9546a2edc20d6a3404143bbf6898e26ee843b5443edb02f6b8cb5f9ca",
+  "cronAt": 1798302060000,
+  "leadMs": 1448615,
+  "trialCount": 1,
+  "control": [
+    {
+      "event": "TICK",
+      "offsetMs": 53833
+    },
+    {
+      "event": "READY",
+      "offsetMs": 56835
+    },
+    {
+      "event": "SEALED",
+      "offsetMs": 716022
+    },
+    {
+      "event": "STOPPED",
+      "offsetMs": 719807
+    }
+  ],
+  "startOffsetMs": 53845,
+  "uptimeUntilStopConfirmationMs": 665962,
+  "pages": 22,
+  "largestPageBytes": 483892,
+  "usefulBytes": 2222675,
+  "sqliteBytes": 2019328,
+  "identicalReads": 2,
+  "sqliteSha256": "d117c3e33a99f235509de64c17a224142de7838cd6757a36931c939838a8aba3",
+  "storage": {
+    "integrity": "ok",
+    "rootsVerified": 502,
+    "synced": 249,
+    "parts": 511,
+    "sales": 1,
+    "root": "9ce16f7378f56ee135d6248cf4f21eb9ed6a77084e6a695c18ecfea57dbbbc17",
+    "maxPieceBytes": 131072,
+    "maxFrameBytes": 1192453,
+    "exportBytes": 2109625
+  },
+  "clock": "PASS",
+  "sendIntervals": {
+    "minMs": 4795,
+    "medianMs": 5000,
+    "maxMs": 5195
+  },
+  "medianSendLagMs": 177.0,
+  "peakSendSlotMs": 660000,
+  "saleConfirmationLeadMs": 6441,
+  "inactiveInstances": 8,
+  "historicalExportsUnchanged": 7,
+  "audit": "PASS",
+  "mode": "WALL",
+  "relay": "MATCH",
+  "rows": 248,
+  "publications": 2,
+  "settlements": 1,
+  "decimal": "MATCH",
+  "bidLevels": 2,
+  "feeBps": 6,
+  "c13NativeMatch": true,
+  "c14NativeRejected": true,
+  "prefixHash": "4a1cb477e725870ffe3df083241715fc59769d23e320dd971b8cae7d22fd6cf6",
+  "journalHash": "c86db4f901608bbe2e2e22a86ac1092a73afcfea5722d932fe54446c1c2b1c1d",
+  "traceHash": "d2bc3992e1c9b64c878f971d5fb288e0e4bfe93fabed9051de3ff44662329e51",
+  "chainHash": "1b380ab75b7189c2f07ea7f5cc10c74522c0819837997b98be587e2543c1e34f",
+  "finalBookHash": "bf45c7b9100c9b03d025b6fbfc5f4c1fdfef6e16441d79978907b4a43937077f",
+  "observations": 120,
+  "perRevision": [
+    58,
+    62
+  ],
+  "elapsedMs": 612109,
+  "civilElapsedMs": 612110,
+  "maxCivilDriftMs": 1,
+  "maxSendLagMs": 378,
+  "maxReceiveLagMs": 378,
+  "saleOffsetMs": 670175,
+  "marginToDeliveryMs": 6618,
+  "saleBeyondOldScheduleMs": 911,
+  "jobs": [
+    {
+      "revision": 13,
+      "wakeLagMs": 1,
+      "beginCommitLagMs": 172,
+      "launchLagMs": 175,
+      "workerStartupMs": 106,
+      "workerWaitMs": 0,
+      "nativeMs": 3349,
+      "transportMs": 2,
+      "ipcMs": 3457,
+      "serializedLagMs": 0,
+      "deliveredOffsetMs": 363632,
+      "readsInFlight": 1,
+      "readsDuringNative": 1,
+      "deliveryDuringRead": false,
+      "resultLagMs": 2,
+      "resultCommitMs": 230,
+      "publishOffsetMs": 363896,
+      "publishCommitMs": 199,
+      "deadlineMarginMs": 45905,
+      "publishAfterCloseMs": 63896,
+      "oldParentReads": 13
+    },
+    {
+      "revision": 14,
+      "wakeLagMs": 5,
+      "beginCommitLagMs": 178,
+      "launchLagMs": 185,
+      "workerStartupMs": 141,
+      "workerWaitMs": 12003,
+      "nativeMs": 4462,
+      "transportMs": 2,
+      "ipcMs": 16608,
+      "serializedLagMs": 0,
+      "deliveredOffsetMs": 676793,
+      "readsInFlight": 3,
+      "readsDuringNative": 0,
+      "deliveryDuringRead": false,
+      "resultLagMs": 2,
+      "resultCommitMs": 250,
+      "publishOffsetMs": 677105,
+      "publishCommitMs": 210,
+      "deadlineMarginMs": 32685,
+      "publishAfterCloseMs": 77105,
+      "oldParentReads": 15
+    }
+  ],
+  "cloud": "MATCH",
+  "sealHash": "7c93a149f8037f1b9fe00ac4f8ba9814b9d69eda9890d7e930342978bae053dd",
+  "frames": 250,
+  "saleSeq": 246,
+  "acks": 249,
+  "prefixAckMs": 990,
+  "totalAckMs": 42293,
+  "maxAckMs": 990,
+  "medianRelayAckMs": 165,
+  "p95RelayAckMs": 175,
+  "saleAckMs": 165,
+  "saleCommitOffsetMs": 670352,
+  "maxByTypeMs": {
+    "START": 190,
+    "RESERVE": 184,
+    "BOOK": 184,
+    "BEGIN": 166,
+    "RESULT": 200,
+    "PUBLISH": 189,
+    "VERIFIED": 166
+  },
+  "beginAckMs": [
+    163,
+    166
+  ],
+  "publicationAckMs": [
+    185,
+    189
+  ],
+  "checkpoint": {
+    "offsetFromCronMs": {
+      "ack2": 103094,
+      "open": 103094,
+      "checkpoint": 146007,
+      "ack248": 706993,
+      "freeze": 707000,
+      "caughtUp": 714379,
+      "ack249": 714992
+    },
+    "prefixReplayMs": 42913,
+    "suffixReplayMs": 7379,
+    "sealMarginMs": 93978,
+    "stopMarginMs": 120193,
+    "witnessBytes": 683,
+    "firstDelayMs": 1971565,
+    "secondDelayMs": 1978972,
+    "manifestLinked": true,
+    "ackHeads": [
+      2,
+      248,
+      249
+    ],
+    "clearedAlarm": true,
+    "veto": false
+  },
+  "imageLeadMs": 1421748,
+  "columns": [
+    "slotMs",
+    "reservationLagMs",
+    "commitLagMs",
+    "sendLagMs",
+    "receiptLagMs",
+    "revision"
+  ]
+}
