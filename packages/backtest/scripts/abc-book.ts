@@ -20,10 +20,12 @@ import { createActor } from "xstate";
 import type { PaperAbcBook, PaperAbcStep } from "../src/abc-book.types.js";
 import type { DepthStepProof } from "../src/depth-replay.js";
 import type { PaperAbcOmission } from "../src/paper-abc-economic.js";
+import { type MarketRelayProof, relayPriorInput } from "../src/relay-replay.js";
 import {
 	type MarketWindowProof,
 	type PaperAbcProductState,
 	prepareDepthSales,
+	prepareMarketRelaySales,
 	prepareMarketWindowSales,
 	prepareReconciledSol,
 	prepareSettledSales,
@@ -129,6 +131,30 @@ export async function stepMarketWindowAbcBook(
 	try {
 		const prepared = await prepareMarketWindowSales(input, proof);
 		if (!prepared) return "INVALID" as const;
+		return await advanceBook(prepared.input, prepared.steps);
+	} catch {
+		return "INVALID" as const;
+	}
+}
+
+/** P2.1v: a sale can affect only its next close, never an in-flight candidate. */
+export async function stepMarketRelayAbcBook(
+	input: PaperAbcStep,
+	proof: MarketRelayProof,
+) {
+	try {
+		const prepared = await prepareMarketRelaySales(input, proof);
+		if (!prepared) return "INVALID" as const;
+		if (prepared.prior) {
+			const { parent, step } = prepared.prior;
+			const result = await stepPaperAbcBook(
+				await relayPriorInput(parent, step),
+			);
+			if (result === "INVALID") return "INVALID" as const;
+			const { next: book, decisions, operations, omitted: omissions } = result;
+			if (!isDeepStrictEqual({ book, decisions, operations, omissions }, step))
+				return "INVALID" as const;
+		}
 		return await advanceBook(prepared.input, prepared.steps);
 	} catch {
 		return "INVALID" as const;

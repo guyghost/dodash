@@ -1,4 +1,5 @@
 import type { PaperAbcBook, PaperAbcStep } from "./abc-book.types.js";
+import { verifyRelayProof, type MarketRelayProof } from "./relay-replay.js";
 import { indicators as abcIndicators } from "./abc-indicators.js";
 import { rebuildDepthStep, verifySaleWindows, type DepthStepProof } from "./depth-replay.js";
 import { sameDepthValue, settleMarketWindow } from "./depth-settlement.js";
@@ -491,13 +492,28 @@ export type MarketWindowProof = Readonly<{
   }>;
 }>;
 
+function coherentNativeBook(previous: PaperAbcBook, decisions: readonly ParityRow[]) {
+  const { products, intervalMs, warmup } = ABC_PROTOCOL;
+  for (const [rank, id] of products.entries()) {
+    const product = createProductId(id), p = previous.pockets[id], history = previous.candles[id];
+    const row = decisions[rank];
+    if (!product.ok || !p || p.revision !== previous.revision || p.closeAt !== previous.closeAt ||
+        !history || history.length !== warmup || !validateMarketDataIntegrity(history, intervalMs, null).ok ||
+        !coherentPocket(p, { runId: `parity:${id}`, productId: product.value, intervalMs }, previous, history.at(-1)!, null) ||
+        !row || row.productId !== id || row.closeAt !== p.closeAt || row.lastTradeAt !== p.lastTradeAt ||
+        row.cash !== p.portfolio.cash || row.positionQuantity !== p.portfolio.positionQuantity ||
+        row.averagePrice !== p.portfolio.averagePrice || !sameDepthValue(row.protection, p.protection)) return false;
+  }
+  return true;
+}
+
 // P2.1u: the caller reconstructs the entire trace, not just its published hash.
 // Check the original with no sale exception *before* any settlement can erase
 // invalid protection, trade time, or entry identity. Only then derive sold steps.
 export async function prepareMarketWindowSales(input: PaperAbcStep, proof: MarketWindowProof) {
   const request = structuredClone(input), evidence = structuredClone(proof);
   const { previous, arm } = request, { events, step12 } = evidence;
-  const { products, intervalMs, warmup } = ABC_PROTOCOL;
+  const { products } = ABC_PROTOCOL;
   if (arm !== "C" || previous?.arm !== "C" || previous.revision !== 12 ||
       previous.configHash !== ABC_PROTOCOL.arms.C.configHash || Object.keys(evidence).length !== 2 ||
       !Array.isArray(events) || events.length > 389 || events.at(-1)?.type !== "SETTLED" ||
@@ -507,16 +523,7 @@ export async function prepareMarketWindowSales(input: PaperAbcStep, proof: Marke
   const published = events.find(e => e.type === "PUBLISHED");
   if (!published || !sameDepthValue(previous, step12.book) || !sameDepthValue(previous, published.book) ||
       published.hash !== await bookDigest(JSON.stringify(step12))) return null;
-  for (const [rank, id] of products.entries()) {
-    const product = createProductId(id), p = previous.pockets[id], history = previous.candles[id];
-    const row = step12.decisions[rank];
-    if (!product.ok || !p || p.revision !== 12 || p.closeAt !== previous.closeAt ||
-        !history || history.length !== warmup || !validateMarketDataIntegrity(history, intervalMs, null).ok ||
-        !coherentPocket(p, { runId: `parity:${id}`, productId: product.value, intervalMs }, previous, history.at(-1)!, null) ||
-        !row || row.productId !== id || row.closeAt !== p.closeAt || row.lastTradeAt !== p.lastTradeAt ||
-        row.cash !== p.portfolio.cash || row.positionQuantity !== p.portfolio.positionQuantity ||
-        row.averagePrice !== p.portfolio.averagePrice || !sameDepthValue(row.protection, p.protection)) return null;
-  }
+  if (!coherentNativeBook(previous, step12.decisions)) return null;
   const { book, fills } = await settleMarketWindow(events.slice(0, -1));
   const settled = events.at(-1)!;
   if (!fills.length || settled.type !== "SETTLED" || !sameDepthValue(settled.fills, fills) ||
@@ -527,6 +534,21 @@ export async function prepareMarketWindowSales(input: PaperAbcStep, proof: Marke
   const sold = new Set(fills.map(f => f.productId));
   if (sold.size !== fills.length) return null;
   return bindDepthSteps(await verifySaleWindows(request, book, sold));
+}
+
+// P2.1v: validate the native publications independently of the corrected book.
+// A late settlement follows the published market context into the next step;
+// it must never be applied to the candidate whose close it missed.
+export async function prepareMarketRelaySales(input: PaperAbcStep, proof: MarketRelayProof) {
+  const request = structuredClone(input);
+  const checked = await verifyRelayProof(request, structuredClone(proof), bookDigest);
+  if (!checked) return null;
+  const { book, start, prior, id } = checked;
+  for (const step of [start, prior]) {
+    if (step && !coherentNativeBook(step.book as PaperAbcBook, step.decisions as readonly ParityRow[])) return null;
+  }
+  const bound = bindDepthSteps(await verifySaleWindows(request, book, new Set([id])));
+  return bound && { ...bound, prior: prior && structuredClone({ parent: start.book as PaperAbcBook, step: prior }) };
 }
 
 // P2.1t: do not expose advanceProduct or an option to trust a corrected pocket.

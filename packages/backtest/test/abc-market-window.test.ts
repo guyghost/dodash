@@ -25,6 +25,7 @@ import {
 	prepareMarketWindowSales,
 } from "../src/replay.js";
 import { callPocket } from "./depth-replay-cases.js";
+import { marketRelayCases } from "./market-relay-cases.js";
 
 const start = Date.UTC(2026, 11, 26, 12, 1),
 	sol = "SOL-USD";
@@ -95,6 +96,23 @@ process.stdout.write(JSON.stringify({...result,bars}));`,
 		rmSync(dir, { recursive: true, force: true });
 	}
 }, 180000);
+
+// Both benches use the same regenerated native step, never a saved archive.
+marketRelayCases(() => {
+	const { hash, traceHash, checkpointHash } = prefix.find(
+		(e) => e.type === "PUBLISHED",
+	)!;
+	return {
+		type: "START",
+		sessionId: "direct",
+		now: original.book.closeAt + 73205,
+		hash,
+		step: original,
+		traceHash,
+		checkpointHash,
+		sourceHash: prefix.find((e) => e.type === "GRID_VERIFIED")!.hash,
+	};
+});
 
 async function trial(mode: "hit" | "control" | "thin" | "miss" = "hit") {
 	const events = [...prefix];

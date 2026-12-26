@@ -3,13 +3,17 @@ import {
 	initialStopDepthSettlement,
 	initialStopMarketWindow,
 	resolveDailyRiskWindow,
+	resolvePaperStopMarket,
 	resolveStopDepthSettlement,
+	resolveStopMarketRelay,
 	resolveStopMarketWindow,
 	STOP_SETTLEMENT_HASH,
 	type StopDepthExit,
 	type StopDepthFill,
 	type StopDepthSettlementEvent,
 	type StopDepthSettlementState,
+	type StopMarketRelayEvent,
+	type StopMarketRelayState,
 	type StopMarketWindowEvent,
 } from "@dodash/models";
 import { executePaperOrder } from "@dodash/paper-execution";
@@ -60,7 +64,7 @@ export function sameDepthValue(actual: unknown, expected: unknown): boolean {
 }
 
 function sell(
-	protocol: "P21T" | "P21U",
+	protocol: "P21T" | "P21U" | "P21V",
 	p: PaperAbcProductState,
 	price: number,
 	executedAt: number,
@@ -173,7 +177,7 @@ export async function settleDepthEvents(
 }
 
 function applyDepthSales(
-	protocol: "P21T" | "P21U",
+	protocol: "P21T" | "P21U" | "P21V",
 	source: PaperAbcBook,
 	exits: readonly StopDepthExit[],
 ) {
@@ -254,4 +258,65 @@ export async function settleMarketWindow(
 	)
 		throw Error("INVALID_BOOK");
 	return applyDepthSales("P21U", source, state.exits);
+}
+
+export type MarketRelayQuote = Omit<
+	Extract<StopMarketRelayEvent, { type: "BOOK" }>,
+	"fill"
+>;
+
+// P2.1v: pricing is a proposal only. The model still owns reservation identity,
+// freshness, first contact, and the generation transition. In particular a
+// crossed bid with insufficient size can never become a partial sale.
+export function marketRelayFill(
+	state: StopMarketRelayState,
+	quote: MarketRelayQuote,
+): StopDepthFill | null {
+	const observer = state.observer,
+		position = observer?.position;
+	if (
+		!state.book ||
+		state.fill ||
+		!state.inFlight ||
+		!observer ||
+		!position ||
+		position.side !== "LONG" ||
+		quote.productId !== position.productId
+	)
+		return null;
+	const { productId, slotAt, sentAt, receivedAt, raw } = quote;
+	const market = resolvePaperStopMarket({
+		coin: productId.slice(0, -4),
+		slotAt,
+		sentAt,
+		receivedAt,
+		previousBookAt: observer.lastBookAt,
+		raw,
+		quantity: position.quantity,
+	});
+	if (
+		!market.ok ||
+		market.bookAt < state.publishedAt ||
+		market.book.bids[0]!.price > position.stop ||
+		market.sellVwap === null
+	)
+		return null;
+	const { book, fills } = applyDepthSales("P21V", state.book as PaperAbcBook, [
+		{
+			productId,
+			side: "LONG",
+			quantity: position.quantity,
+			enteredAt: position.enteredAt,
+			stop: position.stop,
+			vwap: market.sellVwap,
+			receivedAt,
+		},
+	]);
+	const fill = fills[0]!;
+	const result = resolveStopMarketRelay(state, { ...quote, fill });
+	return result.code === "SOLD" &&
+		sameDepthValue(result.fill, fill) &&
+		sameDepthValue(result.settledBook, book)
+		? fill
+		: null;
 }
