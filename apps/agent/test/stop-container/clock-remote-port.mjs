@@ -110,9 +110,32 @@ function validateAck(body, bootId, posts) {
 	}
 }
 
+// Only the checkpoint image returns an outer envelope. Decode just the last
+// response, after enforcing the same 2 MiB bound as every ordinary frame.
+function unwrap(bytes) {
+	try {
+		const text = new TextDecoder("utf-8", {
+			fatal: true,
+			ignoreBOM: true,
+		}).decode(bytes);
+		const { frame, checkpoint } = JSON.parse(text);
+		requireThat(
+			frame?.kind === "SEAL" &&
+				frame.seq === 250 &&
+				checkpoint &&
+				typeof checkpoint === "object" &&
+				!Array.isArray(checkpoint) &&
+				encoder.encode(JSON.stringify(checkpoint)).length <= 4096 &&
+				JSON.stringify({ frame, checkpoint }) === text,
+		);
+		return { frame, checkpoint };
+	} catch {
+		throw Error("INVALID_FRAME");
+	}
+}
 export function createClockRemotePort(
 	container,
-	{ minute, scheduledTime, check, now = Date.now },
+	{ minute, scheduledTime, check, now = Date.now, startIdentity },
 ) {
 	const admittedAt = (t) =>
 		resolveStopMarketClockRemoteTick(String(minute), scheduledTime, t) ===
@@ -124,6 +147,7 @@ export function createClockRemotePort(
 		"INVALID_CONFIG",
 	);
 	const until = minute + 810000;
+	let checkpoint = null;
 	let starts = 0,
 		health = 0,
 		posts = 0,
@@ -228,6 +252,18 @@ export function createClockRemotePort(
 			bootId && posts < 250 && path === (posts === 0 ? "start" : "next"),
 		);
 		if (posts > 0) validateAck(body, bootId, posts);
+		else if (startIdentity) {
+			const identity = startIdentity();
+			requireThat(
+				identity?.object === "P2.1y2-v1" &&
+					identity.at === minute &&
+					identity.bootId === bootId,
+				"INVALID_FRAME",
+			);
+			const { object, at, version, image } = identity;
+			body = JSON.stringify({ object, at, version, image, bootId });
+			requireThat(encoder.encode(body).length <= 4096, "INVALID_FRAME");
+		}
 		guard(signal);
 		posts++;
 		const response = await port.fetch(`${base}${path}`, {
@@ -237,7 +273,13 @@ export function createClockRemotePort(
 			body,
 		});
 		guard(signal);
-		return new Response(await receive(response, () => guard(signal), signal));
+		const bytes = await receive(response, () => guard(signal), signal);
+		if (startIdentity && posts === 250) {
+			const sealed = unwrap(bytes);
+			checkpoint = sealed.checkpoint;
+			return Response.json(sealed.frame);
+		}
+		return new Response(bytes);
 	}
 	async function fetch(url, { method, signal, body, redirect }) {
 		const path = url.slice("http://local/".length);
@@ -273,5 +315,5 @@ export function createClockRemotePort(
 			active = false;
 		}
 	}
-	return { fetch, destroy, stats };
+	return { fetch, destroy, stats, checkpoint: () => checkpoint };
 }

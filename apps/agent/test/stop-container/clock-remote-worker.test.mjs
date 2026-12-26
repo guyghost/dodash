@@ -5,7 +5,11 @@ import {
 	clockRemoteControl,
 	readClockRemoteControl,
 } from "./clock-remote-control.mjs";
+import { makeRemoteCheckpoint } from "./clock-remote-witness.mjs";
 import handler, { ContainerProbe } from "./clock-remote-worker.mjs";
+import checkpointHandler, {
+	ContainerProbe as CheckpointProbe,
+} from "./clock-remote-worker-checkpoint.mjs";
 
 vi.mock("cloudflare:workers", () => ({
 	DurableObject: class {
@@ -57,7 +61,54 @@ afterEach(() => {
 	expect(calls).toBe(0);
 	expect(logged).not.toContain("private-details");
 });
-function fixture({ fault, when = 0 } = {}) {
+const profile = "clock-remote-checkpoint";
+function fixture({ fault, when = 0, checkpoint = false } = {}) {
+	const object = checkpoint ? "P2.1y2-v1" : "P2.1y-v1";
+	const entry = checkpoint ? checkpointHandler : handler;
+	const Probe = checkpoint ? CheckpointProbe : ContainerProbe;
+	const frames = Array.from({ length: 249 }, (_, i) => ({
+		session: sealed.session,
+		seq: i + 1,
+		digest: "c".repeat(64),
+		data: {
+			event: {
+				type:
+					i === 1
+						? "START"
+						: i === 247
+							? "PUBLISH"
+							: i === 248
+								? "VERIFIED"
+								: "BOOK",
+				hash: "d".repeat(64),
+				step: { book: { revision: 12 } },
+			},
+		},
+	}));
+	const proof = {
+		runtime,
+		frames,
+		session: sealed.session,
+		state: sealed,
+		seal: { previous: frames.at(-1).digest, digest: sealed.digest },
+	};
+	const identity = {
+		object,
+		at: minute,
+		version: "740077a2-18e9-4ac4-b0f2-d9d2d49b252f",
+		image: `sha256:${"a".repeat(64)}`,
+		bootId: runtime.bootId,
+	};
+	const witness = makeRemoteCheckpoint(identity, frames, {
+		startAckAt: minute + 1,
+		openedAt: minute + 2,
+		checkpointAt: minute + 3,
+		publishAckAt: minute + 4,
+		freezeAt: minute + 5,
+		checkedAt: minute + 6,
+		verifiedAt: minute + 7,
+	});
+	const exportProof = vi.fn(() => proof);
 	const db = new DatabaseSync(":memory:");
 	onTestFinished(() => db.close());
 	let alarm = null,
@@ -90,7 +141,7 @@ function fixture({ fault, when = 0 } = {}) {
 			alarm = null;
 		}),
 	};
-	const control = clockRemoteControl(storage);
+	const control = clockRemoteControl(storage, checkpoint ? profile : undefined);
 	const rows = () =>
 		db
 			.prepare("SELECT seq,event,state FROM clock_remote_control ORDER BY seq")
@@ -99,7 +150,25 @@ function fixture({ fault, when = 0 } = {}) {
 		if (url.endsWith("/health")) return Response.json(runtime);
 		if (fault === "drop" && seq === when) throw Error("private-details");
 		seq++;
-		return Response.json({ kind: seq === 250 ? "SEAL" : "RELAY", seq });
+		const frame = { kind: seq === 250 ? "SEAL" : "RELAY", seq };
+		if (!checkpoint || seq !== 250 || fault === "bare")
+			return Response.json(frame);
+		vi.setSystemTime(minute + 10);
+		if (fault === "bad")
+			return Response.json({
+				frame,
+				checkpoint: { ...witness, manifest: "0".repeat(64) },
+			});
+		if (fault === "oversize")
+			return Response.json({ frame, checkpoint: { data: "a".repeat(4097) } });
+		if (fault === "noncanonical")
+			return Response.json({ checkpoint: witness, frame });
+		if (fault === "future")
+			return Response.json({
+				frame,
+				checkpoint: { ...witness, verifiedAt: minute + 11 },
+			});
+		return Response.json({ frame, checkpoint: witness });
 	});
 	const container = {
 		running: false,
@@ -112,17 +181,17 @@ function fixture({ fault, when = 0 } = {}) {
 		setInactivityTimeout: vi.fn(),
 		getTcpPort: vi.fn(() => ({ fetch: http })),
 	};
-	const ctx = { id: { equals: (id) => id === "P2.1y-v1" }, container, storage };
+	const ctx = { id: { equals: (id) => id === object }, container, storage };
 	const env = {
 		PROBE_AT: String(minute),
-		PROBE_IMAGE: `sha256:${"a".repeat(64)}`,
-		VERSION: { id: "740077a2-18e9-4ac4-b0f2-d9d2d49b252f" },
+		PROBE_IMAGE: identity.image,
+		VERSION: { id: identity.version },
 		PROBE: { idFromName: vi.fn((x) => x), get: vi.fn(() => worker) },
 	};
-	const fresh = () => new ContainerProbe(ctx, env),
+	const fresh = () => new Probe(ctx, env),
 		worker = fresh();
 	const controller = { scheduledTime: minute, noRetry: vi.fn() };
-	const schedule = () => handler.scheduled(controller, env);
+	const schedule = () => entry.scheduled(controller, env);
 	const accept = vi.fn();
 	createClockCloudStore.mockImplementation((s) => {
 		accept.mockImplementation(async (f) => {
@@ -137,10 +206,12 @@ function fixture({ fault, when = 0 } = {}) {
 			};
 		});
 		return {
+			exportProof,
 			reserve: () => s.sync(),
 			ready: () => s.sync(),
 			accept,
-			async seal() {
+			async seal(frame) {
+				expect(frame).toEqual({ kind: "SEAL", seq: 250 });
 				await s.sync();
 				return sealed;
 			},
@@ -156,6 +227,9 @@ function fixture({ fault, when = 0 } = {}) {
 	});
 	return {
 		db,
+		identity,
+		witness,
+		exportProof,
 		worker,
 		ctx,
 		env,
@@ -387,3 +461,115 @@ it("a veto preceding a delayed RPC is sticky and can never boot", async () => {
 	expect((await f.fresh().probe(minute)).code).toBe("DUPLICATE");
 	expect(f.container.start).not.toHaveBeenCalled();
 });
+
+it("V5 sends the canonical identity only to the checkpoint image, unwraps the seal, persists the witness with the control row and rechecks after destruction", async () => {
+	const f = fixture({ checkpoint: true });
+	expect(checkpointHandler.fetch().status).toBe(403);
+	expect(f.worker.fetch().status).toBe(403);
+	await f.schedule();
+	expect(f.control.read()).toMatchObject({
+		status: "ended",
+		code: "RECORDED",
+		mode: profile,
+		...f.identity,
+	});
+	expect(f.env.PROBE.get).toHaveBeenCalledWith("P2.1y2-v1");
+	expect(f.http).toHaveBeenCalledTimes(251);
+	const start = f.http.mock.calls[1];
+	expect(start[0]).toBe("http://localhost:8080/start");
+	expect(start[1].body).toBe(JSON.stringify(f.identity));
+	expect(JSON.parse(f.http.mock.calls.at(-1)[1].body)).toEqual({
+		session: sealed.session,
+		bootId: runtime.bootId,
+		seq: 249,
+		digest: "c".repeat(64),
+	});
+	expect(f.accept).toHaveBeenCalledTimes(249);
+	expect(f.exportProof).toHaveBeenCalledOnce();
+	expect(f.db.prepare("SELECT * FROM clock_remote_checkpoint").all()).toEqual([
+		{ id: 1, body: JSON.stringify(f.witness) },
+	]);
+	expect(readClockRemoteControl(f.rows(), profile)).toEqual(f.control.read());
+	expect(() => readClockRemoteControl(f.rows())).toThrow("INVALID_PROOF");
+	expect(f.container.destroy).toHaveBeenCalledOnce();
+	expect(await f.storage.getAlarm()).toBe(null);
+	expect((await f.fresh().probe(minute)).code).toBe("DUPLICATE");
+	expect((await f.worker.veto(minute)).code).toBe("UNCERTAIN");
+	expect(f.control.vetoed()).toBe(true);
+	expect(f.control.read().code).toBe("RECORDED");
+});
+it("V5 keeps legacy wire, schema and object identity isolated in both directions", async () => {
+	for (const checkpoint of [true, false]) {
+		const f = fixture({ checkpoint });
+		const wrong = checkpoint
+			? new ContainerProbe(f.ctx, f.env)
+			: new CheckpointProbe(f.ctx, f.env);
+		expect((await wrong.probe(minute)).code).toBe("INVALID_CONFIG");
+		expect((await wrong.veto(minute)).code).toBe("REFUSED");
+		await wrong.alarm();
+		expect(f.rows()).toEqual([]);
+		expect(f.container.start).not.toHaveBeenCalled();
+		expect(f.container.destroy).not.toHaveBeenCalled();
+		if (!checkpoint) {
+			await f.schedule();
+			expect(f.http.mock.calls[1][1].body).toBeUndefined();
+			expect(f.exportProof).not.toHaveBeenCalled();
+			expect(() => readClockRemoteControl(f.rows(), profile)).toThrow(
+				"INVALID_PROOF",
+			);
+			expect(
+				f.db
+					.prepare(
+						"SELECT name FROM sqlite_schema WHERE name='clock_remote_checkpoint'",
+					)
+					.all(),
+			).toEqual([]);
+		}
+	}
+});
+it.each(["bad", "bare", "oversize", "noncanonical", "future", "drop"])(
+	"V5 rejects %s seal, including a lost ACK 249 exchange, without resending",
+	async (fault) => {
+		const f = fixture({ checkpoint: true, fault, when: 249 });
+		await f.schedule();
+		expect(f.control.read().code).toBe(
+			fault === "drop" ? "UNCERTAIN" : "INVALID_PROOF",
+		);
+		expect(f.accept).toHaveBeenCalledTimes(249);
+		expect(f.http).toHaveBeenCalledTimes(251);
+		expect(f.db.prepare("SELECT * FROM clock_remote_checkpoint").all()).toEqual(
+			[],
+		);
+		expect(f.container.running).toBe(false);
+		expect(await f.storage.getAlarm()).toBe(null);
+	},
+);
+it("V5 rolls back the checkpoint if the corresponding SEALED row cannot commit", async () => {
+	const f = fixture({ checkpoint: true });
+	f.db.exec(
+		`CREATE TRIGGER refuse BEFORE INSERT ON clock_remote_control WHEN json_extract(new.event,'$.type')='SEALED' BEGIN SELECT RAISE(ABORT,'NO_COMMIT'); END`,
+	);
+	await f.schedule();
+	expect(f.control.read().code).not.toBe("RECORDED");
+	expect(f.db.prepare("SELECT * FROM clock_remote_checkpoint").all()).toEqual(
+		[],
+	);
+});
+it.each([3, 4])(
+	"V5 never releases success if checkpoint bytes change at control sync %i",
+	async (count) => {
+		const f = fixture({ checkpoint: true });
+		let changed = false;
+		f.storage.sync.mockImplementation(async () => {
+			if (!changed && f.rows().length === count) {
+				f.db.exec("UPDATE clock_remote_checkpoint SET body=body||char(0)");
+				changed = true;
+			}
+		});
+		await f.schedule();
+		expect(changed).toBe(true);
+		if (count === 3) expect(f.control.read().code).toBe("INVALID_PROOF");
+		else expect(f.control.vetoed()).toBe(true);
+		expect(log.mock.calls.at(-1)[0]).not.toContain("RECORDED");
+	},
+);

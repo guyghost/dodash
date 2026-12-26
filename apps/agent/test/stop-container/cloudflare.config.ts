@@ -23,7 +23,8 @@ export default defineConfig(({ mode }) => {
 		maxInstances: 1,
 		ssh: { enabled: false },
 	});
-	const remote = mode === "clock-remote";
+	const checkpoint = mode === "clock-remote-checkpoint";
+	const remote = mode === "clock-remote" || checkpoint;
 	const reconcile = mode === "reconcile";
 	const interlock = mode === "interlock";
 	const delayed = interlock || mode === "restore-wake";
@@ -60,13 +61,15 @@ export default defineConfig(({ mode }) => {
 	return {
 		worker: {
 			name,
-			entrypoint: remote
-				? "clock-remote-worker.mjs"
-				: reconcile
-					? "reconcile-worker.ts"
-					: restore
-						? "restore-worker.ts"
-						: "worker.ts",
+			entrypoint: checkpoint
+				? "clock-remote-worker-checkpoint.mjs"
+				: remote
+					? "clock-remote-worker.mjs"
+					: reconcile
+						? "reconcile-worker.ts"
+						: restore
+							? "restore-worker.ts"
+							: "worker.ts",
 			compatibilityDate: "2026-12-22",
 			compatibilityFlags: ["nodejs_compat"],
 			workersDev: false,
