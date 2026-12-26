@@ -1,0 +1,818 @@
+{
+  "protocol": "P2.1v",
+  "node": "22.23.1",
+  "sourceHash": "6b2166beab32a6edda14539e162211165af81531aa3c2d4eb1f92f4e8bb7d8cc",
+  "bookHash": "942780f514c817837ddee5d11e48a1672c63839e6ff2618048f28e90cb05517c",
+  "traceHash": "4a1cb477e725870ffe3df083241715fc59769d23e320dd971b8cae7d22fd6cf6",
+  "checkpointHash": "8154902c3cf04aadf6186ac37902bda286a8dfc2411946ded2b2df32b9857648",
+  "scenarios": {
+    "control": {
+      "restartAfter": "PUBLISHED",
+      "code": "MATCH",
+      "revision": 14,
+      "events": 246,
+      "reservations": 119,
+      "books": 119,
+      "relayBooks": [
+        14,
+        14
+      ],
+      "sales": [],
+      "begins": 2,
+      "steps": [
+        {
+          "revision": 13,
+          "rejected": false,
+          "candidateOperations": 0,
+          "effectiveNativeOperations": 0,
+          "hash": "594d42a53c5309c2d703baacf346fef642a8ce4271d01ddf50717d00d80d15e5"
+        },
+        {
+          "revision": 14,
+          "rejected": false,
+          "candidateOperations": 0,
+          "effectiveNativeOperations": 0,
+          "hash": "1bd820ed44be99f3f0d846eeecc35d5a89979faecf0098b482e4b589805bc2f5"
+        }
+      ],
+      "verified": "1bd820ed44be99f3f0d846eeecc35d5a89979faecf0098b482e4b589805bc2f5",
+      "journalHash": "3c6cb7432fc7f2d5ebcec0b88f268343da846b6c6ff1b92a71eda36aa131ab3a",
+      "wall": {
+        "direct": [
+          {
+            "revision": 13,
+            "verdict": "OVERLAP",
+            "startUs": 184863.583,
+            "finishUs": 3143317.792,
+            "deliveryUs": 3152147.417,
+            "observations": [
+              {
+                "slotMs": 360000,
+                "reserveUs": 185491.542,
+                "receiptUs": 188529.5
+              },
+              {
+                "slotMs": 365000,
+                "reserveUs": 191539.958,
+                "receiptUs": 194361.333
+              }
+            ]
+          },
+          {
+            "revision": 14,
+            "verdict": "OVERLAP",
+            "startUs": 168578.333,
+            "finishUs": 2245098.083,
+            "deliveryUs": 2246425.125,
+            "observations": [
+              {
+                "slotMs": 660000,
+                "reserveUs": 173107.208,
+                "receiptUs": 176211.791
+              },
+              {
+                "slotMs": 665000,
+                "reserveUs": 179196.458,
+                "receiptUs": 182043.083
+              }
+            ]
+          }
+        ],
+        "restart": [
+          {
+            "revision": 13,
+            "verdict": "OVERLAP",
+            "startUs": 229325.917,
+            "finishUs": 3438961.458,
+            "deliveryUs": 3455306.958,
+            "observations": [
+              {
+                "slotMs": 360000,
+                "reserveUs": 230141.333,
+                "receiptUs": 233475.25
+              },
+              {
+                "slotMs": 365000,
+                "reserveUs": 236490.667,
+                "receiptUs": 239434.458
+              }
+            ]
+          },
+          {
+            "revision": 14,
+            "verdict": "OVERLAP",
+            "startUs": 147330.959,
+            "finishUs": 1720534.917,
+            "deliveryUs": 1724021.542,
+            "observations": [
+              {
+                "slotMs": 660000,
+                "reserveUs": 147849.542,
+                "receiptUs": 151362.084
+              },
+              {
+                "slotMs": 665000,
+                "reserveUs": 154223,
+                "receiptUs": 157188.917
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "native": {
+      "restartAfter": "PUBLISHED",
+      "code": "MATCH",
+      "revision": 14,
+      "events": 126,
+      "reservations": 59,
+      "books": 59,
+      "relayBooks": [
+        14,
+        0
+      ],
+      "sales": [],
+      "begins": 2,
+      "steps": [
+        {
+          "revision": 13,
+          "rejected": false,
+          "candidateOperations": 2,
+          "effectiveNativeOperations": 2,
+          "hash": "5708bf52d89e1f3d08523e5335d9bd5e5419e7cd3c7efe32abcac2609298227c"
+        },
+        {
+          "revision": 14,
+          "rejected": false,
+          "candidateOperations": 2,
+          "effectiveNativeOperations": 2,
+          "hash": "713eaeb7b36661d6d62609da18a6deb63a44e85a5a8851d454d681fc9d39f4db"
+        }
+      ],
+      "verified": "713eaeb7b36661d6d62609da18a6deb63a44e85a5a8851d454d681fc9d39f4db",
+      "journalHash": "0773ff1fb4b1864e7a06f792ab28e5e4a9591e0cd82ed50ac67d33a8bc77c425",
+      "wall": {
+        "direct": [
+          {
+            "revision": 13,
+            "verdict": "OVERLAP",
+            "startUs": 169100.75,
+            "finishUs": 5348664.667,
+            "deliveryUs": 5360984.125,
+            "observations": [
+              {
+                "slotMs": 360000,
+                "reserveUs": 174525.042,
+                "receiptUs": 177617.75
+              },
+              {
+                "slotMs": 365000,
+                "reserveUs": 180645.458,
+                "receiptUs": 183501.042
+              }
+            ]
+          },
+          {
+            "revision": 14,
+            "verdict": "FLAT",
+            "startUs": 192138.833,
+            "finishUs": 2484329.208,
+            "deliveryUs": 2507689.625,
+            "observations": []
+          }
+        ],
+        "restart": [
+          {
+            "revision": 13,
+            "verdict": "OVERLAP",
+            "startUs": 145178.917,
+            "finishUs": 1710500.125,
+            "deliveryUs": 1713507.542,
+            "observations": [
+              {
+                "slotMs": 360000,
+                "reserveUs": 146124.709,
+                "receiptUs": 149149.125
+              },
+              {
+                "slotMs": 365000,
+                "reserveUs": 151977.209,
+                "receiptUs": 154604.5
+              }
+            ]
+          },
+          {
+            "revision": 14,
+            "verdict": "FLAT",
+            "startUs": 167815.167,
+            "finishUs": 2005961.75,
+            "deliveryUs": 2008380.375,
+            "observations": []
+          }
+        ]
+      }
+    },
+    "before": {
+      "restartAfter": "SOLD",
+      "code": "MATCH",
+      "revision": 14,
+      "events": 98,
+      "reservations": 45,
+      "books": 45,
+      "relayBooks": [
+        0,
+        0
+      ],
+      "sales": [
+        {
+          "revision": 12,
+          "slotMs": 295000
+        }
+      ],
+      "begins": 2,
+      "steps": [
+        {
+          "revision": 13,
+          "rejected": false,
+          "candidateOperations": 0,
+          "effectiveNativeOperations": 0,
+          "hash": "b8c4ec51f9297845dc723ba566ee50b8471b35b9dbab22c2bb935e71fc64a552"
+        },
+        {
+          "revision": 14,
+          "rejected": false,
+          "candidateOperations": 0,
+          "effectiveNativeOperations": 0,
+          "hash": "e8aec10e0cbdc66223aeec5cf0290cb1f7f59fb512d32a957b8c369a526c2f9a"
+        }
+      ],
+      "verified": "e8aec10e0cbdc66223aeec5cf0290cb1f7f59fb512d32a957b8c369a526c2f9a",
+      "journalHash": "82d98f748a34fc59ebe725e4e21e8f89aa52da73c083b9ea148c09c8678b1844",
+      "wall": {
+        "direct": [
+          {
+            "revision": 13,
+            "verdict": "FLAT",
+            "startUs": 183411.417,
+            "finishUs": 4336373.833,
+            "deliveryUs": 4344563.167,
+            "observations": []
+          },
+          {
+            "revision": 14,
+            "verdict": "FLAT",
+            "startUs": 155124.458,
+            "finishUs": 2140700.041,
+            "deliveryUs": 2141949.666,
+            "observations": []
+          }
+        ],
+        "restart": [
+          {
+            "revision": 13,
+            "verdict": "FLAT",
+            "startUs": 178519.584,
+            "finishUs": 3505687.709,
+            "deliveryUs": 3509340.917,
+            "observations": []
+          },
+          {
+            "revision": 14,
+            "verdict": "FLAT",
+            "startUs": 130546.75,
+            "finishUs": 1953059.375,
+            "deliveryUs": 1955277.166,
+            "observations": []
+          }
+        ]
+      }
+    },
+    "waiting": {
+      "restartAfter": "SOLD",
+      "code": "MATCH",
+      "revision": 14,
+      "events": 112,
+      "reservations": 52,
+      "books": 52,
+      "relayBooks": [
+        7,
+        0
+      ],
+      "sales": [
+        {
+          "revision": 12,
+          "slotMs": 330000
+        }
+      ],
+      "begins": 2,
+      "steps": [
+        {
+          "revision": 13,
+          "rejected": true,
+          "candidateOperations": 0,
+          "effectiveNativeOperations": 0,
+          "hash": "6834f92f04b1b655d7d8a412a8019e43da31d89d383e74c20922117c06ec7bd0"
+        },
+        {
+          "revision": 14,
+          "rejected": false,
+          "candidateOperations": 0,
+          "effectiveNativeOperations": 0,
+          "hash": "ff7b9a1826954db10f455b80a72961b976b1efe943451686c985e4bac2e54390"
+        }
+      ],
+      "verified": "ff7b9a1826954db10f455b80a72961b976b1efe943451686c985e4bac2e54390",
+      "journalHash": "da380faafd2eae7acac17060ffe0555181410ba803728e75714a3110dfc0f0fa",
+      "wall": {
+        "direct": [
+          {
+            "revision": 13,
+            "verdict": "FLAT",
+            "startUs": 170539.209,
+            "finishUs": 2333350.792,
+            "deliveryUs": 2336476.75,
+            "observations": []
+          },
+          {
+            "revision": 14,
+            "verdict": "FLAT",
+            "startUs": 171186.292,
+            "finishUs": 5149597.333,
+            "deliveryUs": 5151737.917,
+            "observations": []
+          }
+        ],
+        "restart": [
+          {
+            "revision": 13,
+            "verdict": "FLAT",
+            "startUs": 143733.25,
+            "finishUs": 3752278.291,
+            "deliveryUs": 3757728.5,
+            "observations": []
+          },
+          {
+            "revision": 14,
+            "verdict": "FLAT",
+            "startUs": 200700,
+            "finishUs": 8660452.792,
+            "deliveryUs": 8663351.25,
+            "observations": []
+          }
+        ]
+      }
+    },
+    "maintain": {
+      "restartAfter": "PUBLISHED",
+      "code": "MATCH",
+      "revision": 14,
+      "events": 126,
+      "reservations": 59,
+      "books": 59,
+      "relayBooks": [
+        14,
+        0
+      ],
+      "sales": [
+        {
+          "revision": 12,
+          "slotMs": 365000
+        }
+      ],
+      "begins": 2,
+      "steps": [
+        {
+          "revision": 13,
+          "rejected": true,
+          "candidateOperations": 0,
+          "effectiveNativeOperations": 0,
+          "hash": "a564096c314a709eb3fa994207402388bda41fc9a56957021dcd226f9fbf7546"
+        },
+        {
+          "revision": 14,
+          "rejected": false,
+          "candidateOperations": 0,
+          "effectiveNativeOperations": 0,
+          "hash": "d3ba91f9d811fdc3b19302cd3e062357f915b6dabcade06948418fa5c63dd803"
+        }
+      ],
+      "verified": "d3ba91f9d811fdc3b19302cd3e062357f915b6dabcade06948418fa5c63dd803",
+      "journalHash": "35ad39f441926c4774ad3737aee8c94d1a010ab40e5164df19fa2007d838b79f",
+      "wall": {
+        "direct": [
+          {
+            "revision": 13,
+            "verdict": "OVERLAP",
+            "startUs": 175718.75,
+            "finishUs": 1662295.833,
+            "deliveryUs": 1665218,
+            "observations": [
+              {
+                "slotMs": 360000,
+                "reserveUs": 176326.958,
+                "receiptUs": 179556.916
+              },
+              {
+                "slotMs": 365000,
+                "reserveUs": 182493.666,
+                "receiptUs": 185347.375
+              }
+            ]
+          },
+          {
+            "revision": 14,
+            "verdict": "FLAT",
+            "startUs": 123912.541,
+            "finishUs": 6134496.291,
+            "deliveryUs": 6136213.625,
+            "observations": []
+          }
+        ],
+        "restart": [
+          {
+            "revision": 13,
+            "verdict": "OVERLAP",
+            "startUs": 330381.209,
+            "finishUs": 6914827.542,
+            "deliveryUs": 6927027.75,
+            "observations": [
+              {
+                "slotMs": 360000,
+                "reserveUs": 333600.25,
+                "receiptUs": 339377
+              },
+              {
+                "slotMs": 365000,
+                "reserveUs": 342611.209,
+                "receiptUs": 345652.042
+              }
+            ]
+          },
+          {
+            "revision": 14,
+            "verdict": "FLAT",
+            "startUs": 165947.75,
+            "finishUs": 23501848.541,
+            "deliveryUs": 23509761.833,
+            "observations": []
+          }
+        ]
+      }
+    },
+    "reversal": {
+      "restartAfter": "PUBLISHED",
+      "code": "MATCH",
+      "revision": 14,
+      "events": 126,
+      "reservations": 59,
+      "books": 59,
+      "relayBooks": [
+        14,
+        0
+      ],
+      "sales": [
+        {
+          "revision": 12,
+          "slotMs": 365000
+        }
+      ],
+      "begins": 2,
+      "steps": [
+        {
+          "revision": 13,
+          "rejected": true,
+          "candidateOperations": 2,
+          "effectiveNativeOperations": 0,
+          "hash": "655dcacfc56a5605cd847e16b8a8e955510a25f46e5ff38bb97b62d79f5c6fed"
+        },
+        {
+          "revision": 14,
+          "rejected": false,
+          "candidateOperations": 2,
+          "effectiveNativeOperations": 2,
+          "hash": "43519c6ddf70c6511acc7ea9e76b3cf240a08b43d33201ca11170f01ef11ab9f"
+        }
+      ],
+      "verified": "43519c6ddf70c6511acc7ea9e76b3cf240a08b43d33201ca11170f01ef11ab9f",
+      "journalHash": "85eec9cf57161e23443c763ca8c7cab3d47f18e32a51276df466a3a3aa8cf15f",
+      "wall": {
+        "direct": [
+          {
+            "revision": 13,
+            "verdict": "OVERLAP",
+            "startUs": 138748.833,
+            "finishUs": 2208874.917,
+            "deliveryUs": 2211161.958,
+            "observations": [
+              {
+                "slotMs": 360000,
+                "reserveUs": 139823.75,
+                "receiptUs": 142409.417
+              },
+              {
+                "slotMs": 365000,
+                "reserveUs": 145814,
+                "receiptUs": 148249.958
+              }
+            ]
+          },
+          {
+            "revision": 14,
+            "verdict": "FLAT",
+            "startUs": 156112.583,
+            "finishUs": 6730774.917,
+            "deliveryUs": 6745202.792,
+            "observations": []
+          }
+        ],
+        "restart": [
+          {
+            "revision": 13,
+            "verdict": "OVERLAP",
+            "startUs": 143351.458,
+            "finishUs": 2359880.625,
+            "deliveryUs": 2362187.958,
+            "observations": [
+              {
+                "slotMs": 360000,
+                "reserveUs": 144489.416,
+                "receiptUs": 149936.5
+              },
+              {
+                "slotMs": 365000,
+                "reserveUs": 152899.666,
+                "receiptUs": 155743.708
+              }
+            ]
+          },
+          {
+            "revision": 14,
+            "verdict": "FLAT",
+            "startUs": 189603.958,
+            "finishUs": 7078634.083,
+            "deliveryUs": 7085921.833,
+            "observations": []
+          }
+        ]
+      }
+    },
+    "renewed": {
+      "restartAfter": "PUBLISHED",
+      "code": "MATCH",
+      "revision": 14,
+      "events": 128,
+      "reservations": 60,
+      "books": 60,
+      "relayBooks": [
+        14,
+        0
+      ],
+      "sales": [
+        {
+          "revision": 13,
+          "slotMs": 370000
+        }
+      ],
+      "begins": 2,
+      "steps": [
+        {
+          "revision": 13,
+          "rejected": false,
+          "candidateOperations": 0,
+          "effectiveNativeOperations": 0,
+          "hash": "594d42a53c5309c2d703baacf346fef642a8ce4271d01ddf50717d00d80d15e5"
+        },
+        {
+          "revision": 14,
+          "rejected": false,
+          "candidateOperations": 0,
+          "effectiveNativeOperations": 0,
+          "hash": "a7b47e47a955f31895e0501dd8b6fb96b84c7c1525a0d99ab56b2d316792118c"
+        }
+      ],
+      "verified": "a7b47e47a955f31895e0501dd8b6fb96b84c7c1525a0d99ab56b2d316792118c",
+      "journalHash": "80bae49e8928b76edbf6e8ab140f05ef7bc9f4701ff0f8499d437479830a180f",
+      "wall": {
+        "direct": [
+          {
+            "revision": 13,
+            "verdict": "OVERLAP",
+            "startUs": 153193.708,
+            "finishUs": 2278580,
+            "deliveryUs": 2292034.791,
+            "observations": [
+              {
+                "slotMs": 360000,
+                "reserveUs": 155493.916,
+                "receiptUs": 158972.458
+              },
+              {
+                "slotMs": 365000,
+                "reserveUs": 161788.208,
+                "receiptUs": 164450.666
+              }
+            ]
+          },
+          {
+            "revision": 14,
+            "verdict": "FLAT",
+            "startUs": 155458.75,
+            "finishUs": 6820248.584,
+            "deliveryUs": 6824177.042,
+            "observations": []
+          }
+        ],
+        "restart": [
+          {
+            "revision": 13,
+            "verdict": "OVERLAP",
+            "startUs": 155307.584,
+            "finishUs": 2391957.25,
+            "deliveryUs": 2394001.459,
+            "observations": [
+              {
+                "slotMs": 360000,
+                "reserveUs": 156985.042,
+                "receiptUs": 160608.084
+              },
+              {
+                "slotMs": 365000,
+                "reserveUs": 163508.292,
+                "receiptUs": 166107.334
+              }
+            ]
+          },
+          {
+            "revision": 14,
+            "verdict": "FLAT",
+            "startUs": 172505.709,
+            "finishUs": 7342422.334,
+            "deliveryUs": 7355512.542,
+            "observations": []
+          }
+        ]
+      }
+    },
+    "second": {
+      "restartAfter": "PUBLISHED",
+      "code": "MATCH",
+      "revision": 14,
+      "events": 246,
+      "reservations": 119,
+      "books": 119,
+      "relayBooks": [
+        14,
+        14
+      ],
+      "sales": [
+        {
+          "revision": 13,
+          "slotMs": 665000
+        }
+      ],
+      "begins": 2,
+      "steps": [
+        {
+          "revision": 13,
+          "rejected": false,
+          "candidateOperations": 0,
+          "effectiveNativeOperations": 0,
+          "hash": "594d42a53c5309c2d703baacf346fef642a8ce4271d01ddf50717d00d80d15e5"
+        },
+        {
+          "revision": 14,
+          "rejected": true,
+          "candidateOperations": 0,
+          "effectiveNativeOperations": 0,
+          "hash": "159b0b81e99e92a8e3ab9f435700a6e2515f1c02b1c73b10f29b74c13e41d91c"
+        }
+      ],
+      "verified": "159b0b81e99e92a8e3ab9f435700a6e2515f1c02b1c73b10f29b74c13e41d91c",
+      "journalHash": "dffa61384dad554a1e7b941212090c04fc2786fabadb22f5c80c6f97a768aec8",
+      "wall": {
+        "direct": [
+          {
+            "revision": 13,
+            "verdict": "OVERLAP",
+            "startUs": 161532,
+            "finishUs": 1793134.291,
+            "deliveryUs": 1796354.166,
+            "observations": [
+              {
+                "slotMs": 360000,
+                "reserveUs": 162206,
+                "receiptUs": 166114.333
+              },
+              {
+                "slotMs": 365000,
+                "reserveUs": 173994.416,
+                "receiptUs": 176890.291
+              }
+            ]
+          },
+          {
+            "revision": 14,
+            "verdict": "OVERLAP",
+            "startUs": 127880.292,
+            "finishUs": 1744643.292,
+            "deliveryUs": 1746321.083,
+            "observations": [
+              {
+                "slotMs": 660000,
+                "reserveUs": 128116.875,
+                "receiptUs": 130961.583
+              },
+              {
+                "slotMs": 665000,
+                "reserveUs": 133711.125,
+                "receiptUs": 136350.083
+              }
+            ]
+          }
+        ],
+        "restart": [
+          {
+            "revision": 13,
+            "verdict": "OVERLAP",
+            "startUs": 176817.583,
+            "finishUs": 2426266.125,
+            "deliveryUs": 2427729.125,
+            "observations": [
+              {
+                "slotMs": 360000,
+                "reserveUs": 185233.625,
+                "receiptUs": 188894.375
+              },
+              {
+                "slotMs": 365000,
+                "reserveUs": 191729.625,
+                "receiptUs": 194667
+              }
+            ]
+          },
+          {
+            "revision": 14,
+            "verdict": "OVERLAP",
+            "startUs": 211252.709,
+            "finishUs": 3465821.125,
+            "deliveryUs": 3501145.917,
+            "observations": [
+              {
+                "slotMs": 660000,
+                "reserveUs": 212763.875,
+                "receiptUs": 220705.709
+              },
+              {
+                "slotMs": 665000,
+                "reserveUs": 223619.709,
+                "receiptUs": 226539.542
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "gap": {
+      "restartAfter": null,
+      "code": "INCOMPLETE",
+      "revision": 12,
+      "events": 95,
+      "reservations": 47,
+      "books": 46,
+      "relayBooks": [
+        1,
+        0
+      ],
+      "sales": [],
+      "begins": 0,
+      "steps": [],
+      "verified": null,
+      "journalHash": "f485e640a957132dcc493f1697891978dc0ff55522a3c9a214fb916a5da25d4b",
+      "wall": {
+        "direct": [],
+        "restart": []
+      }
+    },
+    "thin": {
+      "restartAfter": null,
+      "code": "INSUFFICIENT_DEPTH",
+      "revision": 12,
+      "events": 120,
+      "reservations": 59,
+      "books": 59,
+      "relayBooks": [
+        14,
+        0
+      ],
+      "sales": [],
+      "begins": 1,
+      "steps": [],
+      "verified": null,
+      "journalHash": "47007370bf20d3c343529b4dfbfb6041f10aca54237816a0dc38b05d4df5e128",
+      "wall": {
+        "direct": [],
+        "restart": []
+      }
+    }
+  }
+}
