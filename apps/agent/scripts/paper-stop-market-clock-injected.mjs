@@ -30,6 +30,7 @@ export function clockSimulation({ firstDelivery = 365050, fault = null } = {}) {
 		}
 	}
 	return {
+		elapse: (milliseconds) => advance(now + milliseconds),
 		sample() {
 			if (now === T + 75000 && fault === "late-send" && ++commitReads === 3)
 				now += 501;

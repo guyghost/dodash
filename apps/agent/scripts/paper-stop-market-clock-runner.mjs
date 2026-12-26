@@ -59,23 +59,32 @@ export async function verifyClockRun(dir, signal) {
 
 // Only the wall entry point creates the monotonic origin. Injected effects can
 // never produce a WALL session, even with a fully authenticated native replay.
-export async function runMarketClock(dir, signal) {
+export function runMarketClock(dir, signal) {
+	return startMarketClock(dir, signal);
+}
+export function runDurableMarketClock(dir, signal, mirror) {
+	check(typeof mirror === "function");
+	return startMarketClock(dir, signal, mirror);
+}
+async function startMarketClock(dir, signal, mirror) {
 	check(typeof globalThis.fetch === "undefined");
 	mkdirSync(dir, { mode: 0o700 });
 	await computeMarketWindow(T + 60000, windowCandles(T + 60000, 12), dir);
 	signal.throwIfAborted();
-	return session(dir, "WALL", marketClockEffects, signal);
+	return session(dir, "WALL", marketClockEffects, signal, mirror);
 }
 export function runInjectedMarketClock(
 	dir,
 	effects,
 	signal = new AbortController().signal,
+	mirror,
 ) {
-	return session(dir, "INJECTED", () => effects, signal);
+	return session(dir, "INJECTED", () => effects, signal, mirror);
 }
-async function session(dir, mode, makeEffects, signal) {
+async function session(dir, mode, makeEffects, signal, mirror) {
 	const {
 		data,
+		files,
 		trace,
 		expected: { bookHash, ...proof },
 	} = marketWindowPrefix.evidence(dir);
@@ -91,6 +100,11 @@ async function session(dir, mode, makeEffects, signal) {
 		hash: bookHash,
 		...proof,
 	};
+	// Prefix preparation and transfer do not consume the first observation slot.
+	if (mirror) {
+		await mirror("PREFIX", files);
+		signal.throwIfAborted();
+	}
 	const store = openMarketRelay(database(dir));
 	const actor = createStopMarketClockActor().start(),
 		events = [],
@@ -108,8 +122,16 @@ async function session(dir, mode, makeEffects, signal) {
 		s = snap.context.control;
 		check(snap.value === s.status);
 	}
-	function commit(event, payload = null) {
+	let uncertain = false;
+	async function commit(event, payload = null) {
 		const relay = store.append(event, payload);
+		if (mirror) {
+			// Only the durable ACK is a confirmation. Never send another frame if
+			// the journal may already have advanced without an acknowledgement.
+			uncertain = true;
+			await mirror("RELAY", { event, payload });
+			uncertain = false;
+		}
 		send({
 			type: event.type === "START" ? "ARM" : "COMMIT",
 			...sample(),
@@ -120,14 +142,14 @@ async function session(dir, mode, makeEffects, signal) {
 	function wake() {
 		send({ type: "WAKE", ...sample() });
 	}
-	function startJob() {
+	async function startJob() {
 		const { revision, closeAt } = s.relay,
 			connector = relayConnector("control", revision + 1);
-		commit(
+		await commit(
 			{ type: "BEGIN", now: closeAt + 360000, connectorHash: hash(connector) },
 			connector,
 		);
-		if (!running(s)) return;
+		if (!running(s) || signal.aborted) return;
 		const frozen = store.events();
 		if (sample().now > closeAt + 360500) {
 			send({ type: "FAIL", code: "EXPIRED", ...sample() });
@@ -161,11 +183,11 @@ async function session(dir, mode, makeEffects, signal) {
 			generation,
 			revision,
 		};
-		commit({ type: "RESERVE", ...key, now: s.lastAt });
-		if (!running(s)) return;
+		await commit({ type: "RESERVE", ...key, now: s.lastAt });
+		if (!running(s) || signal.aborted) return;
 		const sentAt = sample().now;
 		if (sentAt > slotAt + 500) {
-			commit({ type: "MISS", ...key, now: sentAt });
+			await commit({ type: "MISS", ...key, now: sentAt });
 			return;
 		}
 		const raw = marketClockQuote(slotAt, position, sentAt);
@@ -181,16 +203,16 @@ async function session(dir, mode, makeEffects, signal) {
 			raw,
 		};
 		const fill = await relayFill(s.relay, quote);
-		if (!signal.aborted) commit({ ...quote, fill, now: sample().now });
+		if (!signal.aborted) await commit({ ...quote, fill, now: sample().now });
 	}
-	function publish() {
+	async function publish() {
 		const book = relayPublication(store.events()),
 			digest = hash(book);
 		// Recheck the next slot *after* rebuilding the publication. If it is now
 		// overdue, the old parent must serve it and this proposed merge is discarded.
 		wake();
 		if (s.action === "PUBLISH")
-			commit({
+			await commit({
 				type: "PUBLISH",
 				now: s.lastAt,
 				token: s.relay.token,
@@ -226,7 +248,7 @@ async function session(dir, mode, makeEffects, signal) {
 				return observe();
 			case "RESULT": {
 				const digest = hash(candidate);
-				commit({
+				await commit({
 					type: "RESULT",
 					now: sample().now,
 					token: s.relay.token,
@@ -241,7 +263,7 @@ async function session(dir, mode, makeEffects, signal) {
 			case "VERIFY": {
 				const verified = await recheck(dir, s.relay, signal);
 				if (!signal.aborted)
-					commit({ type: "VERIFIED", now: sample().now, hash: verified });
+					await commit({ type: "VERIFIED", now: sample().now, hash: verified });
 				return;
 			}
 			default:
@@ -249,10 +271,11 @@ async function session(dir, mode, makeEffects, signal) {
 		}
 	}
 	try {
-		commit(start);
+		await commit(start);
 		try {
 			while (running(s)) await step();
 		} catch (error) {
+			if (uncertain) throw Error("UNCERTAIN");
 			if (signal.aborted) send({ type: "STOP", ...sample() });
 			else {
 				const code = [
@@ -268,7 +291,7 @@ async function session(dir, mode, makeEffects, signal) {
 		const durable = store.read();
 		if (!["ended", "failed", "halted"].includes(durable.status)) {
 			const now = Math.max(durable.lastAt, sample().now);
-			commit(
+			await commit(
 				s.status === "halted"
 					? { type: "STOP", now }
 					: {

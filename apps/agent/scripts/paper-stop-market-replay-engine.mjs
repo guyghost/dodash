@@ -280,7 +280,12 @@ function evidence(dir, protocol = "P2.1s") {
 		);
 		checkStep(saved.step, data.windows[10], 11);
 		checkStep(last, data.windows[11], 12);
-		return { data, trace, expected };
+		return {
+			data,
+			trace,
+			expected,
+			files: { source, checkpoint: saved, step: last, manifest },
+		};
 	} catch {
 		throw Error("INVALID_JOURNAL");
 	}
