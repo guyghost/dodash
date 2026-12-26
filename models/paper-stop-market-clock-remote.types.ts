@@ -1,4 +1,6 @@
 import type { StopMarketClockCloudState } from "./paper-stop-market-clock-cloud.types.js";
+export type StopMarketClockRemoteProfile =
+	"clock-remote" | "clock-remote-checkpoint";
 export type StopMarketClockRemoteFailure =
 	| "INVALID_CONFIG"
 	| "INVALID_PROOF"
@@ -97,4 +99,6 @@ export type StopMarketClockRemoteProof = Readonly<{
 	sale: boolean | null;
 	chronology: boolean | null;
 	dormant: boolean | null;
+	checkpoint?: boolean | null;
+	alarmCleared?: boolean | null;
 }>;

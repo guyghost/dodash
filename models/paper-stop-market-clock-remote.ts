@@ -3,6 +3,7 @@ import type {
 	StopMarketClockRemoteCloud as Cloud,
 	StopMarketClockRemoteEvent as Event,
 	StopMarketClockRemoteFailure as Failure,
+	StopMarketClockRemoteProfile as Profile,
 	StopMarketClockRemoteProof as Proof,
 	StopMarketClockRemoteRead as Read,
 	StopMarketClockRemoteState as State,
@@ -17,15 +18,19 @@ const minute = 60000,
 const time = Number.isSafeInteger;
 const hash = (v: unknown) =>
 	typeof v === "string" && /^[a-f0-9]{64}$/.test(v) && v !== "0".repeat(64);
-function identity({
-	object,
-	mode,
-	image,
-	version,
-}: Pick<State, "object" | "mode" | "image" | "version">) {
+function identity(
+	{
+		object,
+		mode,
+		image,
+		version,
+	}: Pick<State, "object" | "mode" | "image" | "version">,
+	profile: Profile,
+) {
 	return (
-		object === "P2.1y-v1" &&
-		mode === "clock-remote" &&
+		mode === profile &&
+		((profile === "clock-remote" && object === "P2.1y-v1") ||
+			(profile === "clock-remote-checkpoint" && object === "P2.1y2-v1")) &&
 		typeof image === "string" &&
 		image.startsWith("sha256:") &&
 		hash(image.slice(7)) &&
@@ -138,13 +143,13 @@ function change(
 }
 const fail = (s: State, code: Failure = "INVALID_PROOF") =>
 	change(s, "failed", code);
-function tick(s: State, e: Extract<Event, { type: "TICK" }>) {
+function tick(s: State, e: Extract<Event, { type: "TICK" }>, profile: Profile) {
 	if (s.status !== "idle") return s;
 	const { probeAt, scheduledTime, now, object, mode, version, image } = e,
 		code = resolveStopMarketClockRemoteTick(probeAt, scheduledTime, now);
 	if (code === "INVALID_CONFIG") return fail(s, code);
 	if (code !== "ADMIT") return change(s, "idle", code);
-	if (!identity(e)) return fail(s, "INVALID_CONFIG");
+	if (!identity(e, profile)) return fail(s, "INVALID_CONFIG");
 	return change(s, "reserved", "RESERVED", {
 		at: Number(probeAt),
 		scheduledTime,
@@ -175,11 +180,17 @@ function ready(s: State, e: Extract<Event, { type: "READY" }>) {
 		return fail(s);
 	return change(s, "running", "READY", { bootId, startedAt, lastAt: now });
 }
-export function resolveStopMarketClockRemote(s: State, e: Event): State {
+export function resolveStopMarketClockRemote(
+	s: State,
+	e: Event,
+	profile: Profile = "clock-remote",
+): State {
 	if (["ended", "halted", "failed"].includes(s.status)) return s;
+	if (s.status !== "idle" && !identity(s, profile))
+		return fail(s, "INVALID_CONFIG");
 	switch (e.type) {
 		case "TICK":
-			return tick(s, e);
+			return tick(s, e, profile);
 		case "READY":
 			return ready(s, e);
 		case "SEALED":
@@ -224,7 +235,7 @@ export function resolveStopMarketClockRemote(s: State, e: Event): State {
 			return fail(s);
 	}
 }
-function validRead(r: Read) {
+function validRead(r: Read, profile: Profile) {
 	const s = r.state;
 	return (
 		hash(r.root) &&
@@ -236,7 +247,7 @@ function validRead(r: Read) {
 		r.bytes > 0 &&
 		r.bytes <= 8 * 1024 * 1024 &&
 		r.bytes <= r.pages * 512 * 1024 &&
-		identity(s) &&
+		identity(s, profile) &&
 		time(s.at) &&
 		time(s.startedAt) &&
 		time(s.lastAt) &&
@@ -254,10 +265,13 @@ function validRead(r: Read) {
 // Les lectures indépendantes contrôlent les fragments et les empreintes avant projection.
 export function resolveStopMarketClockRemoteAudit(
 	p: Proof,
+	profile: Profile = "clock-remote",
 ): "MATCH" | "MISMATCH" | "UNVERIFIED" {
 	if (!p) return "UNVERIFIED";
 	const { first: a, second: b, replay, sale, chronology, dormant } = p,
 		checks = [replay, sale, chronology, dormant];
+	if (profile === "clock-remote-checkpoint")
+		checks.push(p.checkpoint ?? null, p.alarmCleared ?? null);
 	if (checks.includes(false)) return "MISMATCH";
 	if (!a?.state || !b?.state) return "UNVERIFIED";
 	if (
@@ -269,7 +283,11 @@ export function resolveStopMarketClockRemoteAudit(
 	)
 		return "MISMATCH";
 	if (a.state.status !== "ended") return "UNVERIFIED";
-	if (a.state.code !== "RECORDED" || !validRead(a) || !validRead(b))
+	if (
+		a.state.code !== "RECORDED" ||
+		!validRead(a, profile) ||
+		!validRead(b, profile)
+	)
 		return "MISMATCH";
 	return checks.every((v) => v === true) ? "MATCH" : "UNVERIFIED";
 }

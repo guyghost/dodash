@@ -7,6 +7,7 @@ import {
 import {
 	at,
 	audit,
+	checkpointTick,
 	probeAt,
 	read,
 	ready,
@@ -186,6 +187,94 @@ describe("P2.1y remote control", () => {
 				expect(step(terminal, e)).toBe(terminal);
 		}
 		expect(step(reserved, { type: "RECOVER" }).code).toBe("UNCERTAIN");
+	});
+});
+describe("P2.1y2 explicit checkpoint profile", () => {
+	const profile = checkpointTick.mode,
+		r = step(init(), checkpointTick, profile),
+		live = step(r, ready, profile),
+		seal = step(live, sealed, profile),
+		done = step(seal, stopped, profile);
+	const first = { ...read, state: done },
+		second = { ...first, state: { ...done } },
+		pair = { ...audit, first, second },
+		evidence = { ...pair, checkpoint: true, alarmCleared: true };
+	it("rejects crossed modes, object names and profile changes after admission", () => {
+		expect(step(init(), tick, tick.mode)).toEqual(reserved);
+		expect(step(init(), checkpointTick).code).toBe("INVALID_CONFIG");
+		for (const event of [
+			tick,
+			{ ...checkpointTick, object: tick.object },
+			{ ...checkpointTick, mode: tick.mode },
+		])
+			expect(step(init(), event, profile).code).toBe("INVALID_CONFIG");
+		expect(step(r, ready).code).toBe("INVALID_CONFIG");
+		expect(step(reserved, ready, profile).code).toBe("INVALID_CONFIG");
+		expect(step(live, sealed).code).toBe("INVALID_CONFIG");
+		expect(step(seal, stopped).code).toBe("INVALID_CONFIG");
+		expect(step(live, tick, profile)).toBe(live);
+		expect(done).toEqual({
+			...recorded,
+			object: checkpointTick.object,
+			mode: profile,
+		});
+	});
+	it("keeps WALL and the same exclusive start, health, work and shutdown limits", () => {
+		expect(
+			step(r, { ...ready, now: at + 60000, startedAt: at + 60000 }, profile)
+				.code,
+		).toBe("EXPIRED");
+		expect(
+			step(r, { ...ready, now: ready.startedAt + 30000 }, profile).code,
+		).toBe("EXPIRED");
+		expect(
+			step(
+				live,
+				{ ...sealed, cloud: { ...sealed.cloud, mode: "INJECTED" } },
+				profile,
+			).code,
+		).toBe("INVALID_PROOF");
+		expect(step(live, { ...sealed, now: at + 810000 }, profile).code).toBe(
+			"EXPIRED",
+		);
+		expect(step(seal, { ...stopped, now: at + 840000 }, profile).code).toBe(
+			"EXPIRED",
+		);
+		const veto = step(live, { type: "STOP" }, profile);
+		expect(step(veto, sealed, profile)).toBe(veto);
+	});
+	it("never infers the expected profile from an export or promotes the v1 proof", () => {
+		expect(verdict(evidence)).toBe("MISMATCH");
+		expect(
+			verdict({ ...audit, checkpoint: true, alarmCleared: true }, profile),
+		).toBe("MISMATCH");
+		expect(verdict({ ...audit, checkpoint: false, alarmCleared: false })).toBe(
+			"MATCH",
+		);
+		expect(verdict({ ...evidence, second: read }, profile)).toBe("MISMATCH");
+	});
+	it("needs both checkpoint and cleared alarm in addition to the complete cold audit", () => {
+		expect(verdict(evidence, profile)).toBe("MATCH");
+		expect(verdict(pair, profile)).toBe("UNVERIFIED");
+		expect(verdict({ ...pair, checkpoint: true }, profile)).toBe("UNVERIFIED");
+		expect(verdict({ ...pair, alarmCleared: true }, profile)).toBe(
+			"UNVERIFIED",
+		);
+		for (const key of [
+			"checkpoint",
+			"alarmCleared",
+			"replay",
+			"sale",
+			"chronology",
+			"dormant",
+		]) {
+			expect(verdict({ ...evidence, [key]: null }, profile)).toBe("UNVERIFIED");
+			expect(verdict({ ...evidence, [key]: false }, profile)).toBe("MISMATCH");
+		}
+		const veto = { ...first, state: step(seal, { type: "RECOVER" }, profile) };
+		expect(verdict({ ...evidence, first: veto, second: veto }, profile)).toBe(
+			"UNVERIFIED",
+		);
 	});
 });
 describe("P2.1y offline audit", () => {

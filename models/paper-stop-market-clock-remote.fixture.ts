@@ -48,8 +48,13 @@ export const stopped = {
 	cloud: { ...cloud, status: "ended", code: "MATCH" },
 } as const;
 export const events = [tick, ready, sealed, stopped] as const;
+export const checkpointTick = {
+	...tick,
+	object: "P2.1y2-v1",
+	mode: "clock-remote-checkpoint",
+} as const;
 export const recorded = events.reduce(
-	resolveStopMarketClockRemote,
+	(s, e) => resolveStopMarketClockRemote(s, e),
 	initialStopMarketClockRemote(),
 );
 export const read = {
