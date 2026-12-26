@@ -23,7 +23,7 @@ const firstSlot = (now) => {
 // Keep only allowlisted price data. Never persist HTTP bodies on failures.
 export { snapshot as readStopSnapshot };
 
-async function snapshot(coin, slotAt, { now, request }) {
+async function snapshot(coin, slotAt, { now, request, signal }) {
 	const sentAt = now();
 	if (sentAt < slotAt || sentAt - slotAt > 500)
 		return { coin, slotAt, code: "MISSED_SLOT" };
@@ -37,7 +37,7 @@ async function snapshot(coin, slotAt, { now, request }) {
 				if (response.status === 429) code = "RATE_LIMIT";
 				return response;
 			},
-			timed,
+			signal ? AbortSignal.any([signal, timed]) : timed,
 		);
 		const receivedAt = now();
 		const frame = { coin, slotAt, sentAt, receivedAt };
