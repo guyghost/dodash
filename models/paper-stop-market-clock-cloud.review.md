@@ -1,0 +1,9 @@
+# Revue — Confirmer les réservations du stop hors du conteneur avant chaque lecture (2026-12-26)
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine.
+
+- Le [modèle](paper-stop-market-clock-cloud.md) préserve les décisions économiques du relais et l’horloge Node 22. Il ajoute une barrière de persistance, pas un deuxième moteur. Un simple export final, même exact, ne démontrerait pas la durabilité des réservations avant lecture.
+- Le conteneur répond aux requêtes privées du Durable Object. L’accusé du dernier enregistrement ouvre la requête suivante : aucun besoin d’Internet sortant ni d’une URL de rappel. La synchronisation doit précéder chaque accusé. Une perte entre ces deux opérations impose un arrêt incertain ; le journal doit survivre à la destruction du processus.
+- Le risque mesurable est la somme des allers-retours, notamment `BEGIN` puis `RESERVE` à D+60 s. Les 28 ms locaux de [P2.1w](../docs/operations/paper-stop-market-clock-2026-12-26.md) ne garantissent pas les 500 ms une fois le stockage interposé. Aucune augmentation de seuil ni compression du temps pour obtenir un succès. Le compte de 248 événements exclut l’admission, le préfixe et le scellement du transport.
+- Les processus de [P2.1o](paper-stop-reconcile-cloud.md) sont trop courts pour la grille entière. Ne pas assouplir leur garde. Le nouveau plafond local de 20 min laisse de la place au préfixe et au rejeu sous émulation : les douze pas d’un [ancien témoin Linux](../docs/operations/paper-stop-container-2026-12-23.md) ont déjà pris 140,969 s. Si le banc ne peut pas tenir ce plafond ou si Docker est indisponible, documenter le blocage, sans substituer une exécution macOS à la preuve Linux.
+- Limites acceptées : une position synthétique, deux clôtures, aucun redémarrage transparent, aucun test de production. Une autorisation distincte reste nécessaire avant tout déclenchement distant ; l’essai P2.1w est clos et n’est pas réutilisé.
