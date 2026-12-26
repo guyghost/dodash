@@ -2,7 +2,7 @@
 
 26 décembre 2026 · [Modèle](../../models/paper-stop-market-clock-remote.md) · [Revue](../../models/paper-stop-market-clock-remote.review.md) · [Témoin Linux local](paper-stop-market-clock-cloud-2026-12-26.md)
 
-**Essai expiré (`EXPIRED`), audit `UNVERIFIED`.** Les deux exports contiennent les 120 lectures et une vente simulée sur deux niveaux. Le rejeu indépendant retrouve exactement le portefeuille de C14. La dernière vérification distante et la preuve durable de fermeture manquent. Aucun lancement, aucun second essai. [Mesures expurgées](evidence-paper-stop-market-clock-remote-2026-12-26.json).
+**Essai expiré (`EXPIRED`), audit `UNVERIFIED`.** Les deux exports contiennent les 120 lectures et une vente simulée sur deux niveaux. Le rejeu indépendant retrouve exactement le portefeuille de C14. Les [lectures différées](#relecture-différée-à-1504-utc) confirment l’arrêt sur expiration, pas la dernière vérification distante ni la clôture nominale. Aucun lancement, aucun second essai. [Mesures expurgées](evidence-paper-stop-market-clock-remote-2026-12-26.json).
 
 ## Portée de la mesure
 
@@ -46,6 +46,12 @@ Le [chemin de vérification](../../apps/agent/scripts/paper-stop-market-clock-ru
 Instance inactive à 14:02:31 UTC. Worker dormant v19 créé à 14:02:42,373, déployé à 100 % sans cible, URL ni aperçu. L’image n’était pas encore rétablie au premier contrôle ; configuration initiale confirmée après propagation (mise à jour à 14:03:31,437). Sept instances inactives, six exports historiques inchangés octet pour octet et 41 autres Workers inchangés.
 
 **Limite de la preuve d’arrêt :** malgré les traces d’expiration, les deux exports s’arrêtent à `READY` dans le journal de contrôle, avec table de veto vide et métadonnée correspondant à M+810 s. Ni le terminal durable ni l’effacement de l’alarme ne sont donc attestés. Ce constat ne démontre pas non plus qu’une alarme reste active. Aucun réarmement ni effacement des objets.
+
+### Relecture différée à 15:04 UTC
+
+Deux nouveaux téléchargements en lecture seule du même objet, à 15:03:57 et 15:04:28 UTC, sans redémarrage, donnent des fichiers identiques et intègres de 1 957 888 octets. Leur empreinte diffère de la première paire. La tête, les 498 transitions, les 507 fragments et la vente restent identiques ligne à ligne. Le journal de contrôle contient désormais `TICK → READY → FAIL/EXPIRED`, le veto `EXPIRED` est daté de M+810,000 s et la valeur de la clé 1 de `_cf_METADATA` est passée de l’échéance à `NULL`. Le [lecteur de contrôle](../../apps/agent/test/stop-container/clock-remote-control.mjs) confirme `failed` et le [lecteur de preuve](../../apps/agent/test/stop-container/clock-remote-export.mjs) rejette les deux fichiers avec veto. La version dormante 19 reçoit toujours 100 % du trafic configuré, sans URL ; la configuration du conteneur correspond à celle d’avant l’essai et les sept instances sont inactives.
+
+**Conclusion : l’arrêt sur échec est confirmé.** Le délai exact de visibilité de ces écritures est inconnu. Le premier constat reste conservé dans `exports` et `shutdown`, le complément dans `delayedReadOnlyCheck`. Aucun `VERIFIED`, `SEAL` ou `STOPPED` nominal n’est apparu : l’audit reste `UNVERIFIED`.
 
 ## Vérification hors ligne
 

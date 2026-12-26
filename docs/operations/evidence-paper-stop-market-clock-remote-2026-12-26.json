@@ -136,5 +136,24 @@
     "unchangedOtherWorkers": 41,
     "terminalPersistedProof": false,
     "alarmClearedProof": false
+  },
+  "delayedReadOnlyCheck": {
+    "downloadedUtc": ["2026-12-26T15:03:57Z", "2026-12-26T15:04:28Z"],
+    "identical": 2,
+    "sqliteBytes": 1957888,
+    "sha256": "c08b25ada0f13eea6040482d23419b4b59f0f32f0c5c9590151eca28742ffb4d",
+    "integrity": "ok",
+    "transportTablesUnchanged": true,
+    "control": "FAIL",
+    "code": "EXPIRED",
+    "veto": "EXPIRED",
+    "vetoFromMinuteMs": 810000,
+    "terminalPersistedProof": true,
+    "alarmMetadata": null,
+    "normalClosure": false,
+    "deployedVersion": 19,
+    "originalConfiguration": true,
+    "inactive": 7,
+    "audit": "UNVERIFIED"
   }
 }
