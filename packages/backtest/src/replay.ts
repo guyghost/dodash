@@ -1,4 +1,5 @@
 import type { PaperAbcBook, PaperAbcStep } from "./abc-book.types.js";
+import { autonomousJournal } from "./autonomous-replay.js";
 import { verifyRelayProof, type MarketRelayProof } from "./relay-replay.js";
 import { indicators as abcIndicators } from "./abc-indicators.js";
 import { rebuildDepthStep, verifySaleWindows, type DepthStepProof } from "./depth-replay.js";
@@ -475,6 +476,13 @@ export async function stepPaperAbcProduct(
   initialPrevious?: IndicatorSnapshot,
 ): Promise<Result<PaperAbcProductState, BacktestReplayError>> {
   return advanceProduct(null, previous, candles, config, indicators, diagnostic, initialPrevious);
+}
+
+// P2.1z: only a journal started from zero gets the privileged product step.
+// Its closures bind each call to the sold pocket and the next verified Tau window.
+export function createAutonomousReplay() {
+  return autonomousJournal(stepPaperAbcProduct, (pocket, ...args) =>
+    advanceProduct(pocket, pocket, ...args));
 }
 
 async function bookDigest(encoded: string) {

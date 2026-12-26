@@ -64,7 +64,7 @@ export function sameDepthValue(actual: unknown, expected: unknown): boolean {
 }
 
 function sell(
-	protocol: "P21T" | "P21U" | "P21V",
+	protocol: "P21T" | "P21U" | "P21V" | "P21Z",
 	p: PaperAbcProductState,
 	price: number,
 	executedAt: number,
@@ -177,7 +177,7 @@ export async function settleDepthEvents(
 }
 
 function applyDepthSales(
-	protocol: "P21T" | "P21U" | "P21V",
+	protocol: "P21T" | "P21U" | "P21V" | "P21Z",
 	source: PaperAbcBook,
 	exits: readonly StopDepthExit[],
 ) {
@@ -215,6 +215,15 @@ function applyDepthSales(
 		};
 	});
 	return { book: { ...source, pockets, equity, exposure }, fills };
+}
+
+// Only price an exit. This cannot authorize resuming a native product step.
+export function executeAutonomousDepthSale(
+	book: PaperAbcBook,
+	exit: StopDepthExit,
+) {
+	const { book: next, fills } = applyDepthSales("P21Z", book, [exit]);
+	return { book: next, fill: fills[0]! };
 }
 
 // Only the Node caller has the complete 1→12 source trace. This projection

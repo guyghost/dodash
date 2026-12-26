@@ -8,6 +8,7 @@ import {
 import type { IndicatorSnapshot } from "@dodash/indicators-prolog";
 import {
 	ABC_PROTOCOL,
+	type ContinuousBatch,
 	multiProductPortfolioMachine,
 	type ParityRow,
 	type ParitySettlement,
@@ -22,6 +23,7 @@ import type { DepthStepProof } from "../src/depth-replay.js";
 import type { PaperAbcOmission } from "../src/paper-abc-economic.js";
 import { type MarketRelayProof, relayPriorInput } from "../src/relay-replay.js";
 import {
+	createAutonomousReplay,
 	type MarketWindowProof,
 	type PaperAbcProductState,
 	prepareDepthSales,
@@ -56,6 +58,22 @@ function validSnapshot(
 		) &&
 		!Object.values(s).some((v) => typeof v === "number" && !Number.isFinite(v))
 	);
+}
+
+/** P2.1z. The caller supplies only the ordered journal, never a restored book. */
+export function createAutonomousAbcSession() {
+	const { begin, book, publish } = createAutonomousReplay();
+	return {
+		book,
+		publish,
+		async candidate(batch: ContinuousBatch) {
+			const { input, steps, complete } = await begin(batch);
+			const result = await advanceBook(input, steps);
+			if (result === "INVALID") throw Error("INVALID_STEP");
+			const { next: book, decisions, operations, omitted: omissions } = result;
+			return complete({ book, decisions, operations, omissions });
+		},
+	};
 }
 
 export async function stepPaperAbcBook(input: PaperAbcStep) {
