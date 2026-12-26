@@ -1,0 +1,9 @@
+# Revue — Du portefeuille C reconstruit sur le marché au cycle suivant (2026-12-26)
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine. Un essai public unique nécessite un accord explicite supplémentaire.
+
+- Le [protocole](paper-stop-market-window.md) retire la dépendance au prix et au portefeuille synthétiques sans faire confiance à un instantané fourni. L’ancre devient la reconstruction du parent sur les bougies validées puis le rejeu de la séquence réelle d’observations. Une empreinte détecte une divergence, elle ne valide pas à elle seule une vente.
+- Les contrats fixes de P2.1s et P2.1t restent isolés. Mutualiser la lecture, le calcul et la comptabilité, pas l’autorisation. Le pas normal accepte un portefeuille à plat ou une simple limite ; les autres limites restent dans le risque. Une position avec ordre concurrent sur la même poche nécessite une preuve d’annulation distincte : refus conservateur ici.
+- Le premier créneau possible est T+65 s, le dernier T+295 s. Le budget maximal est donc de 47 créneaux par produit, jamais de sondage à plat. La clôture suivante ne peut pas influencer un prix de sortie déjà persisté. Les preuves synthétiques sont distinctes de toute donnée publique.
+- Le contrôle de reprise hors ligne ne promet pas une relance des lectures manquantes ni une alimentation continue. La fin de fenêtre à T+300 s laisse une période sans surveillance jusqu’à la prochaine publication. Avant Cloudflare, il faudra traiter séparément ce relais et la persistance distante du nouveau contrat.
+- Le rapport partageable est une liste fermée de métadonnées. L’essai, s’il est autorisé, mesure le chemin réellement emprunté, sans créer d’entrée pour obtenir un contact. Aucune opération réelle, publication distante, activation ou modification du dashboard.
