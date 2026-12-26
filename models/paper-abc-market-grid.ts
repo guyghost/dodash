@@ -24,7 +24,7 @@ export function continuousBatch(
 	);
 	return { close, series, fingerprint };
 }
-function validCandle(c: Candle, start: number) {
+export function validCandle(c: Candle, start: number) {
 	return (
 		!!c &&
 		Object.keys(c).length === 6 &&

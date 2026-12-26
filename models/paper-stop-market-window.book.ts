@@ -45,11 +45,19 @@ export function readWindowPockets(
 	closeAt: number,
 	publishedAt: number,
 ) {
+	return readMarketPockets(b, closeAt, publishedAt, 12);
+}
+export function readMarketPockets(
+	b: StopDepthBook,
+	closeAt: number,
+	publishedAt: number,
+	revision: number,
+) {
 	if (
 		b?.version !== 1 ||
 		b.arm !== "C" ||
 		b.configHash !== ABC_PROTOCOL.arms.C.configHash ||
-		b.revision !== 12 ||
+		b.revision !== revision ||
 		b.closeAt !== closeAt ||
 		![b.pockets, b.equity, b.exposure].every(
 			(m) => m && Object.keys(m).length === 4,
