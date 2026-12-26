@@ -1,0 +1,9 @@
+# Revue — Un essai privé de la surveillance des stops sur Cloudflare (2026-12-26)
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine. La publication privée et l’essai unique du [modèle](paper-stop-market-clock-remote.md) nécessitent aussi un accord explicite et des prérequis vérifiés. Aucune activation continue.
+
+- La décision financière reste dans le relais Node. L’enveloppe distingue une fin technique documentée d’une preuve indépendante. Un message `MATCH` du processus, une simple trace ou un journal incomplet ne suffisent pas.
+- Un seul passage mesure le vrai risque : confirmer la réservation avant chaque départ, sans déroger aux 500 ms. Le maximum local de 348 ms n’est pas une garantie distante. La borne M+810 s est une politique d’essai, pas une affirmation de capacité Cloudflare ; le budget de calcul et les délais effectifs restent à vérifier avant toute publication.
+- Pour l’export, réutiliser les fragments SQLite de 128 Kio plutôt que d’élargir le canal métier ou d’exposer une API publique. Prévoir la taille après encodage, pas seulement la somme brute. La vérification de tête et le deuxième export protègent contre une lecture partielle ou mélangée.
+- Un même service privé évite une deuxième infrastructure, mais exige une preuve de veille initiale, de retour à la version précédente et de conservation des six témoins. Sans contrôle de secours indépendant ou sans visibilité sur les coûts, ne pas armer.
+- **Critère pour avancer :** après réussite, intégrer directement la stratégie et les cotations publiques avec tentatives durables, budget partagé, STOP et veille indépendante. [Le dernier échantillon public](../docs/operations/paper-stop-market-window-2026-12-26.md) était à plat. Ne pas forcer une position pour obtenir une vente. Le premier pilote autonome restera borné et soumis à sa propre validation ; le passage permanent dépendra du bilan et des conditions de redémarrage.
