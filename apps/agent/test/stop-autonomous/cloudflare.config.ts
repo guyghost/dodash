@@ -13,9 +13,10 @@ export default defineConfig(({ mode }) => {
 		throw Error("INVALID_IMAGE");
 	const application = defineContainer({
 		name,
-		image: { reference },
-		instanceType: "standard-2",
-		maxInstances: 1,
+		// Size and concurrency belong to start() under this immutable policy.
+		// Neither of the two published entry points can start an instance.
+		schedulingPolicy: "durable-object",
+		images: { base: { reference } },
 		ssh: { enabled: false },
 	});
 	return {

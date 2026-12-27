@@ -13,9 +13,29 @@ const run = promisify(execFile);
 const base = import.meta.dirname,
 	root = resolve(base, "../../../..");
 const name = "dodash-paper-autonomous";
+// The public diagnostic always uses the placeholder. A private operator can
+// re-stage only the exact manifest already verified by both Linux builds.
+export function autonomousImageReference(image, pinned) {
+	if (
+		typeof image !== "string" ||
+		!/^sha256:(?!0{64})[a-f0-9]{64}$/.test(image)
+	)
+		throw Error("INVALID_IMAGE");
+	const reference = (account) =>
+		`registry.cloudflare.com/${account}/${name}@${image}`;
+	if (pinned === undefined) return reference("0".repeat(32));
+	const account = typeof pinned === "string" && pinned.split("/")[1];
+	if (
+		!account ||
+		!/^(?!0{32})[a-f0-9]{32}$/.test(account) ||
+		pinned !== reference(account)
+	)
+		throw Error("INVALID_IMAGE");
+	return pinned;
+}
 // Build in private, fresh directories. Do not copy .env, .dev.vars, account
-// metadata or a previous .cloudflare build. Use only the workspace toolchain.
-async function dryRun(dir, mode, image) {
+// credentials or a previous .cloudflare build. Use only the workspace toolchain.
+async function dryRun(dir, mode, image, reference) {
 	const cwd = join(dir, mode),
 		modules = join(cwd, "node_modules");
 	await mkdir(join(modules, ".bin"), { recursive: true, mode: 0o700 });
@@ -27,7 +47,6 @@ async function dryRun(dir, mode, image) {
 			resolve(base, "../../node_modules", path),
 			join(modules, path),
 		);
-	const reference = `registry.cloudflare.com/${"0".repeat(32)}/${name}@${image}`;
 	const { stdout, stderr } = await run(
 		join(root, "node_modules/.bin/cf"),
 		["deploy", "--dry-run", "--mode", mode],
@@ -52,10 +71,9 @@ async function dryRun(dir, mode, image) {
 	const mainModule = `${mode}.js`;
 	assert.deepEqual(container, {
 		name,
-		image: { reference },
+		schedulingPolicy: "durable-object",
+		images: { base: { reference } },
 		ssh: { enabled: false },
-		instanceType: "standard-2",
-		maxInstances: 1,
 	});
 	assert.deepEqual(worker, {
 		name,
@@ -104,14 +122,15 @@ async function dryRun(dir, mode, image) {
 		configHash: digest([worker, container, autonomousPolicy, STOP_DAY.startAt]),
 	};
 }
-export async function buildAutonomousStage(dir) {
+export async function buildAutonomousStage(dir, pinned) {
 	const paths = [join(dir, "a"), join(dir, "b")];
 	for (const path of paths) await mkdir(path, { mode: 0o700 });
 	const linux = await qualifyLinux(...paths);
 	const { image } = linux;
+	const reference = autonomousImageReference(image, pinned);
 	async function pair(mode) {
-		const first = await dryRun(paths[0], mode, image);
-		assert.deepEqual(first, await dryRun(paths[1], mode, image));
+		const first = await dryRun(paths[0], mode, image, reference);
+		assert.deepEqual(first, await dryRun(paths[1], mode, image, reference));
 		return first;
 	}
 	const rollback = await pair("rollback");
