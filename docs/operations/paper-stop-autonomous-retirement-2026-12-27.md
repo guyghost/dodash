@@ -13,6 +13,14 @@ L’inventaire en lecture seule du compte Cloudflare a retrouvé douze Workers `
 | `dodash-paper-lab`, `dodash-paper-abc-lab`, `dodash-paper-abc-endurance`, `dodash-paper-abc-dashboard` | Respectivement 2, 1, 1 objets avec données pour les trois laboratoires, plus une démo | Hors retrait automatique. Le [laboratoire](../../apps/agent/test/paper-lab/cloudflare.config.ts) partage une archive avec la collecte. |
 | `dodash-paper-holdouts`, `dodash-paper-stop-cloud` | Aucun objet listé | Pas une preuve d’inutilité. Protéger notamment la [collecte prévue en janvier](paper-holdout-cloud-2026-12-19.md) et les archives R2. |
 
+## Contrôle hors ligne du 27 décembre
+
+Les listes des huit instances et des huit objets de `dodash-paper-stop-container` concordent avec celles relevées après le [dernier essai du banc](paper-stop-market-clock-remote-checkpoint-2026-12-26.md). Ce sont les **métadonnées** de l’inventaire, pas une comparaison des bases actuelles.
+
+- Sept paires d’exports historiques avant/après cet essai et les deux téléchargements du huitième objet ont été relus hors connexion. Fichiers distincts, mêmes octets dans chaque paire, `PRAGMA integrity_check` réussi sur les 16 fichiers et sur les 16 restaurations en mémoire via SQLite `backup`. Schémas et lignes restaurés identiques aux sources. L’empreinte de la huitième paire correspond au [rapport publié](evidence-paper-stop-market-clock-remote-checkpoint-2026-12-26.json).
+- Cinq paires montrent une alarme explicitement `NULL` (clé 1 de `_cf_METADATA`) ; les trois autres n’ont pas cette table. **Absence de table ≠ preuve d’absence d’alarme.** Ces fichiers temporaires ne constituent ni une archive pérenne ni une preuve de l’état courant. Refaire le contrôle sur des exports frais avant tout retrait.
+- Dans `cf` 1.1.0, `containers applications instances` expose `get` et `list` seulement. `containers applications delete` vise l’application entière. Ne pas l’utiliser comme substitut. À la bascule, vérifier les opérations alors disponibles et distinguer une ligne d’historique inactive d’un calcul encore à arrêter.
+
 ## Conditions avant retrait
 
 1. Obtenir la qualification technique puis un pilote paper de 24 h réconcilié indépendamment sur le remplaçant, avec supervision, reprise, arrêt et solution de repli disponibles. Vérifier que le service destiné à prendre la suite est réellement opérationnel. Une publication en veille ou un essai synthétique ne suffit pas.
