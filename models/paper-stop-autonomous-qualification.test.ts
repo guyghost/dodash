@@ -101,7 +101,10 @@ describe("P2.1z4 admission and deadlines", () => {
 		}
 		for (const n of [m - 60000, m + 1, end])
 			expect(inspect(n, n, n)).toBe("REFUSED");
-		for (const n of [m - 1, m + 1, NaN])
+		expect(inspect(m, m + 53000, m + 53833)).toBe("ADMIT");
+		expect(inspect(m, m + 59999, m + 59999)).toBe("ADMIT");
+		expect(inspect(m, m + 60000, m + 60000)).toBe("REFUSED");
+		for (const n of [m - 1, m + 11, m + 0.5, NaN])
 			expect(inspect(m, n, m + 10)).toBe("REFUSED");
 		for (const n of [m - 1, m + 0.1, Infinity])
 			expect(inspect(m, m, n)).toBe("REFUSED");

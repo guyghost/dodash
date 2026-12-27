@@ -85,9 +85,10 @@ export function inspectAutonomousQualificationTick(
 		probeAt >= Date.UTC(2026, 11, 27) &&
 		probeAt < Date.UTC(2026, 11, 31) &&
 		probeAt % 60000 === 0 &&
-		probeAt === scheduledTime &&
+		time(scheduledTime) &&
+		scheduledTime >= probeAt &&
 		time(now) &&
-		now >= probeAt &&
+		now >= scheduledTime &&
 		now < probeAt + 60000
 		? "ADMIT"
 		: "REFUSED";
