@@ -3,10 +3,16 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
+import { autonomousQualificationImage } from "@dodash/models";
 import { digest } from "../../scripts/paper-stop-autonomous-proof.mjs";
 import { checkEngineEconomy, checkEngineParity } from "./engine-parity.mjs";
 import { createAutonomousImage } from "./image.mjs";
 import { check } from "./wire.mjs";
+
+// P2.1z4: exercise only the previously qualified local image. No pull or build.
+export function probeQualificationImage(test) {
+	return probe(autonomousQualificationImage, test);
+}
 
 const run = promisify(execFile);
 const docker = async (...args) =>
@@ -69,12 +75,16 @@ async function probe(image, test) {
 		check((await docker("rm", "-f", id)) === id, "UNCERTAIN");
 	}
 }
-async function build(dir) {
-	const context = join(dir, "context");
-	await createAutonomousImage(context);
+export async function autonomousImageContextHash(context) {
 	const entries = [];
 	for (const name of (await readdir(context)).sort())
 		entries.push([name, digest(await readFile(join(context, name), "utf8"))]);
+	return digest(entries);
+}
+async function build(dir) {
+	const context = join(dir, "context");
+	await createAutonomousImage(context);
+	const contextHash = await autonomousImageContextHash(context);
 	const meta = join(dir, "build.json");
 	await docker(
 		"buildx",
@@ -102,7 +112,7 @@ async function build(dir) {
 		"{{.Id}} {{.Os}} {{.Architecture}} {{.Config.User}}",
 	);
 	check(identity === `${image} linux amd64 node`);
-	return { image, contextHash: digest(entries) };
+	return { image, contextHash };
 }
 export async function qualifyLinux(first, second) {
 	const one = await build(first);

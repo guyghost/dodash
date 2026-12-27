@@ -35,12 +35,10 @@ export function autonomousImageReference(image, pinned) {
 }
 // Build in private, fresh directories. Do not copy .env, .dev.vars, account
 // credentials or a previous .cloudflare build. Use only the workspace toolchain.
-async function dryRun(dir, mode, image, reference) {
-	const cwd = join(dir, mode),
-		modules = join(cwd, "node_modules");
+export async function compileAutonomousProfile(cwd, mode, reference, probeAt) {
+	const modules = join(cwd, "node_modules");
 	await mkdir(join(modules, ".bin"), { recursive: true, mode: 0o700 });
-	for (const file of ["package.json", "cloudflare.config.ts", `${mode}.mjs`])
-		await copyFile(join(base, file), join(cwd, file));
+	await copyFile(join(base, "package.json"), join(cwd, "package.json"));
 	await symlink(join(root, "node_modules/cf"), join(modules, "cf"));
 	for (const path of ["wrangler", ".bin/wrangler"])
 		await symlink(
@@ -59,6 +57,9 @@ async function dryRun(dir, mode, image, reference) {
 				CI: "1",
 				WRANGLER_SEND_METRICS: "false",
 				PAPER_AUTONOMOUS_IMAGE: reference,
+				...(probeAt === undefined
+					? {}
+					: { PAPER_AUTONOMOUS_PROBE_AT: String(probeAt) }),
 			},
 		},
 	);
@@ -69,6 +70,19 @@ async function dryRun(dir, mode, image, reference) {
 	const worker = await get("workers/default/worker.config.json");
 	const container = await get(`containers/${name}/container.config.json`);
 	const mainModule = `${mode}.js`;
+	const code = await readFile(
+		join(out, "workers/default/bundle", mainModule),
+		"utf8",
+	);
+	return { worker, container, mainModule, code };
+}
+async function dryRun(dir, mode, image, reference) {
+	const cwd = join(dir, mode);
+	await mkdir(cwd, { mode: 0o700 });
+	for (const file of ["cloudflare.config.ts", `${mode}.mjs`])
+		await copyFile(join(base, file), join(cwd, file));
+	const { worker, container, mainModule, code } =
+		await compileAutonomousProfile(cwd, mode, reference);
 	assert.deepEqual(container, {
 		name,
 		schedulingPolicy: "durable-object",
@@ -108,10 +122,6 @@ async function dryRun(dir, mode, image, reference) {
 			modules: { [mainModule]: { type: "esm" } },
 		},
 	});
-	const code = await readFile(
-		join(out, "workers/default/bundle", mainModule),
-		"utf8",
-	);
 	assert.doesNotMatch(
 		code,
 		/\.start\(|setAlarm|scheduled\(|hyperliquid|\.fetch\(|\bARM\b|\bSIMULATE\b/,
