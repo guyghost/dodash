@@ -1,4 +1,5 @@
 import { isDeepStrictEqual as same } from "node:util";
+import { autonomousPolicy } from "@dodash/models";
 import {
 	check,
 	decode,
@@ -6,6 +7,7 @@ import {
 	veto as isVeto,
 	terminal,
 } from "../../scripts/paper-stop-autonomous-store-proof.mjs";
+import { transferWaitingSlice } from "./control.mjs";
 import { tail, verifyDebit, verifyGroup } from "./journal-budget.mjs";
 import {
 	acknowledge,
@@ -43,7 +45,8 @@ export function createAutonomousJournal(
 	}
 	// Observing an owner string (even on a confirmed head) is never a lease.
 	// Only this instance's successful SIMULATE or cold RECOVER can acquire it.
-	let cursor = read(),
+	let replayRoot = null,
+		cursor = read(),
 		acquired = false;
 	function guard(expected = cursor.head) {
 		const current = read();
@@ -78,6 +81,7 @@ export function createAutonomousJournal(
 		} = {},
 	) {
 		const records = [];
+		let publication;
 		let tip;
 		storage.transactionSync(() => {
 			const before = read();
@@ -99,6 +103,7 @@ export function createAutonomousJournal(
 			tip = before;
 			for (const { event, payload } of input) {
 				const result = apply(tip, event, payload, allocation);
+				if (result.row.state.code === "PUBLISHED") publication = tip.head.state;
 				if (result.debit) {
 					const { seq, body, stamp } = result.debit;
 					db.write("INSERT INTO aj_budget VALUES(?,?,?)", seq, body, stamp);
@@ -109,10 +114,29 @@ export function createAutonomousJournal(
 				tip = result.tip;
 			}
 			if (group) verifyGroup(before, records, group, allocation, now());
+			if (recovery && tip.head.state.code === "RECOVERED")
+				transferWaitingSlice(storage, before.head, tip.head);
 			db.replace(before.head.seq ? before : null, tip);
 		});
+		// PUBLISH advances closeAt. Check the original deadline at both
+		// synchronization barriers, not the next revision's deadline.
+		function timely() {
+			if (!publication) return;
+			const at = now();
+			check(
+				at >= tip.head.state.lastAt &&
+					at < publication.closeAt + autonomousPolicy.publishMs &&
+					at < publication.watchUntil &&
+					at < publication.leaseUntil &&
+					(publication.nextAt === null ||
+						at < publication.nextAt ||
+						(at === publication.nextAt && at === tip.head.state.publishedAt)),
+				"UNCERTAIN",
+			);
+		}
 		await storage.sync();
 		verify(tip, records);
+		timely();
 		if (!terminal(tip.head.state)) {
 			const receipts = [];
 			storage.transactionSync(() => {
@@ -137,6 +161,7 @@ export function createAutonomousJournal(
 			for (const entry of receipts)
 				check(same(readAck(db, entry.ack.seq), entry));
 		}
+		timely();
 		cursor = tip;
 		if (terminal(tip.head.state)) acquired = false;
 		else if (recovery || input[0].event.type === "SIMULATE") acquired = true;
@@ -147,6 +172,10 @@ export function createAutonomousJournal(
 			!reserving(event) &&
 				!["RECOVER", "WATCH", "ARM", "RESET"].includes(event.type),
 		);
+		if (event.type === "RECONCILED") {
+			check(replayRoot && replayRoot === guard().root, "UNCERTAIN");
+			replayRoot = null;
+		}
 		return commit([clone({ event, payload })]);
 	}
 	async function veto(event) {
@@ -208,6 +237,31 @@ export function createAutonomousJournal(
 	function snapshot() {
 		return inspectJournal(db);
 	}
+	// Rescan every row, debit and ACK after the offline verifier has returned.
+	// Never use a partial replay as permission to close a later revision.
+	async function verifyReplay(verify) {
+		const copy = snapshot();
+		const result = await verify(copy);
+		inspectJournal(db, copy);
+		if (copy.head.state.status === "verifying") {
+			sameHead(copy.head, guard());
+			check(
+				copy.acks.length === copy.head.seq &&
+					result.head === copy.head.root &&
+					result.ackRoot === copy.ackRoot,
+				"UNCERTAIN",
+			);
+			replayRoot = copy.head.root;
+		}
+		return result;
+	}
+	function confirmedRow(seq) {
+		check(Number.isSafeInteger(seq) && seq > 0 && seq <= read().ackSeq);
+		const row = rowAt(db, seq);
+		const { ack } = readAck(db, seq);
+		check(same(ack, receipt(row)), "UNCERTAIN");
+		return { row, ack };
+	}
 	function page(after, limit = 1) {
 		check(
 			Number.isSafeInteger(after) &&
@@ -231,6 +285,8 @@ export function createAutonomousJournal(
 		append,
 		veto,
 		snapshot,
+		verifyReplay,
+		confirmedRow,
 		page,
 		reserveGroup,
 		renew,

@@ -45,6 +45,22 @@ function ledger(storage) {
 	return { row, stopped, save, veto };
 }
 
+// Called inside the same transaction as a verified economic RECOVER. A
+// RUNNING slice, a veto, or a stale parent can never be inherited or retried.
+export function transferWaitingSlice(storage, previous, next) {
+	const db = ledger(storage);
+	check(!db.stopped());
+	const row = db.row();
+	if (!row) return;
+	check(
+		row.phase === "WAITING" &&
+			row.owner === previous.owner &&
+			row.root === previous.root &&
+			next.state.code === "RECOVERED",
+	);
+	db.save(row, row.id, row.phase, row.at, next);
+}
+
 export function createReleaseControl({
 	storage,
 	read,
