@@ -1,5 +1,4 @@
 import { isDeepStrictEqual as same } from "node:util";
-import { resolvePaperStopMarket } from "@dodash/models";
 import { autonomousRequest } from "./paper-stop-autonomous-fixture.mjs";
 import {
 	autonomousBatch,
@@ -12,6 +11,7 @@ import {
 	projectPositions,
 	requireProof,
 } from "./paper-stop-autonomous-proof.mjs";
+import { settleAutonomousQuote } from "./paper-stop-autonomous-quote.mjs";
 
 // Move the synthetic bid through the *actual* published stop. No position,
 // candidate, order or response is manufactured to force a particular trade.
@@ -47,49 +47,6 @@ export function simulationDriver(session) {
 			return store.guard().state.inFlight.some((a) => same(a, entry));
 		},
 	});
-	async function book(attempt, quote) {
-		const { productId, slotAt, sentAt, receivedAt, raw } = quote;
-		const position = control().positions[productId];
-		const market = resolvePaperStopMarket({
-			slotAt,
-			sentAt,
-			receivedAt,
-			raw,
-			coin: productId.split("-")[0],
-			quantity: position.quantity,
-			previousBookAt: position.lastBookAt,
-		});
-		requireProof(market.ok, "INVALID_SOURCE");
-		const bid = market.book.bids[0].price;
-		const event = {
-			type: "BOOK",
-			...attempt,
-			sentAt,
-			receivedAt,
-			bookAt: market.bookAt,
-			bid,
-			fillHash: null,
-		};
-		if (bid <= position.stop && market.sellVwap === null)
-			return { event, payload: { raw, fill: null } };
-		const { book, fill } = await engine.book(quote);
-		if (!fill) {
-			requireProof(
-				bid > position.stop && same(book, ctx.book),
-				"INVALID_SETTLEMENT",
-			);
-			send(event, { raw, fill: null });
-		} else {
-			const payload = { raw, fill, book };
-			accounts.sale(payload, event);
-			send(
-				{ ...event, bookHash: digest(book), fillHash: digest(fill) },
-				payload,
-			);
-			ctx.book = book;
-		}
-		return null;
-	}
 	async function observe(slotAt, candles) {
 		await advance(slotAt);
 		const revision = control().revision + 1;
@@ -118,7 +75,13 @@ export function simulationDriver(session) {
 			} else {
 				// Defer a shallow halt only until the other, already received, fills in
 				// this same injected slot are durable. Never issue another observation.
-				const missing = await book(attempt, quote);
+				const missing = await settleAutonomousQuote(
+					ctx,
+					control,
+					send,
+					attempt,
+					quote,
+				);
 				if (missing) thin ??= missing;
 			}
 		}

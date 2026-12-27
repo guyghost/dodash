@@ -167,12 +167,12 @@ function limits(startAt, history) {
 
 // Six requests may be waiting for response headers, not eight. A connection
 // only changes hands after headers; never record a departure while queued.
-function connections() {
+function connections(limit) {
 	let active = 0;
 	const waiting = [];
 	return {
 		async acquire() {
-			if (active < 6) active++;
+			if (active < limit) active++;
 			else await new Promise((resolve) => waiting.push(resolve));
 		},
 		release() {
@@ -237,16 +237,21 @@ export function createAutonomousMarket({
 	reserve,
 	check,
 	history = [],
+	otherConnections = 0,
+	prioritizeBooks = false,
 }) {
 	requireThat(
 		validStart(startAt) &&
+			Number.isSafeInteger(otherConnections) &&
+			otherConnections >= 0 &&
+			otherConnections < 6 &&
 			[request, now, reserve, check].every((fn) => typeof fn === "function"),
 		"INVALID_CONFIG",
 	);
 	const controller = new AbortController(),
 		{ signal } = controller;
 	const budget = limits(startAt, history),
-		pool = connections(),
+		pool = connections(6 - otherConnections),
 		busy = new Set(),
 		books = new Map();
 	let reason = null;
@@ -395,7 +400,17 @@ export function createAutonomousMarket({
 			);
 			budget.preflight(group, now());
 		})();
-		return group.map((a, i) => perform(a, ready, options[i]));
+		// Keep the journal and returned promises in the owner's canonical order.
+		const order = [...group.keys()];
+		if (prioritizeBooks)
+			order.sort(
+				(i, j) =>
+					Number(group[i].family === "CANDLE") -
+					Number(group[j].family === "CANDLE"),
+			);
+		const results = [];
+		for (const i of order) results[i] = perform(group[i], ready, options[i]);
+		return results;
 	}
 	return { dispatch, close };
 }
