@@ -1,0 +1,82 @@
+{
+  "scope": "LOCAL_ONLY",
+  "dateUTC": "2026-12-27",
+  "sourceCommit": "7a7c86bf80b7059f9ce1969d87e6be93212bffa4",
+  "node": "v22.23.3",
+  "cloudflareCli": "1.1.0",
+  "wrangler": "4.173.1",
+  "deployment": "NOT_PERFORMED",
+  "market": "SYNTHETIC_ONLY",
+  "pilot": "DISABLED",
+  "attestationsIssued": 0,
+  "originalReplay": {
+    "independentFiles": 2,
+    "unchangedReconstructedFiles": 6
+  },
+  "builds": {
+    "linuxAmd64": 2,
+    "dormantDryRun": 2,
+    "rollbackDryRun": 2,
+    "registryAccount": "PLACEHOLDER",
+    "probeContainersRemaining": 0
+  },
+  "diagnostic": {
+    "protocol": "P2.1z2",
+    "status": "staged",
+    "code": "BLOCKED",
+    "missing": [
+      "DEPLOYED",
+      "DOSSIER",
+      "CALENDAR",
+      "ARTIFACT",
+      "NUMERIC_PARITY",
+      "WATCH",
+      "STOP",
+      "BUDGET",
+      "APPROVAL"
+    ],
+    "arm": "NOT_AUTHORIZED",
+    "exclusiveWith": "STOP-C-20270131-v1",
+    "qualification": "MATCH",
+    "remoteHash": "0391755a0a6477292159a5ed1abbc081ade373d0a45a2522e2d44f57a74b9ecc",
+    "workerVersion": null,
+    "stage": {
+      "codeHash": "11568259d4e721064c6924969012822e21a8e98840b3896fc2741363f6f3949c",
+      "configHash": "0220621a745af7dc212c536f628d45c8dfed39415d25aff9ea8f8469b4e0a7fa",
+      "image": "sha256:76f0ba6d86be08f5d80e837bb1e1fb140c78bf381470ef2b1e45588830a3bdaa",
+      "rollbackHash": "7deecfa58b966bc20823d170eddcb16eed29e576936a54ea7690197235125b58",
+      "buildHash": "1a8e19e8d9e244bdd1c27ad9281327b3ead7c2377b85273af116b1cea5c9cbbd",
+      "testsHash": "b1b935e10c536caa5c340b212778d78899f5769536f605de9c1b3c3e9abd3b5f"
+    },
+    "linux": {
+      "image": "sha256:76f0ba6d86be08f5d80e837bb1e1fb140c78bf381470ef2b1e45588830a3bdaa",
+      "contextHash": "79f029b16be3e2f5c8663301e1dd9bf907b3c3b6457659939c4ecd8c0a0d6a95",
+      "parity": {
+        "vectors": 3,
+        "oracleSha256": "9a88667ce135b88879ed32a93a4496e4e4231bd3a12def174447a5fcf19a8c94"
+      },
+      "economy": {
+        "revisions": 3,
+        "sales": 1
+      }
+    },
+    "local": {
+      "scriptHash": "069606ac58ef6d433d311b98f0b2dba7cbb1fd8aa3c43b7088b90a7de0a9599a",
+      "first": "SCHEDULED",
+      "duplicate": "DUPLICATE",
+      "early": "DUPLICATE",
+      "next": "SCHEDULED",
+      "calls": 4,
+      "destroys": 1,
+      "stop": "STOPPED",
+      "fragmented": 2,
+      "armed": true,
+      "cleared": true,
+      "revision": 1,
+      "confirmed": true,
+      "unchanged": true,
+      "code": "STOP",
+      "bookHash": "d7916fd6422f44035b6c50e8443661e317a23a29cd084f30ed7e560248e9594e"
+    }
+  }
+}
