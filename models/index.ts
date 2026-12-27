@@ -837,6 +837,8 @@ export * from "./paper-stop-autonomous.machine.js";
 export * from "./paper-stop-autonomous-egress.js";
 export * from "./paper-stop-autonomous-release.js";
 export * from "./paper-stop-autonomous-release.machine.js";
+export * from "./paper-stop-autonomous-qualification.js";
+export * from "./paper-stop-autonomous-qualification.machine.js";
 export * from "./paper-stop-autonomous-replay.js";
 export * from "./paper-stop-autonomous-replay.machine.js";
 export * from "./paper-stop-autonomous-replay.types.js";
