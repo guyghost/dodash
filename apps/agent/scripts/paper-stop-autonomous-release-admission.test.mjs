@@ -8,6 +8,7 @@ import {
 	STOP_DAY,
 } from "@dodash/models";
 import { expect, it, vi } from "vitest";
+import { inspectAutonomousRelease } from "./paper-stop-autonomous-release.mjs";
 import { createAutonomousReleaseAdmission } from "./paper-stop-autonomous-release-admission.mjs";
 
 // Stand in for a live private replay result. All ten signatures are real, over
@@ -70,9 +71,11 @@ const candidate = {
 	configHash: digest("config"),
 	image: `sha256:${digest("image")}`,
 };
-function fixture(change = () => {}) {
-	const verifier = createAutonomousReleaseAdmission(pins),
-		{ challenge } = verifier;
+function fixture(
+	change = () => {},
+	verifier = createAutonomousReleaseAdmission(pins),
+) {
+	const { challenge } = verifier;
 	const { configHash, ...target } = candidate;
 	const manifest = {
 		...target,
@@ -189,12 +192,41 @@ function diagnose(proof, expected = candidate) {
 			},
 		});
 		expect(actor.getSnapshot().value).toBe("dormant");
+		if (typeof proof === "function") return proof(actor);
 		send({ type: "INSPECT", proof });
 		return actor.getSnapshot().context.control;
 	} finally {
 		actor.stop();
 	}
 }
+it("V1: the private diagnostic reads the version from the dormant actor, not the packet, and emits no command", () => {
+	const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+	try {
+		const report = diagnose((actor) => {
+			const port = inspectAutonomousRelease(actor, qualification, pins);
+			const { input } = fixture(undefined, port);
+			expect(
+				port.inspect({
+					...input,
+					workerVersion: "from-packet",
+					candidate: null,
+				}),
+			).toEqual({ status: "dormant", code: "VERIFIED", missing: [] });
+			return port.inspect(input);
+		});
+		expect(report.code).toBe("BLOCKED");
+		const actor = createPaperStopAutonomousReleaseActor().start();
+		try {
+			expect(() =>
+				inspectAutonomousRelease(actor, qualification, pins),
+			).toThrow("INVALID_CONFIG");
+		} finally {
+			actor.stop();
+		}
+	} finally {
+		clock.mockRestore();
+	}
+});
 it("V1: one challenge, canonical signatures and external attachments give only a dormant diagnostic", () => {
 	const { verifier, input } = fixture();
 	const proof = verifier.inspect(input);

@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { hash } from "node:crypto";
+import { copyFile, mkdir, readFile, symlink } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { promisify } from "node:util";
+import { autonomousPolicy, STOP_DAY } from "@dodash/models";
+import { digest } from "../../scripts/paper-stop-autonomous-proof.mjs";
+import { qualifyLinux } from "./linux.mjs";
+import { rehearseWorker } from "./workerd.mjs";
+
+const run = promisify(execFile);
+const base = import.meta.dirname,
+	root = resolve(base, "../../../..");
+const name = "dodash-paper-autonomous";
+// Build in private, fresh directories. Do not copy .env, .dev.vars, account
+// metadata or a previous .cloudflare build. Use only the workspace toolchain.
+async function dryRun(dir, mode, image) {
+	const cwd = join(dir, mode),
+		modules = join(cwd, "node_modules");
+	await mkdir(join(modules, ".bin"), { recursive: true, mode: 0o700 });
+	for (const file of ["package.json", "cloudflare.config.ts", `${mode}.mjs`])
+		await copyFile(join(base, file), join(cwd, file));
+	await symlink(join(root, "node_modules/cf"), join(modules, "cf"));
+	for (const path of ["wrangler", ".bin/wrangler"])
+		await symlink(
+			resolve(base, "../../node_modules", path),
+			join(modules, path),
+		);
+	const reference = `registry.cloudflare.com/${"0".repeat(32)}/${name}@${image}`;
+	const { stdout, stderr } = await run(
+		join(root, "node_modules/.bin/cf"),
+		["deploy", "--dry-run", "--mode", mode],
+		{
+			cwd,
+			timeout: 60000,
+			env: {
+				PATH: process.env.PATH,
+				HOME: cwd,
+				CI: "1",
+				WRANGLER_SEND_METRICS: "false",
+				PAPER_AUTONOMOUS_IMAGE: reference,
+			},
+		},
+	);
+	assert.match(stdout + stderr, /--dry-run: exiting now/);
+	const out = join(cwd, ".cloudflare/output/v1");
+	const get = async (path) =>
+		JSON.parse(await readFile(join(out, path), "utf8"));
+	const worker = await get("workers/default/worker.config.json");
+	const container = await get(`containers/${name}/container.config.json`);
+	const mainModule = `${mode}.js`;
+	assert.deepEqual(container, {
+		name,
+		image: { reference },
+		ssh: { enabled: false },
+		instanceType: "standard-2",
+		maxInstances: 1,
+	});
+	assert.deepEqual(worker, {
+		name,
+		compatibilityDate: "2026-12-22",
+		compatibilityFlags: ["nodejs_compat"],
+		workersDev: false,
+		previewUrls: false,
+		triggers: [],
+		env: {
+			OWNER: {
+				type: "durable-object",
+				worker: name,
+				exportName: "AutonomousOwner",
+			},
+			...(mode === "dormant"
+				? {
+						VERSION: { type: "version-metadata" },
+						IMAGE: { type: "json", value: image },
+					}
+				: {}),
+		},
+		exports: {
+			AutonomousOwner: {
+				type: "durable-object",
+				storage: "sqlite",
+				container: name,
+			},
+		},
+		manifest: {
+			type: "complete",
+			mainModule,
+			modules: { [mainModule]: { type: "esm" } },
+		},
+	});
+	const code = await readFile(
+		join(out, "workers/default/bundle", mainModule),
+		"utf8",
+	);
+	assert.doesNotMatch(
+		code,
+		/\.start\(|setAlarm|scheduled\(|hyperliquid|\.fetch\(|\bARM\b|\bSIMULATE\b/,
+	);
+	return {
+		code,
+		codeHash: hash("sha256", code, "hex"),
+		configHash: digest([worker, container, autonomousPolicy, STOP_DAY.startAt]),
+	};
+}
+export async function buildAutonomousStage(dir) {
+	const paths = [join(dir, "a"), join(dir, "b")];
+	for (const path of paths) await mkdir(path, { mode: 0o700 });
+	const linux = await qualifyLinux(...paths);
+	const { image } = linux;
+	async function pair(mode) {
+		const first = await dryRun(paths[0], mode, image);
+		assert.deepEqual(first, await dryRun(paths[1], mode, image));
+		return first;
+	}
+	const rollback = await pair("rollback");
+	const { code, codeHash, configHash } = await pair("dormant");
+	const local = await rehearseWorker(join(dir, "workerd"), {
+		dormant: code,
+		rollback: rollback.code,
+	});
+	const rollbackHash = digest([rollback.codeHash, rollback.configHash]);
+	const stage = {
+		codeHash,
+		configHash,
+		image,
+		rollbackHash,
+		buildHash: digest([
+			linux.contextHash,
+			image,
+			codeHash,
+			configHash,
+			rollbackHash,
+		]),
+		testsHash: digest([linux, local]),
+	};
+	return { stage, linux, local };
+}
