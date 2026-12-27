@@ -1,0 +1,85 @@
+{
+  "protocol": "P2.1z3",
+  "scope": "PRIVATE_DORMANT_ONLY",
+  "sourceCommit": "184c0459cbcd01f3fcc69b5940c6610eab8db395",
+  "deployedAtUTC": "2026-12-27T21:22:18.698047Z",
+  "inventoryChecksUTC": [
+    "2026-12-27T21:22:37.238Z",
+    "2026-12-27T21:23:29.128Z"
+  ],
+  "versionNumber": 1,
+  "workerVersionSha256": "3ffd982e7d3c092ea3071643b054a1f2b4cb5f054af2066a36fb5b9e8cd5c0e3",
+  "trafficPercent": 100,
+  "inventoryBeforeAfter": {
+    "workers": [
+      42,
+      43
+    ],
+    "apps": [
+      4,
+      5
+    ],
+    "names": [
+      18,
+      19
+    ],
+    "images": [
+      10,
+      11
+    ]
+  },
+  "otherWorkersUnchanged": 42,
+  "otherContainerConfigurationsUnchanged": 4,
+  "stage": {
+    "codeHash": "11568259d4e721064c6924969012822e21a8e98840b3896fc2741363f6f3949c",
+    "configHash": "47c1860b8efd1d389a349af40197711be2be7932fa84148101340426ec1947b6",
+    "image": "sha256:76f0ba6d86be08f5d80e837bb1e1fb140c78bf381470ef2b1e45588830a3bdaa",
+    "rollbackHash": "b769a6c97bd7b3ce53e07090d3aef1aa62059070fb537eed33ded5c51b9b2bae",
+    "buildHash": "fbadb52c3f7990ae063bf257373af4a5cad4e196a0c45a344ef19c1e647b617f",
+    "testsHash": "b1b935e10c536caa5c340b212778d78899f5769536f605de9c1b3c3e9abd3b5f"
+  },
+  "placeholderConfigHash": "0323686061f3e45233f91bd384cd71f454e9b7c664458672882e1454ecbc6a17",
+  "moduleBytes": 740,
+  "moduleMatchesLocal": true,
+  "registryDigestMatchesLocal": true,
+  "manifestBytes": 1622,
+  "schedulingPolicy": "durable_object",
+  "imageNames": [
+    "base"
+  ],
+  "bindings": [
+    "IMAGE",
+    "OWNER",
+    "VERSION"
+  ],
+  "ssh": false,
+  "workersDev": false,
+  "preview": false,
+  "urls": 0,
+  "domains": 0,
+  "targetsReportedByDeploy": 0,
+  "instances": 0,
+  "objects": 0,
+  "active": 0,
+  "starting": 0,
+  "rollbackDeployed": false,
+  "diagnostic": {
+    "status": "dormant",
+    "code": "BLOCKED",
+    "missing": [
+      "DOSSIER",
+      "CALENDAR",
+      "ARTIFACT",
+      "NUMERIC_PARITY",
+      "WATCH",
+      "STOP",
+      "BUDGET",
+      "APPROVAL"
+    ],
+    "qualification": "MATCH",
+    "arm": "NOT_AUTHORIZED"
+  },
+  "attestationsIssued": 0,
+  "marketAccess": false,
+  "pilot": "DISABLED"
+}
