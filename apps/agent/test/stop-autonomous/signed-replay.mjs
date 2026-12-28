@@ -29,27 +29,51 @@ export function matchSignedPrefix(copy, prefix) {
 	check(same(tip, prefix), "MISMATCH");
 }
 
-export function signedReplayQueue({
-	journal,
-	binding,
-	reader,
-	verifyFinal,
-	now,
-	onFailure,
-}) {
+export function signedReplayQueue(options) {
+	const { binding } = options;
+	return replayQueue(
+		options,
+		resolveSignedReplayCut,
+		binding.event.manifest.hash,
+		binding.release.generation,
+		false,
+	);
+}
+// EARLY uses the same checkpoint protocol but a separately validated boundary
+// selector. Its two final scans retain only a sealed tip, never the whole day.
+export function streamingReplayQueue(options, selector) {
+	return replayQueue(
+		options,
+		selector,
+		options.journal.guard().state.hash,
+		1,
+		true,
+	);
+}
+function replayQueue(
+	{ journal, reader, verifyFinal, now, onFailure },
+	select,
+	manifest,
+	generation,
+	streaming,
+) {
 	const first = journal.guard();
-	const { manifest } = binding.event;
+
 	const identity = {
-		manifest: manifest.hash,
-		generation: binding.release.generation,
+		manifest,
+		generation,
 		root: initialTip().head.root,
 	};
 	const life = new AbortController();
 	let previous = first.state.code === "RECOVERED" ? first : null;
 	check(
 		previous
-			? resolveSignedReplayCut(null, previous) === "HOLD"
-			: first.seq === 1 && first.state.code === "ARMED",
+			? select(null, previous) === "HOLD"
+			: first.seq === 1 &&
+					(first.state.code === "ARMED" ||
+						(streaming &&
+							first.state.code === "SIMULATED" &&
+							first.state.mode === "EARLY")),
 	);
 	const actor = createPaperStopReplayCheckpoint().start();
 	const control = () => actor.getSnapshot().context.control;
@@ -134,7 +158,7 @@ export function signedReplayQueue({
 					target.state.hash === identity.manifest &&
 					same(target, journal.guard()),
 			);
-			const cut = resolveSignedReplayCut(previous, target);
+			const cut = select(previous, target);
 			check(cut !== "INVALID_JOURNAL");
 			// submit installs the failure handler; only flush joins the slow lane.
 			if (cut === "PREFIX") void slow.submit(previous);
@@ -173,13 +197,28 @@ export function signedReplayQueue({
 			return await verifyFinal(async (copy) => {
 				live();
 				check(
-					same(copy.head, frozen) && copy.rows.at(-1).event.type === "FINISH",
+					same(copy.head, frozen) &&
+						(streaming ? copy.lastType : copy.rows.at(-1).event.type) ===
+							"FINISH",
 				);
-				matchSignedPrefix(copy, delayed.tip);
+				if (streaming) {
+					const { row, seal } = journal.confirmedRow(delayed.tip.head.seq);
+					check(
+						same(delayed.tip.head, {
+							seq: row.seq,
+							root: row.root,
+							state: row.state,
+							owner: row.state.owner,
+						}) && delayed.tip.ackRoot === seal,
+						"MISMATCH",
+					);
+				} else matchSignedPrefix(copy, delayed.tip);
 				const { seq: from, root: parent } = delayed.tip.head;
 				for (let i = from; i < frozen.seq; i++) {
 					live();
-					await delayed.accept({ row: copy.rows[i], ack: copy.acks[i] });
+					if (streaming)
+						await delayed.accept(journal.confirmedRow(i + 1), true);
+					else await delayed.accept({ row: copy.rows[i], ack: copy.acks[i] });
 				}
 				live();
 				const tip = delayed.receipt(frozen),

@@ -1,5 +1,6 @@
 import { isDeepStrictEqual as same } from "node:util";
 import { autonomousPolicy, snapshotAutonomousAllocation } from "@dodash/models";
+import { isEarlyPolicy } from "#early-journal";
 import { isSignedPolicy } from "#signed-journal";
 import {
 	check,
@@ -14,6 +15,7 @@ import { tail, verifyDebit, verifyGroup } from "./journal-budget.mjs";
 import {
 	acknowledge,
 	apply,
+	inspectEarlyJournal,
 	inspectJournal,
 	readAck,
 	readTip,
@@ -45,14 +47,25 @@ export function openEconomicJournal(
 	{ owner, now = Date.now, allocation: supplied } = {},
 	policy,
 ) {
-	check(policy === undefined || isSignedPolicy(policy), "INVALID_CONFIG");
+	const early = isEarlyPolicy(policy);
+	check(
+		policy === undefined || early || isSignedPolicy(policy),
+		"INVALID_CONFIG",
+	);
 	const allocation = snapshotAutonomousAllocation(supplied);
 	const db = journalSql(storage);
 	const fence = policy && signedJournalFence(storage);
 	const read = () => {
 		const tip = readTip(db);
-		if (tip.head.seq)
-			check(tip.head.state.simulated === !policy, "INVALID_JOURNAL");
+		if (tip.head.seq) {
+			if (early) policy.validate(tip.head.state);
+			else
+				check(
+					tip.head.state.mode !== "EARLY" &&
+						tip.head.state.simulated === !policy,
+					"INVALID_JOURNAL",
+				);
+		}
 		return tip;
 	};
 	const head = () => read().head;
@@ -98,7 +111,7 @@ export function openEconomicJournal(
 				ackAt: ack.time,
 				ackRoot: seal,
 			};
-		});
+		}, early);
 	function verify(tip, records) {
 		const actual = read();
 		check(same(actual, tip), "CONFLICT");
@@ -139,7 +152,7 @@ export function openEconomicJournal(
 					policy.timely(at);
 				}
 				if (recovery) check(at < cursor.head.state.dueAt, "EXPIRED");
-				if (watching)
+				if (watching || (early && recovery))
 					check(
 						at < cursor.head.state.watchUntil &&
 							at < cursor.head.state.leaseUntil,
@@ -164,7 +177,11 @@ export function openEconomicJournal(
 				if (recovery) check(owner && owner !== state.owner, "CONFLICT");
 				else if (before.head.seq) guard();
 				else if (policy)
-					check(arming && input[0].event.manifest.owner === owner, "CONFLICT");
+					check(
+						arming &&
+							(input[0].event.manifest ?? input[0].event).owner === owner,
+						"CONFLICT",
+					);
 				else
 					check(
 						input[0].event.type === "SIMULATE" &&
@@ -321,9 +338,29 @@ export function openEconomicJournal(
 			{ expected },
 		);
 	}
-	async function recover(at = now(), verify) {
+	// Stream both passes for EARLY; keep the existing DAY copy interface intact.
+	async function scan(signal, compare) {
+		function live() {
+			fence.active();
+			if (signal) check(withinRelease(signal), "EXPIRED");
+		}
+		live();
+		const result = await inspectEarlyJournal(
+			db,
+			allocation,
+			policy.reduce,
+			async () => {
+				await storage.sync();
+				live();
+			},
+			compare,
+		);
+		live();
+		return result;
+	}
+	async function recover(at = now(), verify, signal) {
 		policy?.assertVerifier(verify, "recover");
-		const proof = snapshot();
+		const proof = early ? await scan(signal) : snapshot();
 		const { head } = proof;
 		check(
 			owner && owner !== head.owner && head.seq > 0 && !terminal(head.state),
@@ -338,16 +375,21 @@ export function openEconomicJournal(
 		}
 		if (waiting) await checkAlarm();
 		let verified = false;
-		if (proof.acks.length === head.seq && typeof verify === "function") {
+		if (
+			(early ? proof.ackSeq : proof.acks.length) === head.seq &&
+			typeof verify === "function"
+		) {
 			try {
-				verified = (await verify(proof)) === true;
+				verified =
+					(await (early ? verify(proof, owner) : verify(proof))) === true;
 			} catch {
 				/* No economic proof: halt, never transfer authority. */
 			}
 		}
 		if (waiting) await checkAlarm();
 		sameHead(head, read().head);
-		inspectJournal(db, proof, allocation, policy?.reduce);
+		if (early) await scan(signal, proof);
+		else inspectJournal(db, proof, allocation, policy?.reduce);
 		return commit(
 			[
 				{
@@ -355,7 +397,12 @@ export function openEconomicJournal(
 					payload: null,
 				},
 			],
-			{ recovery: true, expected: head, waiting },
+			{
+				recovery: true,
+				expected: head,
+				waiting,
+				finishSignal: early ? signal : undefined,
+			},
 		);
 	}
 	function snapshot() {
@@ -366,16 +413,21 @@ export function openEconomicJournal(
 	async function verifyReplay(verify, signal) {
 		policy?.assertVerifier(verify, "verifyReplay");
 		if (policy) check(!signal?.aborted, "UNCERTAIN");
-		const copy = snapshot();
+		const copy = early ? await scan(signal) : snapshot();
 		const rescan = (proof) =>
 			inspectJournal(db, proof, allocation, policy?.reduce);
 		if (finish && copy.head.state.status === "verifying") {
 			check(signal && withinRelease(signal), "EXPIRED");
+			if (early)
+				return finish.verify(copy, signal, verify, (proof) =>
+					scan(signal, proof),
+				);
 			return finish.verify(copy, signal, verify, (proof) => {
 				rescan(proof);
 				check(withinRelease(signal), "EXPIRED");
 			});
 		}
+		check(!early, "INCOMPLETE");
 		const result = await verify(copy);
 		rescan(copy);
 		if (policy) {
@@ -425,7 +477,7 @@ export function openEconomicJournal(
 		guard,
 		append,
 		veto,
-		snapshot,
+		...(early ? {} : { snapshot }),
 		verifyReplay,
 		confirmedRow,
 		page,

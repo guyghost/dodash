@@ -13,7 +13,11 @@ import { effects, verifyDebit } from "./journal-budget.mjs";
 // entry is not an ACK. Rebuild the attempt, owner and sale ledgers from model
 // transitions, including reservations that were never answered.
 export function apply(tip, event, payload, allocation, reduce = transition) {
-	check(event.type !== "SIMULATE" || event.mode === "DAY");
+	check(
+		event.type !== "SIMULATE" ||
+			event.mode === "DAY" ||
+			(event.mode === "EARLY" && reduce !== transition),
+	);
 	const state = resolvePaperStopAutonomous(tip.head.state, event);
 	const result = reduce(tip, event, state, payload, true);
 	const { seq, root } = result.tip.head;
@@ -52,7 +56,7 @@ export function readAck(db, seq) {
 }
 // Per signed owner, a single FINISH may be checked and spent once. Preserve
 // only the five expected scalars and live signal, not the full DAY snapshot.
-export function signedFinishProof(current) {
+export function signedFinishProof(current, streaming = false) {
 	let started = false,
 		permit;
 	function live(expected, signal) {
@@ -66,22 +70,24 @@ export function signedFinishProof(current) {
 		const { head, acks, ackRoot, rows } = copy;
 		check(
 			head.state.status === "verifying" &&
-				rows.at(-1)?.event.type === "FINISH" &&
-				acks.length === head.seq,
+				(streaming
+					? copy.lastType === "FINISH" && copy.ackSeq === head.seq
+					: rows.at(-1)?.event.type === "FINISH" && acks.length === head.seq),
 			"UNCERTAIN",
 		);
 		const expected = {
 			seq: head.seq,
 			head: head.root,
 			bookHash: head.state.bookHash,
-			ackAt: acks.at(-1).time,
+			ackAt: streaming ? copy.time : acks.at(-1).time,
 			ackRoot,
 		};
 		live(expected, signal);
 		const result = await verifyCopy(copy);
 		check(same(result, expected), "MISMATCH");
 		live(expected, signal);
-		rescan(copy);
+		if (streaming) await rescan(copy);
+		else rescan(copy);
 		live(expected, signal);
 		permit = { expected, signal };
 		return result;
@@ -153,6 +159,29 @@ export function inspectJournal(
 	allocation,
 	reduce = transition,
 ) {
+	return scanJournal(db, compare, allocation, reduce, false).next().value;
+}
+// workerd: at most one economic row is materialized. Each checkpoint yields
+// to the storage gate so an independent STOP and deadline can preempt a scan.
+export async function inspectEarlyJournal(
+	db,
+	allocation,
+	reduce,
+	pause,
+	compare,
+) {
+	const scan = scanJournal(db, null, allocation, reduce, true);
+	for (;;) {
+		const step = scan.next();
+		if (step.done) {
+			if (compare) check(same(compare, step.value));
+			return step.value;
+		}
+		await pause();
+	}
+}
+function* scanJournal(db, compare, allocation, reduce, streaming) {
+	let lastType;
 	const saved = readTip(db),
 		rows = [],
 		acks = [];
@@ -160,7 +189,9 @@ export function inspectJournal(
 		entries = 0,
 		budgets = 0;
 	for (let seq = 1; seq <= saved.head.seq; seq++) {
+		if (streaming && seq % 64 === 0) yield;
 		const row = db.row(seq);
+		lastType = row.event.type;
 		const savedDebit = db.one("SELECT body FROM aj_budget WHERE seq=?", seq);
 		const pinned = savedDebit && JSON.parse(savedDebit.body).allocation;
 		if (savedDebit) check(same(pinned, allocation), "BUDGET");
@@ -173,13 +204,13 @@ export function inspectJournal(
 		entries += db.ledger(result.entries, seq, false);
 		tip = result.tip;
 		if (compare) check(same(compare.rows[seq - 1], row));
-		else rows.push(row);
+		else if (!streaming) rows.push(row);
 		if (seq <= saved.ackSeq) {
 			const { ack, seal } = readAck(db, seq);
 			tip = acknowledge(tip, row, ack);
 			check(tip.ackRoot === seal);
 			if (compare) check(same(compare.acks[seq - 1], ack));
-			else acks.push(ack);
+			else if (!streaming) acks.push(ack);
 		}
 	}
 	const { head, ackRoot, ackSeq } = saved;
@@ -195,6 +226,7 @@ export function inspectJournal(
 			counts.parts === counts.expected,
 	);
 	check(same(saved, readTip(db)));
+	if (streaming) return { ...saved, lastType };
 	if (compare) {
 		check(
 			same(compare.head, head) &&

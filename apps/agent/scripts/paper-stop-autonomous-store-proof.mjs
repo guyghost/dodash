@@ -30,10 +30,34 @@ export function genesis() {
 export function nextHead(before, event, state, payload) {
 	return advanceHead(before, event, state, payload, null);
 }
-function advanceHead(before, event, state, payload, binding) {
+function advanceHead(before, event, state, payload, binding, early = false) {
 	check(!terminal(before.state) && Number.isSafeInteger(event.now));
 	check(event.type !== "RESET");
-	if (binding) {
+	if (early) {
+		const simulated = binding.event.type === "SIMULATE";
+		const manifest = simulated ? binding.event : binding.event.manifest;
+		check(
+			state.mode === "EARLY" &&
+				state.simulated === simulated &&
+				state.run === manifest.run &&
+				state.hash === manifest.hash &&
+				state.startAt === manifest.startAt,
+		);
+		if (!before.seq)
+			check(
+				state.code === (simulated ? "SIMULATED" : "ARMED") &&
+					same(event, binding.event) &&
+					same(payload, binding.payload) &&
+					digest([event, payload]) === digest([binding.event, binding.payload]),
+			);
+		else
+			check(
+				before.state.mode === "EARLY" &&
+					before.state.simulated === simulated &&
+					!["ARM", "SIMULATE"].includes(event.type),
+			);
+	} else if (binding) {
+		check(state.mode === "DAY");
 		check(event.type !== "SIMULATE" && state.simulated === false);
 		if (before.seq === 0) {
 			check(
@@ -46,7 +70,8 @@ function advanceHead(before, event, state, payload, binding) {
 			);
 		} else check(before.state.simulated === false && event.type !== "ARM");
 	} else {
-		// A legacy adapter never accepts a signed genesis or its descendants.
+		// A legacy adapter never accepts a signed or EARLY origin.
+		check(state.mode !== "EARLY");
 		check(event.type !== "ARM");
 		check(
 			before.seq > 0
@@ -157,7 +182,11 @@ export function signedDayTransition(binding, tip, event, state, payload) {
 	check(binding?.event?.type === "ARM");
 	return advance(tip, event, state, payload, true, binding);
 }
-function advance(tip, event, state, payload, grouped, binding) {
+export function earlyTransition(binding, tip, event, state, payload) {
+	check(["ARM", "SIMULATE"].includes(binding?.event?.type));
+	return advance(tip, event, state, payload, true, binding, true);
+}
+function advance(tip, event, state, payload, grouped, binding, early = false) {
 	const { head, ackSeq, time } = tip;
 	if (!veto(event)) {
 		check(
@@ -172,7 +201,7 @@ function advance(tip, event, state, payload, grouped, binding) {
 		);
 		check(event.now >= time);
 	}
-	const next = advanceHead(head, event, state, payload, binding);
+	const next = advanceHead(head, event, state, payload, binding, early);
 	// The two economic verifiers must independently attest the exact same
 	// confirmed FINISH. A sealed intermediate checkpoint is not a verdict.
 	if (state.code === "COMPLETE") {

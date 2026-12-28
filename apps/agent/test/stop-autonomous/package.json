@@ -3,7 +3,13 @@
 	"private": true,
 	"type": "module",
 	"imports": {
+		"#early-journal": {
+			"early": "./early-journal.mjs",
+			"node": "./early-journal.mjs",
+			"default": "./early-journal-disabled.mjs"
+		},
 		"#signed-journal": {
+			"early": "./signed-disabled.mjs",
 			"node": "./signed-journal.mjs",
 			"default": "./signed-disabled.mjs"
 		}
