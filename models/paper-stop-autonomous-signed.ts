@@ -24,6 +24,7 @@ import type {
 	AutonomousSignedDayEvent as Event,
 	AutonomousSignedDayFailure as Failure,
 	AutonomousSignedDayHalt as Halt,
+	AutonomousSignedDayHead as Head,
 	AutonomousSignedDayState as State,
 } from "./paper-stop-autonomous-signed.types.js";
 import { STOP_DAY as grid } from "./paper-stop-day.js";
@@ -393,4 +394,93 @@ function reduce(s: State, e: Event): State {
 }
 export function resolveAutonomousSignedDay(s: State, e: Event): State {
 	return Object.freeze(reduce(s, e));
+}
+
+// The journal verifies ACKs and the chain. This selector only schedules a
+// confirmed boundary; PREFIX means read through the *previous* head.
+export function resolveSignedReplayCut(
+	previous: Head | null,
+	current: Head,
+): "HOLD" | "PREFIX" | "FREEZE" | "INVALID_JOURNAL" {
+	function boundary(h: Head) {
+		const s = h?.state;
+		if (
+			!s ||
+			!Number.isSafeInteger(h.seq) ||
+			h.seq <= 0 ||
+			!hash(h.root) ||
+			!autonomousId(h.owner) ||
+			h.owner !== s.owner ||
+			s.simulated !== false ||
+			s.mode !== "DAY" ||
+			s.run !== "PAPER-C-20270131-v1" ||
+			s.segment !== 1 ||
+			s.startAt !== grid.startAt ||
+			s.endAt !== grid.endAt ||
+			!time(s.summary?.sales) ||
+			!Array.isArray(s.inFlight) ||
+			s.inFlight.length ||
+			!["WAITING", "HEALTHY"].includes(inspectPaperStopAutonomous(s, s.lastAt))
+		)
+			return false;
+		switch (s.code) {
+			case "RECOVERED":
+				return (
+					s.revision < grid.count &&
+					s.status === (s.revision ? "watching" : "waiting")
+				);
+			case "PUBLISHED":
+				return (
+					s.status === "watching" &&
+					s.revision > 0 &&
+					s.publishedAt === s.lastAt
+				);
+			case "VERIFYING":
+				return s.status === "verifying" && s.revision === grid.count;
+			default:
+				return false;
+		}
+	}
+	if (!boundary(current)) return "INVALID_JOURNAL";
+	const c = current.state;
+	if (previous === null)
+		return c.code === "RECOVERED" ||
+			(c.code === "PUBLISHED" && c.revision === 1)
+			? "HOLD"
+			: "INVALID_JOURNAL";
+	if (
+		!boundary(previous) ||
+		previous.seq >= current.seq ||
+		previous.root === current.root ||
+		previous.owner !== current.owner
+	)
+		return "INVALID_JOURNAL";
+	const p = previous.state;
+	if (
+		p.code === "VERIFYING" ||
+		p.hash !== c.hash ||
+		p.leaseUntil !== c.leaseUntil ||
+		p.lastAt > c.lastAt ||
+		p.watchUntil > c.watchUntil
+	)
+		return "INVALID_JOURNAL";
+	if (
+		c.code === "PUBLISHED" &&
+		c.revision === p.revision + 1 &&
+		c.bookHash !== p.bookHash &&
+		c.summary.sales >= p.summary.sales &&
+		c.generation - p.generation === 1 + c.summary.sales - p.summary.sales
+	)
+		return "PREFIX";
+	if (
+		p.code === "PUBLISHED" &&
+		p.revision === grid.count &&
+		c.code === "VERIFYING" &&
+		c.generation === p.generation &&
+		c.bookHash === p.bookHash &&
+		c.publishedAt === p.publishedAt &&
+		sameJson(c.summary, p.summary)
+	)
+		return "FREEZE";
+	return "INVALID_JOURNAL";
 }
