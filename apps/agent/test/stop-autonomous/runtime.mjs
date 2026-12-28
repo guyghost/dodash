@@ -1,5 +1,6 @@
 import { isDeepStrictEqual as same } from "node:util";
 import { resolvePaperStopAutonomous, STOP_DAY } from "@dodash/models";
+import { isEarlyJournal } from "#early-journal";
 import { isSignedJournal } from "#signed-journal";
 import { autonomousBatch } from "../../scripts/paper-stop-autonomous-market.mjs";
 import {
@@ -16,7 +17,39 @@ import { createAutonomousTransport } from "../../scripts/paper-stop-autonomous-t
 import { createReleaseControl } from "./control.mjs";
 import { createReleaseWatch } from "./watch.mjs";
 
-// Private rehearsal only. No entrypoint in either deployment imports this graph.
+// Internal only. Bind the economic loop to a privately acquired journal, never
+// a caller's event, date, allocation, or a switch on an HTTP request.
+export function createEarlyRuntime(ports, binding, waitUntil) {
+	check(isEarlyJournal(ports.journal, binding), "INVALID_CONFIG");
+	const first = ports.journal.guard();
+	const { state } = first;
+	const { row } = ports.journal.confirmedRow(1);
+	const { event, payload } = binding;
+	const simulated = event.type === "SIMULATE";
+	const config = simulated ? event : event.manifest;
+	check(
+		state.mode === "EARLY" &&
+			state.simulated === simulated &&
+			state.run === config.run &&
+			state.hash === config.hash &&
+			state.startAt === config.startAt &&
+			same(row.event, event) &&
+			same(row.payload, payload) &&
+			same(ports.allocation, payload.allocation) &&
+			!ports.collector &&
+			typeof waitUntil === "function" &&
+			typeof ports.request === "function" &&
+			ports.audit,
+		"INVALID_CONFIG",
+	);
+	return runtime(
+		ports,
+		{ startAt: config.startAt, delayMs: STOP_DAY.wakeDelayMs },
+		first,
+		waitUntil,
+	);
+}
+
 // A single owner serializes durable changes; network I/O and the native decision
 // run outside the queue so that neither can hold up the next L2 reservation.
 export function createAutonomousRuntime(ports) {

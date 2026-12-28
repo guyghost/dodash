@@ -1,4 +1,5 @@
 import {
+	planAutonomousEarly,
 	resolveAutonomousEgressBudget,
 	STOP_DAY,
 	snapshotAutonomousAllocation,
@@ -20,8 +21,18 @@ export function createAutonomousTransport({
 	deliver,
 	halt,
 }) {
+	const envelope = snapshotAutonomousAllocation(allocation);
+	const early =
+		envelope && Object.hasOwn(envelope, "qualifiedAt")
+			? planAutonomousEarly(envelope.qualifiedAt, [])
+			: null;
 	if (
-		startAt !== STOP_DAY.startAt ||
+		(early === null
+			? startAt !== STOP_DAY.startAt
+			: early === "BLOCKED" ||
+				collector !== undefined ||
+				early.startAt !== startAt ||
+				early.leaseUntil !== envelope.leaseUntil) ||
 		![reserve, check, deliver, halt, now].every(
 			(f) => typeof f === "function",
 		) ||
@@ -30,7 +41,6 @@ export function createAutonomousTransport({
 		throw Error("INVALID_CONFIG");
 	const pending = new Set();
 	const debits = structuredClone(history);
-	const envelope = snapshotAutonomousAllocation(allocation);
 	let mutationFailed = false,
 		terminal = null,
 		writes = Promise.resolve(),
