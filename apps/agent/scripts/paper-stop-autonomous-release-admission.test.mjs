@@ -71,22 +71,45 @@ const candidate = {
 	configHash: digest("config"),
 	image: `sha256:${digest("image")}`,
 };
+const { configHash, ...target } = candidate;
+const deployment = {
+	...target,
+	workerVersion,
+	owner: "owner",
+	enabled: true,
+	watchUntil: now + 300000,
+	leaseUntil: STOP_DAY.startAt + 86400000 + 300000,
+	costLimit: 12,
+};
+const network = Object.freeze({
+	profile: "FIXED_COLLECTOR_V1",
+	run: candidate.run,
+	hash: digest(text(deployment)),
+	workerVersion,
+	configHash,
+	leaseUntil: deployment.leaseUntil,
+	costLimit: deployment.costLimit,
+	routeHash: digest("route"),
+	collectorHash: digest("collector"),
+	ipv4Hash: digest("exclusive IPv4"),
+	transportHash: digest("policy"),
+	exclusive: true,
+	fallback: false,
+	otherUsers: 0,
+	unitsPerMinute: 192,
+	otherUnitsPerMinute: 0,
+	capacityPerMinute: 1200,
+	validFrom: now,
+	validUntil: deployment.leaseUntil,
+	totalCost: 12,
+	skewMs: 1,
+});
 function fixture(
 	change = () => {},
-	verifier = createAutonomousReleaseAdmission(pins),
+	verifier = createAutonomousReleaseAdmission(pins, network),
 ) {
 	const { challenge } = verifier;
-	const { configHash, ...target } = candidate;
-	const manifest = {
-		...target,
-		workerVersion,
-		owner: "owner",
-		enabled: true,
-		watchUntil: now + 300000,
-		leaseUntil: STOP_DAY.startAt + 86400000 + 300000,
-		costLimit: 12,
-	};
-	manifest.hash = digest(text(manifest));
+	const manifest = { ...deployment, hash: digest(text(deployment)) };
 	const claims = {
 		ARTIFACT: {
 			workerVersion,
@@ -122,7 +145,9 @@ function fixture(
 				challenge,
 				workerVersion,
 				origin: "PRIVATE_VERIFIED",
-				evidence: Buffer.from(`fixture ${gate}`).toString("base64"),
+				evidence: Buffer.from(
+					gate === "BUDGET" ? text(network) : `fixture ${gate}`,
+				).toString("base64"),
 			}),
 		);
 		return { ...r, digest: digest(proofs[gate]) };
@@ -203,13 +228,19 @@ it("V1: the private diagnostic reads the version from the dormant actor, not the
 	const clock = vi.spyOn(Date, "now").mockReturnValue(now);
 	try {
 		const report = diagnose((actor) => {
-			const port = inspectAutonomousRelease(actor, qualification, pins);
+			const port = inspectAutonomousRelease(
+				actor,
+				qualification,
+				pins,
+				network,
+			);
 			const { input } = fixture(undefined, port);
 			expect(
 				port.inspect({
 					...input,
 					workerVersion: "from-packet",
 					candidate: null,
+					observed: null,
 				}),
 			).toEqual({ status: "dormant", code: "VERIFIED", missing: [] });
 			return port.inspect(input);
@@ -239,7 +270,163 @@ it("V1: one challenge, canonical signatures and external attachments give only a
 	expect(Object.isFrozen(proof.justifications)).toBe(true);
 	expect(Object.isFrozen(proof.evidence.receipts[0])).toBe(true);
 	expect(Object.keys(verifier).sort()).toEqual(["challenge", "inspect"]);
-	expect(JSON.stringify(proof)).not.toContain("fixture");
+	const serialized = JSON.stringify(proof);
+	for (const privateValue of [
+		"fixture",
+		network.profile,
+		network.routeHash,
+		network.ipv4Hash,
+		network.collectorHash,
+		network.transportHash,
+		JSON.parse(input.proofs.BUDGET).evidence,
+		"allocation",
+	])
+		expect(serialized).not.toContain(privateValue);
+});
+
+// Change the private bytes *before* all ten signatures and recompute the receipt.
+// A semantic rejection must still authenticate the dossier and consume its nonce.
+function signedBudget(inner, observed = network) {
+	return fixture(
+		(dossier, proofs) => {
+			const envelope = JSON.parse(proofs.BUDGET);
+			envelope.evidence = Buffer.from(inner).toString("base64");
+			proofs.BUDGET = Buffer.from(text(envelope));
+			dossier.receipts.find((r) => r.gate === "BUDGET").digest = digest(
+				proofs.BUDGET,
+			);
+		},
+		createAutonomousReleaseAdmission(pins, observed),
+	);
+}
+function missingBudget({ input, verifier }) {
+	const proof = verifier.inspect({
+		...input,
+		observed: network,
+		verified: true,
+	});
+	expect(proof?.verdict).toBe("READY");
+	expect(diagnose(proof)).toMatchObject({
+		status: "dormant",
+		code: "BLOCKED",
+		missing: ["BUDGET"],
+	});
+	expect(verifier.inspect(input)).toBeNull();
+}
+it("V1: a signed opaque, malformed, oversized or noncanonical report loses only BUDGET", () => {
+	const canonical = text(network);
+	for (const report of [
+		"fixture BUDGET",
+		Buffer.from([0xff, 0x80]),
+		"null",
+		"{}",
+		JSON.stringify(network),
+		`${canonical} `,
+		`{"exclusive":false,${canonical.slice(1)}`,
+		canonical.replace('"skewMs":1', '"skewMs":1.0'),
+		text({ ...network, verified: true }),
+		text({ ...network, ipv4: "192.0.2.1" }),
+		canonical.padEnd(4097),
+		text({ ...network, padding: "x".repeat(8192) }),
+	])
+		missingBudget(signedBudget(report));
+});
+it("V1: a substituted route, IPv4, collector or policy cannot stand in for the operator's pin", () => {
+	for (const key of [
+		"routeHash",
+		"ipv4Hash",
+		"collectorHash",
+		"transportHash",
+	]) {
+		const swapped = { ...network, [key]: digest("other") };
+		missingBudget(signedBudget(text(swapped)));
+		missingBudget(signedBudget(text(network), swapped));
+	}
+});
+it("V1: even matching reports cannot change the authenticated target, timing, quota or cost", () => {
+	for (const change of [
+		{ run: "PAPER-C-20270131-v2" },
+		{ hash: digest("other") },
+		{ workerVersion: "75d62468-5485-4db8-8ed6-7f57d854c121" },
+		{ configHash: digest("other") },
+		{ leaseUntil: network.leaseUntil - 1 },
+		{ costLimit: 13 },
+		{ validFrom: now + 1 },
+		{ validUntil: network.leaseUntil - 1 },
+		{ skewMs: 501 },
+		{ exclusive: false },
+		{ fallback: true },
+		{ otherUsers: 1 },
+		{ unitsPerMinute: 191 },
+		{ capacityPerMinute: 1201 },
+		{ otherUnitsPerMinute: 1 },
+		{ totalCost: 12.01 },
+	]) {
+		const forged = { ...network, ...change };
+		missingBudget(signedBudget(text(forged), forged));
+	}
+});
+it("V1: observations are pinned once in the private port and cannot be supplied by a packet", () => {
+	const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+	try {
+		for (const observed of [
+			undefined,
+			{ ...network, otherUsers: 1 },
+			{ ...network },
+		]) {
+			const valid = observed?.otherUsers === 0;
+			const report = diagnose((actor) => {
+				const port = inspectAutonomousRelease(
+					actor,
+					qualification,
+					pins,
+					observed,
+				);
+				if (observed) observed.otherUsers = valid ? 1 : 0;
+				const { input } = fixture(undefined, port);
+				return port.inspect({ ...input, observed: network, verified: true });
+			});
+			expect(report).toEqual({
+				status: "dormant",
+				code: valid ? "VERIFIED" : "BLOCKED",
+				missing: valid ? [] : ["BUDGET"],
+			});
+		}
+	} finally {
+		clock.mockRestore();
+	}
+});
+it("V1: the observation must be plain, own, enumerable data, without executing getters", () => {
+	const get = vi.fn(() => network.routeHash);
+	for (const observed of [
+		null,
+		{ ...network, verified: true },
+		{ ...network, [Symbol()]: true },
+		Object.defineProperty({ ...network }, "hidden", { value: true }),
+		Object.defineProperty({ ...network }, "routeHash", { get }),
+		Object.assign(Object.create({ forged: true }), network),
+		new Proxy(network, {}),
+	])
+		missingBudget(
+			fixture(undefined, createAutonomousReleaseAdmission(pins, observed)),
+		);
+	expect(get).not.toHaveBeenCalled();
+});
+it("V1: replacing BUDGET and rehashing its receipt after signing invalidates the dossier", () => {
+	const { verifier, input } = fixture();
+	const dossier = JSON.parse(input.command);
+	const envelope = JSON.parse(input.proofs.BUDGET);
+	envelope.evidence = Buffer.from("fixture BUDGET").toString("base64");
+	const forged = Buffer.from(text(envelope));
+	dossier.receipts.find((r) => r.gate === "BUDGET").digest = digest(forged);
+	expect(
+		verifier.inspect({
+			...input,
+			command: text(dossier),
+			proofs: { ...input.proofs, BUDGET: forged },
+		}),
+	).toBeNull();
+	expect(diagnose(verifier.inspect(input)).code).toBe("VERIFIED");
 });
 it.each(autonomousGates)(
 	"V1: missing or mismatched %s proof stays blocked even with all ten signatures",

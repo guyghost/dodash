@@ -14,14 +14,19 @@ import {
 } from "./paper-stop-autonomous-release-proof.mjs";
 
 // Reserved for the private verifier after an observed deployment. The trusted
-// caller supplies the pinned roles once; the signed packet cannot override the
-// release identity, clock or qualification. No ARM API, even after verification.
-export function inspectAutonomousRelease(actor, qualification, trust) {
+// caller supplies roles and independent network observations once. The packet
+// cannot override these, the release identity, clock or qualification. No ARM API.
+export function inspectAutonomousRelease(
+	actor,
+	qualification,
+	trust,
+	observed,
+) {
 	const current = () => actor.getSnapshot().context.control;
 	const { generation, workerVersion, candidate, status } = current();
 	if (status !== "dormant" || !isAutonomousReleaseProof(qualification))
 		throw Error("INVALID_CONFIG");
-	const verifier = createAutonomousReleaseAdmission(trust);
+	const verifier = createAutonomousReleaseAdmission(trust, observed);
 	return Object.freeze({
 		challenge: verifier.challenge,
 		inspect({ command, signatures, proofs } = {}) {
