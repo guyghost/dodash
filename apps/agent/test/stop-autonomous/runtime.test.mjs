@@ -1,4 +1,5 @@
 import { setImmediate as yieldTurn } from "node:timers/promises";
+import { isDeepStrictEqual as same } from "node:util";
 import { STOP_DAY } from "@dodash/models";
 import { expect, it, onTestFinished } from "vitest";
 import { createAutonomousEngine } from "../../scripts/paper-stop-autonomous-engine.mjs";
@@ -11,6 +12,8 @@ import {
 import { rehearsal } from "./fixture.mjs";
 import { createAutonomousJournal } from "./journal.mjs";
 import { createJournalStorage } from "./journal-node.mjs";
+import { createNetworkCollector } from "./network-collector.mjs";
+import { syntheticNetwork } from "./network-fixture.mjs";
 import { createAutonomousRuntime } from "./runtime.mjs";
 
 const start = STOP_DAY.startAt;
@@ -29,24 +32,48 @@ function store() {
 	onTestFinished(() => storage.close());
 	return storage;
 }
-it("V2/V3: keeps six L2 slots live through a delayed candle and sells during C13 before publication and cold replay", async () => {
-	const storage = store();
-	const native = createAutonomousEngine();
-	onTestFinished(() => native.close());
-	const candle = Promise.withResolvers(),
-		calculation = Promise.withResolvers();
-	const engine = {
-		...native,
-		async candidate(batch) {
-			const step = await native.candidate(batch);
-			if (step.book.revision === 13) await calculation.promise;
-			return step;
+function privateMarket(requestFor, options = {}) {
+	const { db } = store();
+	return {
+		createCollector(now, state) {
+			return createNetworkCollector({
+				...syntheticNetwork(),
+				db,
+				now,
+				collectorNow: now,
+				checkOwner(attempt) {
+					const s = state();
+					return (
+						s.simulated &&
+						s.owner === "sim-owner" &&
+						s.watchUntil > now() &&
+						s.inFlight.some((a) => same(a, attempt))
+					);
+				},
+				request: requestFor(now, state),
+				...options,
+			});
 		},
 	};
-	const { journal, runtime, advance } = await rehearsal(
-		storage,
-		engine,
-		(now, state) => {
+}
+it.each(["direct", "collector"])(
+	"V2/V3: %s keeps six L2 slots live through a delayed candle and sells during C13 before publication and cold replay",
+	async (path) => {
+		const storage = store();
+		const native = createAutonomousEngine();
+		onTestFinished(() => native.close());
+		const candle = Promise.withResolvers(),
+			calculation = Promise.withResolvers();
+		const engine = {
+			...native,
+			async candidate(batch) {
+				const step = await native.candidate(batch);
+				if (step.book.revision === 13) await calculation.promise;
+				return step;
+			},
+		};
+		const calls = [];
+		const source = (now, state) => {
 			const market = autonomousRequest(
 				start,
 				now,
@@ -55,6 +82,7 @@ it("V2/V3: keeps six L2 slots live through a delayed candle and sells during C13
 			);
 			return async (url, init) => {
 				const q = JSON.parse(init.body);
+				calls.push({ type: q.type, at: now() });
 				const result = await market(url, init);
 				if (
 					q.type === "candleSnapshot" &&
@@ -64,59 +92,89 @@ it("V2/V3: keeps six L2 slots live through a delayed candle and sells during C13
 					await candle.promise;
 				return result;
 			};
-		},
-	);
-	for (let n = 1; n <= 12; n++) {
-		await advance(wake(n));
-		await runtime.tick();
-		await runtime.drain();
-		expect(journal.head().state).toMatchObject({
-			revision: n,
-			code: "PUBLISHED",
-		});
-	}
-	expect(journal.head().state.positions["SOL-USD"]).not.toBeNull();
-	while (journal.head().state.nextAt < wake(13)) {
-		const slot = journal.head().state.nextAt;
-		expect(slot).not.toBeNull();
-		await advance(slot);
-		await runtime.tick();
-		await runtime.drain();
-	}
-	for (let i = 0; i <= 6; i++) {
-		await advance(wake(13) + i * 5000);
-		await runtime.tick();
-		await until(
-			journal,
-			(s) => s.inFlight.length === 1 && s.inFlight[0].family === "CANDLE",
+		};
+		const { journal, runtime, advance, ports } = await rehearsal(
+			storage,
+			engine,
+			path === "collector" ? privateMarket(source) : source,
 		);
-	}
-	candle.resolve();
-	await until(journal, (s) => s.status === "computing");
-	await advance(wake(13) + 35000);
-	await runtime.tick();
-	await until(journal, (s) => s.summary.sales === 1);
-	calculation.resolve();
-	await runtime.drain();
-	const { state, root, seq } = journal.head();
-	expect(state).toMatchObject({
-		revision: 13,
-		code: "PUBLISHED",
-		summary: { sales: 1, rejected: 1 },
-		positions: { "SOL-USD": null },
-	});
-	expect(await coldAutonomousReplay(journal)).toMatchObject({
-		seq,
-		head: root,
-		bookHash: state.bookHash,
-	});
-	await runtime.control.stop();
-	expect(journal.head().state).toMatchObject({
-		code: "STOP",
-		bookHash: state.bookHash,
-		summary: { sales: 1 },
-	});
-}, 120000);
+		for (let n = 1; n <= 12; n++) {
+			await advance(wake(n));
+			await runtime.tick();
+			await runtime.drain();
+			expect(journal.head().state).toMatchObject({
+				revision: n,
+				code: "PUBLISHED",
+			});
+		}
+		expect(journal.head().state.positions["SOL-USD"]).not.toBeNull();
+		while (journal.head().state.nextAt < wake(13)) {
+			const slot = journal.head().state.nextAt;
+			expect(slot).not.toBeNull();
+			await advance(slot);
+			await runtime.tick();
+			await runtime.drain();
+		}
+		for (let i = 0; i <= 6; i++) {
+			await advance(wake(13) + i * 5000);
+			await runtime.tick();
+			await until(
+				journal,
+				(s) => s.inFlight.length === 1 && s.inFlight[0].family === "CANDLE",
+			);
+		}
+		candle.resolve();
+		await until(journal, (s) => s.status === "computing");
+		await advance(wake(13) + 35000);
+		await runtime.tick();
+		await until(journal, (s) => s.summary.sales === 1);
+		calculation.resolve();
+		await runtime.drain();
+		const { state, root, seq } = journal.head();
+		expect(state).toMatchObject({
+			revision: 13,
+			code: "PUBLISHED",
+			summary: { sales: 1, rejected: 1 },
+			positions: { "SOL-USD": null },
+		});
+		expect(await coldAutonomousReplay(journal)).toMatchObject({
+			seq,
+			head: root,
+			bookHash: state.bookHash,
+		});
+		expect(calls.slice(0, 4)).toEqual(
+			Array(4).fill({ type: "candleSnapshot", at: wake(1) }),
+		);
+		const mixed = calls.filter((c) => c.at === wake(13)).map((c) => c.type);
+		expect(mixed[0]).toBe("l2Book");
+		expect(mixed.slice(-4)).toEqual(Array(4).fill("candleSnapshot"));
+		if (ports.collector) {
+			const debits = storage.db
+				.prepare("select body from aj_budget order by seq")
+				.all()
+				.map((row) => JSON.parse(row.body));
+			expect(
+				debits.every((d) => same(d.allocation, ports.collector.allocation)),
+			).toBe(true);
+			expect(ports.collector.inspect()).toEqual({
+				reserved: calls.length,
+				claimed: calls.length,
+				units: debits.reduce((n, d) => n + d.units, 0),
+				code: null,
+				stopped: false,
+			});
+			expect(state.simulated).toBe(true);
+		}
+		await runtime.control.stop();
+		if (ports.collector) expect(ports.collector.inspect().code).toBe("STOP");
+		expect(journal.head().state).toMatchObject({
+			code: "STOP",
+			bookHash: state.bookHash,
+			summary: { sales: 1 },
+		});
+	},
+	120000,
+);
 
 it("V3: safe owner transfer replays the book and old owner loses dispatch authority", async () => {
 	const storage = store();
@@ -221,3 +279,57 @@ it.each(["STOP", "RATE_LIMIT", "UNCERTAIN"])(
 		expect(await storage.getAlarm()).toBeNull();
 	},
 );
+
+it("V3: a lost collector receipt vetoes the owner, retains every debit and blocks a replacement route", async () => {
+	const storage = store();
+	const config = {
+		async link(command, accept) {
+			await accept(command);
+			throw Error("interrupted");
+		},
+	};
+	const engine = { close: async () => {} };
+	const { journal, runtime, advance, ports } = await rehearsal(
+		storage,
+		engine,
+		privateMarket((now) => autonomousRequest(start, now), config),
+	);
+	const alternate = {
+		...ports.allocation,
+		egress: "a".repeat(64),
+		actualEgress: "a".repeat(64),
+	};
+	expect(() =>
+		createAutonomousRuntime({
+			...ports,
+			allocation: alternate,
+			engine,
+			journal,
+		}),
+	).toThrow("BUDGET");
+	await advance(wake(1));
+	await runtime.tick();
+	await runtime.drain();
+	expect(journal.head().state).toMatchObject({
+		code: "UNCERTAIN",
+		owner: null,
+		revision: 0,
+		simulated: true,
+	});
+	expect(ports.collector.inspect()).toEqual({
+		reserved: 4,
+		claimed: 4,
+		units: 96,
+		stopped: true,
+		code: "UNCERTAIN",
+	});
+	expect(journal.history(wake(1) + 60499)).toHaveLength(4);
+	const reopen = (allocation) =>
+		createAutonomousJournal(storage, {
+			...ports,
+			allocation,
+			owner: "sim-next",
+		}).snapshot();
+	expect(reopen(ports.allocation).head).toEqual(journal.head());
+	expect(() => reopen(alternate)).toThrow("BUDGET");
+});

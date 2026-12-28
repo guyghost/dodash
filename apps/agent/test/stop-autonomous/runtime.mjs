@@ -25,6 +25,7 @@ export function createAutonomousRuntime({
 	now,
 	allocation,
 	request,
+	collector,
 	alert,
 	replay,
 	audit,
@@ -32,6 +33,7 @@ export function createAutonomousRuntime({
 	const plan = simulationPlan("DAY");
 	const first = journal.guard();
 	const { owner } = first;
+	check(same(allocation, journal.allocation), "BUDGET");
 	check(
 		first.state.simulated &&
 			first.state.hash === digest(plan) &&
@@ -81,7 +83,7 @@ export function createAutonomousRuntime({
 					? { type: code, now: at }
 					: { type: "HALT", code, now: at },
 			),
-		cancel: () => transport.close(),
+		cancel: (code) => transport.close(code),
 		destroy: () => Promise.all([engine.close(), audit?.close()]),
 	});
 	const supervisor = createReleaseWatch({
@@ -114,6 +116,7 @@ export function createAutonomousRuntime({
 		now,
 		allocation,
 		request,
+		collector,
 		history: journal.history(),
 		otherConnections: 2,
 		reserve(group) {

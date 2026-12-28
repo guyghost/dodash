@@ -97,7 +97,7 @@ export function createReleaseControl({
 				check(journal().stopped() === code);
 			}),
 			boundedRelease(4000, () => veto(code, now())),
-			boundedRelease(4000, () => cancel()),
+			boundedRelease(4000, () => cancel(code)),
 			boundedRelease(10000, () => destroy()),
 			boundedRelease(4000, clear),
 		]);

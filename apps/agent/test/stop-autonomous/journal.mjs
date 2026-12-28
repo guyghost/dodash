@@ -34,8 +34,9 @@ function sameHead(left, right) {
 }
 export function createAutonomousJournal(
 	storage,
-	{ owner, now = Date.now, allocation } = {},
+	{ owner, now = Date.now, allocation: supplied } = {},
 ) {
+	const allocation = supplied && Object.freeze({ ...supplied });
 	const db = journalSql(storage);
 	const read = () => readTip(db);
 	const head = () => read().head;
@@ -223,7 +224,7 @@ export function createAutonomousJournal(
 			}
 		}
 		sameHead(head, read().head);
-		inspectJournal(db, proof);
+		inspectJournal(db, proof, allocation);
 		return commit(
 			[
 				{
@@ -235,14 +236,14 @@ export function createAutonomousJournal(
 		);
 	}
 	function snapshot() {
-		return inspectJournal(db);
+		return inspectJournal(db, null, allocation);
 	}
 	// Rescan every row, debit and ACK after the offline verifier has returned.
 	// Never use a partial replay as permission to close a later revision.
 	async function verifyReplay(verify) {
 		const copy = snapshot();
 		const result = await verify(copy);
-		inspectJournal(db, copy);
+		inspectJournal(db, copy, allocation);
 		if (copy.head.state.status === "verifying") {
 			sameHead(copy.head, guard());
 			check(
@@ -279,6 +280,7 @@ export function createAutonomousJournal(
 		return rows;
 	}
 	return {
+		allocation,
 		head,
 		projection,
 		guard,

@@ -14,7 +14,12 @@ export async function rehearsal(storage, engine, market, alert, createAudit) {
 	let at = plan.startAt - 1;
 	const now = () => at;
 	const leaseUntil = plan.startAt + dayMs + 350000;
-	const allocation = {
+	const state = () => journal.head().state;
+	const collector =
+		typeof market === "function"
+			? undefined
+			: market.createCollector(now, state);
+	const allocation = collector?.allocation ?? {
 		egress: "sim-egress",
 		actualEgress: "sim-egress",
 		verified: true,
@@ -45,7 +50,8 @@ export async function rehearsal(storage, engine, market, alert, createAudit) {
 		now,
 		allocation,
 		alert: alert ?? (async ({ id }) => ({ id, ackAt: now() })),
-		request: market(now, () => journal.head().state),
+		request: collector ? undefined : market(now, state),
+		collector,
 	};
 	const runtime = createAutonomousRuntime({
 		...ports,

@@ -94,7 +94,7 @@ export function rowAt(db, seq) {
 }
 // In comparison mode stream one row at a time against the supplied proof;
 // never materialize two full snapshots on a cold hand-off.
-export function inspectJournal(db, compare = null) {
+export function inspectJournal(db, compare = null, allocation) {
 	const saved = readTip(db),
 		rows = [],
 		acks = [];
@@ -104,12 +104,9 @@ export function inspectJournal(db, compare = null) {
 	for (let seq = 1; seq <= saved.head.seq; seq++) {
 		const row = db.row(seq);
 		const savedDebit = db.one("SELECT body FROM aj_budget WHERE seq=?", seq);
-		const result = apply(
-			tip,
-			row.event,
-			row.payload,
-			savedDebit && JSON.parse(savedDebit.body).allocation,
-		);
+		const pinned = savedDebit && JSON.parse(savedDebit.body).allocation;
+		if (savedDebit) check(same(pinned, allocation), "BUDGET");
+		const result = apply(tip, row.event, row.payload, pinned);
 		if (result.debit) {
 			verifyDebit(db, result.debit);
 			budgets++;
