@@ -20,3 +20,7 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation 
 ## Revue de l’amendement du 2026-12-28 — P2.1z5
 
 Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine. La [revue du collecteur](paper-stop-autonomous-network.review.md) explicite le contrôle supplémentaire de `BUDGET`. Il restreint la production d’un justificatif par le vérificateur de publication, sans ajouter de droit au diagnostic, de rôle de confiance dans le paquet ni d’effet réseau. Vérifier en particulier le refus d’une pièce opaque signée et d’une observation fournie avec la commande, y compris si les cinq autres pièces concordent.
+
+## Revue de l’amendement du 2026-12-28 — P2.1z7
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**. La [revue du profil partagé](paper-stop-autonomous-shared.review.md) impose une preuve positive distincte et une observation indépendante. Tester les substitutions dans les deux sens et les preuves hybrides ; aucune inférence à partir d’un échec du profil fixe. La validation de la pièce signée ne remplace ni les autres pièces ni la permission d’exploitation.

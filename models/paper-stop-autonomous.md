@@ -44,3 +44,7 @@ Statut : normatif (2026-12-26), sous réserve de validation humaine. Implémenta
 3. `STOP`, perte du processus ou trou → `halted/STOP | UNCERTAIN | INCOMPLETE` ; divergence, mauvaise identité, échéance atteinte → `failed/MISMATCH | INVALID_JOURNAL | EXPIRED`. Veto propagé au propriétaire, arrêt des enfants, aucune écriture de réussite après veto. Terminaux stables, `RESET` hors session seulement. Aucun délai supplémentaire pour absorber un retard, aucune réinterprétation du résultat P2.1y.
 
 **V4** — différencier le rejeu anticipé et le rejeu froid, vérifier leur égalité en cas nominal et l’échec sur ancienne génération, préfixe réécrit, trou, tête non confirmée, vente omise, accusé perdu, échéance exacte, arrêt pendant le rejeu et résultat tardif. Rejouer le cas tronqué à `PUBLISH` : refus du verdict final malgré un portefeuille égal. Aucun nouvel essai distant ni essai mural autorisé par cette vérification.
+
+## Amendement 2026-12-28 — P2.1z7, budget interne sur IP partagée
+
+Pour le DAY paper uniquement, le [profil partagé](paper-stop-autonomous-shared.md) peut remplacer l’exigence de maîtrise du trafic tiers du point 5 par l’acceptation explicite et signée de son caractère inconnu. Ne jamais prétendre réserver de capacité externe. Les plafonds internes, la persistance, la fraîcheur, le veto, les autres preuves et l’accord de lancement restent obligatoires. Aucun repli depuis le profil fixe et aucune modification du continu. La sonde hors session ne peut ni produire une attestation ni déclencher `ARM`.

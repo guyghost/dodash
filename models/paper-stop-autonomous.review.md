@@ -16,3 +16,7 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** avec V1–V4, sous réserve 
 - Le [résultat distant](../docs/operations/paper-stop-market-clock-remote-2026-12-26.md) ne permet ni de localiser précisément le retard ni de qualifier la fermeture. Anticiper la vérification des préfixes réduit le travail restant après la dernière publication ; cela ne prouve pas que le CPU partagé tiendra la cadence. Mesurer la contention avant toute utilisation distante.
 - Le vérificateur ne décide pas d’une opération financière. Une divergence ou une perte bloque la session ; un accord ne peut pas autoriser à lui seul une transition de lancement. Les décisions du cœur exigent des preuves liées au même journal. Refaire le calcul à froid après arrêt reste obligatoire.
 - Le développement hors réseau peut avancer en parallèle de la qualification bloquée. Conserver les délais, la preuve de réception des accusés, le veto, la preuve durable d’arrêt et la condition distante `MATCH`. Ni les résultats partiels existants ni un futur succès local ne les remplacent.
+
+## Revue de l’amendement du 2026-12-28 — P2.1z7
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**. La [revue du profil partagé](paper-stop-autonomous-shared.review.md) accepte un risque d’interruption pour le DAY paper et non une suppression du budget interne, de la surveillance ou du veto. La sonde reste étrangère à l’économie et à `ARM`.

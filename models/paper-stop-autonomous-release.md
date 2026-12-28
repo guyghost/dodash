@@ -61,3 +61,7 @@ Réutiliser `resolvePaperStopAutonomousRelease` et son acteur sans nouvelle tran
 ## Amendement 2026-12-28 — P2.1z5, justification du budget réseau
 
 Proposition soumise à validation humaine, limitée à l’inspection privée et aux essais locaux du [collecteur](paper-stop-autonomous-network.md). Lors de `INSPECT`, la pièce `BUDGET` ne rejoint les justificatifs qu’après confrontation de son contenu signé à une observation de confiance indépendante du paquet. Une enveloppe valide mais opaque ne suffit plus : `dormant / BLOCKED`, `BUDGET` manquant. Les signatures, les autres pièces et la consommation du défi restent obligatoires ; pas d’émission de justificatif ni de transition `ARM`. V1 à V3 du collecteur complètent V1 et V2 de cette préparation. Les transports directs simulés et les déploiements ne changent pas.
+
+## Amendement 2026-12-28 — P2.1z7, sortie Worker partagée
+
+Pour `INSPECT` du DAY, autoriser aussi le contrat [CLOUDFLARE_SHARED_V1](paper-stop-autonomous-shared.md), uniquement sur concordance de la pièce signée et de l’observation indépendante de ce même profil. L’inconnue sur le trafic tiers est explicite et ne s’applique qu’à ce profil. Le contrôle fixe reste inchangé. Le journal et le transport appliquent le budget interne même si l’IP varie ; le résultat d’une sonde n’est pas une preuve de capacité. Ni nouvelle voie d’armement ni autorisation de déploiement implicite.
