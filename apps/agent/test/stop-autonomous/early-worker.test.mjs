@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { earlyOwner } from "./early-worker.mjs";
-import { assertEarlyRehearsal, localEarly } from "./early-workerd.mjs";
+import {
+	assertEarlyRehearsal,
+	localEarly,
+	observeEarlyStop,
+} from "./early-workerd.mjs";
 import { createJournalStorage } from "./journal-node.mjs";
 
 const probe = Date.UTC(2026, 11, 29, 1, 7);
@@ -22,6 +26,32 @@ it("V3: count both pre-transfer C1 lanes, three full replays and empty STOP prob
 		{ stopped: false },
 	])
 		expect(() => assertEarlyRehearsal({ ...result, ...patch })).toThrow();
+});
+it("V3: a failed STOP cannot restart, extend the deadline or use stale owner data", async () => {
+	const inspect = vi.fn(async () => ({
+		status: "FAILED",
+		alive: false,
+		stop: true,
+	}));
+	const stats = vi.fn(async () => ({
+		steps: 288,
+		phase: "STOPPED",
+		alarm: null,
+	}));
+	const observe = vi.fn(async () => failed);
+	const read = (steps, ms) =>
+		observeEarlyStop({ inspect }, { stats, observe }, steps, Date.now() + ms);
+	await expect(read(287, 1000)).rejects.toThrow();
+	await expect(read(288, 0)).rejects.toThrow("EXPIRED");
+	expect(inspect).not.toHaveBeenCalled();
+	await expect(read(288, 150)).rejects.toThrow("EXPIRED");
+	expect(stats).not.toHaveBeenCalled();
+	inspect.mockResolvedValue({ status: "STOPPED", alive: false, stop: false });
+	stats.mockResolvedValueOnce({ steps: 288, phase: "STOPPED", alarm: 42 });
+	await expect(read(288, 1000)).rejects.toThrow();
+	expect(observe).not.toHaveBeenCalled();
+	await expect(read(288, 1000)).rejects.toThrow();
+	expect(observe).toHaveBeenCalledOnce();
 });
 function fixture(open) {
 	const storage = createJournalStorage();

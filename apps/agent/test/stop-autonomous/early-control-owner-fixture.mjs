@@ -35,8 +35,10 @@ export class EarlyService extends WorkerEntrypoint {
 		}
 		return { id, ackAt: at };
 	}
-	stop() {
+	async stop() {
 		stops++;
+		if (this.env.MODE === "SLOW_STOP")
+			await new Promise((resolve) => setTimeout(resolve, 750));
 		return confirmed(this.env.MODE === "STOP_LOST" ? "FAILED" : "STOPPED");
 	}
 	stats() {

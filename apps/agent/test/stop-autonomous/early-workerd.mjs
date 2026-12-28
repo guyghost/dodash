@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
+import { boundedRelease, withinRelease } from "./control-limit.mjs";
 import { earlyBundle } from "./early-bundle.mjs";
 import { earlyLinux } from "./early-linux.mjs";
 import { earlyControlBundle } from "./early-stage.mjs";
@@ -78,7 +79,9 @@ export async function localEarly(path, service, run) {
 					).status,
 					403,
 				);
-		return await run({ worker, stub, tick, mf });
+		const controls = await mf.getDurableObjectNamespace("CONTROL", "control");
+		const control = controls.get(controls.idFromName("P2.1z10-v1-control"));
+		return await run({ worker, stub, control, tick, mf });
 	} finally {
 		await mf.dispose();
 		assert.equal(outbound, 0);
@@ -94,6 +97,42 @@ export function assertEarlyRehearsal({ starts, requests, stopped }) {
 	const fullPrefix = 288 * callsPerPublication + 6;
 	assert.equal(requests, beforeTransfer + 3 * fullPrefix);
 }
+// STOPPING is deliberately projected as FAILED while the control waits for
+// destruction. Only at the last step, let the existing STOP finish. Read the
+// DO directly: unlike the service RPC it cannot dispatch an emergency STOP.
+export async function observeEarlyStop(control, stub, steps, deadline) {
+	assert.equal(steps, 288);
+	return boundedRelease(
+		Math.min(16000, deadline - Date.now()),
+		async (signal) => {
+			while (withinRelease(signal) && Date.now() < deadline) {
+				const { status, alive, stop } = await control.inspect();
+				if (!withinRelease(signal) || Date.now() >= deadline) break;
+				if (status === "FAILED" && alive === false && stop === true) {
+					await delay(100, undefined, { signal });
+					continue;
+				}
+				assert.deepEqual(
+					{ status, alive, stop },
+					{
+						status: "STOPPED",
+						alive: false,
+						stop: false,
+					},
+				);
+				const { steps, phase, alarm } = await stub.stats();
+				const stats = { steps, phase, alarm };
+				assert.deepEqual(stats, { steps: 288, phase: "STOPPED", alarm: null });
+				const closed = await stub.observe();
+				assert.equal(closed.status, "STOPPED");
+				assert.equal(closed.confirmed, true);
+				if (!withinRelease(signal) || Date.now() >= deadline) break;
+				return stats;
+			}
+			throw Error("EXPIRED");
+		},
+	);
+}
 export async function rehearseEarly(
 	path,
 	box = earlyLinux(image),
@@ -105,7 +144,7 @@ export async function rehearseEarly(
 		return await localEarly(
 			path,
 			box.service,
-			async ({ worker, stub, tick }) => {
+			async ({ worker, stub, control, tick }) => {
 				await tick();
 				await tick();
 				let last = -1;
@@ -124,28 +163,17 @@ export async function rehearseEarly(
 						last = stats.steps;
 					}
 					if (state.status !== "RUNNING") {
-						assert.deepEqual(state, {
-							status: "STOPPED",
-							alive: false,
-							stop: false,
-						});
-						assert.deepEqual(stats, {
-							steps: 288,
-							phase: "STOPPED",
-							alarm: null,
-						});
-						const closed = await stub.observe();
-						assert.deepEqual(
-							{ status: closed.status, confirmed: closed.confirmed },
-							{
-								status: "STOPPED",
-								confirmed: true,
-							},
+						assert.ok(state.status === "STOPPED" || state.status === "FAILED");
+						const closed = await observeEarlyStop(
+							control,
+							stub,
+							steps,
+							start + 1800000,
 						);
 						const summary = box.summary();
 						assertEarlyRehearsal(summary);
 						return {
-							...stats,
+							...closed,
 							...summary,
 							ms: Date.now() - start,
 							environment: "OFFLINE",

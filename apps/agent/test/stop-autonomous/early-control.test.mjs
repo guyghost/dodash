@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { earlyControl } from "./early-control-worker.mjs";
+import { observeEarlyStop } from "./early-workerd.mjs";
 import { workerBytes } from "./workerd.mjs";
 
 const { Miniflare, convertV4MiniflareOptions } = createRequire(
@@ -98,6 +99,32 @@ it.each([false, true])(
 		});
 	},
 );
+it("V3: workerd stays alive during delayed STOP; only fresh closure counts", async () => {
+	await local("SLOW_STOP", async ({ tick, control, worker }) => {
+		await tick();
+		const pending = control.wake(1000);
+		await expect.poll(async () => (await control.stats()).stops).toBe(1);
+		expect(await worker.inspect()).toEqual(failure);
+		const stats = { steps: 288, phase: "STOPPED", alarm: null };
+		const owner = {
+			stats: async () => {
+				expect((await worker.inspect()).status).toBe("STOPPED");
+				return stats;
+			},
+			observe: async () => ({ status: "STOPPED", confirmed: true }),
+		};
+		expect(
+			await observeEarlyStop(control, owner, 288, Date.now() + 3000),
+		).toEqual(stats);
+		expect((await pending).status).toBe("STOPPED");
+		expect(await control.stats()).toEqual({
+			launches: 1,
+			pulses: 1,
+			stops: 1,
+			alarm: null,
+		});
+	});
+});
 it("V3: STOP before the launch minute is durable and blocks the next trigger", async () => {
 	await local("VETO", async ({ tick, worker, control }) => {
 		expect(await worker.stop()).toEqual(failure);

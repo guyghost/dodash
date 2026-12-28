@@ -27,6 +27,7 @@ export function earlyLinux(
 	assert.ok(!emulated || process.arch === "arm64");
 	assert.match(image, /^sha256:[a-f0-9]{64}$/);
 	let container,
+		removal,
 		processHandle,
 		serial = 0,
 		starts = 0,
@@ -50,6 +51,7 @@ export function earlyLinux(
 			image,
 		);
 		assert.match(container, /^[a-f0-9]{64}$/);
+		removal = undefined;
 		starts++;
 		const child = spawn(
 			"docker",
@@ -65,39 +67,52 @@ export function earlyLinux(
 			{ stdio: ["pipe", "pipe", "ignore"] },
 		);
 		processHandle = child;
-		function lost() {
-			if (child !== processHandle) return;
-			for (const waiter of pending.values()) waiter.reject(Error("UNCERTAIN"));
-			pending.clear();
-		}
+		const lost = () => disconnect(child);
 		child.on("error", lost);
 		child.stdin.on("error", lost);
 		child.on("close", lost);
 		createInterface({ input: child.stdout }).on("line", (line) => {
-			const [id, status, body] = JSON.parse(line);
-			const waiter = pending.get(id);
-			if (!waiter) return;
-			pending.delete(id);
-			if (!status) waiter.reject(Error("UNCERTAIN"));
-			else
-				waiter.resolve(
-					new Response(body || null, {
-						status,
-						headers: { "content-type": "application/json" },
-					}),
-				);
+			// Docker can write a diagnostic instead of JSON if STOP races exec.
+			if (child !== processHandle) return;
+			try {
+				const [id, status, body] = JSON.parse(line);
+				const waiter = pending.get(id);
+				if (!waiter) return;
+				if (!status) waiter.reject(Error("UNCERTAIN"));
+				else
+					waiter.resolve(
+						new Response(body || null, {
+							status,
+							headers: { "content-type": "application/json" },
+						}),
+					);
+				pending.delete(id);
+			} catch {
+				lost();
+			}
 		});
 	}
-	async function destroy() {
-		if (!container) return;
-		processHandle?.stdin.end();
-		const id = container;
+	function disconnect(child) {
+		if (!child || child !== processHandle) return;
+		processHandle = undefined;
+		for (const waiter of pending.values()) waiter.reject(Error("UNCERTAIN"));
+		pending.clear();
+		child.stdin.end();
+	}
+	async function remove(id) {
+		disconnect(processHandle);
 		assert.equal(await docker("rm", "-f", id), id);
 		container = undefined;
 	}
+	function destroy() {
+		// The service STOP and the harness finally can overlap. Keep even a
+		// rejected removal until a new container is positively identified.
+		if (container) removal ??= remove(container);
+		return removal ?? Promise.resolve();
+	}
 	async function request(url, { body, method }) {
 		assert.equal(url, earlyEndpoint);
-		assert.ok(container && ["GET", "POST"].includes(method));
+		assert.ok(container && processHandle && ["GET", "POST"].includes(method));
 		if (method === "POST") requests++;
 		const id = ++serial;
 		const waiter = Promise.withResolvers();
