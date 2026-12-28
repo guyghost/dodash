@@ -34,12 +34,21 @@ export default defineConfig(({ mode }) => {
 					worker: "dodash-paper-autonomous",
 					exportName: "EarlyService",
 				}),
+				MAILBOX: bindings.r2({ name: "dodash-paper-early-control" }),
+				SUPERVISOR: bindings.durableObject({
+					worker: name,
+					exportName: "EarlySupervisor",
+				}),
 				CONTROL: bindings.durableObject({
 					worker: name,
 					exportName: "EarlyControl",
 				}),
 			},
-			exports: { EarlyControl: exports.durableObject({ storage: "sqlite" }) },
+			exports: {
+				ControlService: exports.worker({}),
+				EarlySupervisor: exports.durableObject({ storage: "sqlite" }),
+				EarlyControl: exports.durableObject({ storage: "sqlite" }),
+			},
 		},
 	};
 });

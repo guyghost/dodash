@@ -1,10 +1,15 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
-import { earlyControl } from "./early-control-worker.mjs";
+import { earlySupervisor } from "./early-supervisor.mjs";
 
-const { EarlyControl, ControlService } = earlyControl(
+const { EarlyControl, EarlySupervisor, ControlService } = earlySupervisor(
 	DurableObject,
 	WorkerEntrypoint,
 	Date.now,
 );
 
-export { ControlService, ControlService as default, EarlyControl };
+export {
+	ControlService,
+	ControlService as default,
+	EarlyControl,
+	EarlySupervisor,
+};

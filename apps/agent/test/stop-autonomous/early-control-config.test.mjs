@@ -32,6 +32,12 @@ it.each([
 						worker: "dodash-paper-autonomous",
 						exportName: "EarlyService",
 					},
+					MAILBOX: { type: "r2", name: "dodash-paper-early-control" },
+					SUPERVISOR: {
+						type: "durable-object",
+						worker: name,
+						exportName: "EarlySupervisor",
+					},
 					CONTROL: {
 						type: "durable-object",
 						worker: name,
@@ -39,6 +45,8 @@ it.each([
 					},
 				},
 				exports: {
+					ControlService: { type: "worker" },
+					EarlySupervisor: { type: "durable-object", storage: "sqlite" },
 					EarlyControl: { type: "durable-object", storage: "sqlite" },
 				},
 			},
