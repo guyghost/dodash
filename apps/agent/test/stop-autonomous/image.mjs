@@ -17,7 +17,7 @@ const pool = "paper-stop-autonomous-engine-tau";
 // time. Keep Tau as its own entry: new Worker(import.meta.url) must execute
 // only the indicator thread, never the child IPC or HTTP main module.
 function setup(b) {
-	// The qualification controller belongs to the Worker, never the child.
+	// Qualification and network controls belong outside the native child.
 	// The barrel is also loaded via require(), where tree shaking alone cannot
 	// remove the XState initializer. Keep the pinned native graph unchanged.
 	b.onLoad({ filter: /\/models\/dist\/index\.js$/ }, async ({ path }) => {
@@ -25,7 +25,7 @@ function setup(b) {
 		const source = await readFile(path, "utf8");
 		return {
 			contents: source.replace(
-				/^export \* from "\.\/paper-stop-autonomous-qualification(?:\.machine)?\.js";$/gm,
+				/^export \* from "\.\/paper-stop-autonomous-(?:qualification|network(?:-budget)?)(?:\.machine)?\.js";$/gm,
 				"",
 			),
 		};
