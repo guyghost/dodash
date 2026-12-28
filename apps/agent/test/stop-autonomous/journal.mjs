@@ -1,5 +1,6 @@
 import { isDeepStrictEqual as same } from "node:util";
 import { autonomousPolicy, snapshotAutonomousAllocation } from "@dodash/models";
+import { isSignedPolicy } from "#signed-journal";
 import {
 	check,
 	decode,
@@ -7,7 +8,7 @@ import {
 	veto as isVeto,
 	terminal,
 } from "../../scripts/paper-stop-autonomous-store-proof.mjs";
-import { transferWaitingSlice } from "./control.mjs";
+import { signedJournalFence, transferWaitingSlice } from "./control.mjs";
 import { tail, verifyDebit, verifyGroup } from "./journal-budget.mjs";
 import {
 	acknowledge,
@@ -32,26 +33,41 @@ function sameHead(left, right) {
 		"CONFLICT",
 	);
 }
-export function createAutonomousJournal(
+export function createAutonomousJournal(storage, options) {
+	return openEconomicJournal(storage, options);
+}
+// Internal shared mechanics. Only the private signed adapter has the validated
+// proof policy and owns its grant. Legacy options cannot select that policy.
+export function openEconomicJournal(
 	storage,
 	{ owner, now = Date.now, allocation: supplied } = {},
+	policy,
 ) {
+	check(policy === undefined || isSignedPolicy(policy), "INVALID_CONFIG");
 	const allocation = snapshotAutonomousAllocation(supplied);
 	const db = journalSql(storage);
-	const read = () => readTip(db);
+	const fence = policy && signedJournalFence(storage);
+	const read = () => {
+		const tip = readTip(db);
+		if (tip.head.seq)
+			check(tip.head.state.simulated === !policy, "INVALID_JOURNAL");
+		return tip;
+	};
 	const head = () => read().head;
 	function projection() {
 		const t = read();
 		return { head: t.head, confirmed: confirmed(t) };
 	}
 	// Observing an owner string (even on a confirmed head) is never a lease.
-	// Only this instance's successful SIMULATE or cold RECOVER can acquire it.
+	// Only a confirmed genesis or a verified cold RECOVER can acquire it.
 	let replayRoot = null,
+		wroteGenesis = false,
 		cursor = read(),
 		acquired = false;
 	function guard(expected = cursor.head) {
 		const current = read();
 		check(acquired, "CONFLICT");
+		fence?.active();
 		sameHead(cursor.head, current.head);
 		sameHead(expected, current.head);
 		check(
@@ -77,22 +93,54 @@ export function createAutonomousJournal(
 		{
 			independent = false,
 			recovery = false,
+			arming = false,
+			waiting,
 			group = null,
 			expected = null,
 		} = {},
 	) {
 		const records = [];
-		let publication;
+		const watching = input[0].event.type === "WATCH";
+		let publication, rebased;
+		let lastAt = input[0].event.now;
+		function active() {
+			if (!fence || independent) return;
+			fence.active();
+			if (arming || recovery || watching) {
+				const at = now();
+				check(Number.isSafeInteger(at) && at >= lastAt, "INVALID_TIME");
+				lastAt = at;
+				if (arming) {
+					fence.fresh();
+					policy.timely(at);
+				}
+				if (recovery) check(at < cursor.head.state.dueAt, "EXPIRED");
+				if (watching)
+					check(
+						at < cursor.head.state.watchUntil &&
+							at < cursor.head.state.leaseUntil,
+						"WATCH_LOST",
+					);
+				if (rebased) fence.waiting(tip.head, rebased);
+			}
+		}
 		let tip;
 		storage.transactionSync(() => {
 			const before = read();
 			const state = before.head.state;
+			active();
+			if (arming) {
+				check(before.head.seq === 0, "CONFLICT");
+				inspectJournal(db, null, allocation, policy.reduce);
+			}
 			if (expected) sameHead(expected, before.head);
 			check(!terminal(state), "CONFLICT");
 			if (!independent) {
 				sameHead(cursor.head, before.head);
 				if (recovery) check(owner && owner !== state.owner, "CONFLICT");
 				else if (before.head.seq) guard();
+				else if (policy)
+					check(arming && input[0].event.manifest.owner === owner, "CONFLICT");
 				else
 					check(
 						input[0].event.type === "SIMULATE" &&
@@ -103,7 +151,7 @@ export function createAutonomousJournal(
 			}
 			tip = before;
 			for (const { event, payload } of input) {
-				const result = apply(tip, event, payload, allocation);
+				const result = apply(tip, event, payload, allocation, policy?.reduce);
 				if (result.row.state.code === "PUBLISHED") publication = tip.head.state;
 				if (result.debit) {
 					const { seq, body, stamp } = result.debit;
@@ -115,62 +163,90 @@ export function createAutonomousJournal(
 				tip = result.tip;
 			}
 			if (group) verifyGroup(before, records, group, allocation, now());
-			if (recovery && tip.head.state.code === "RECOVERED")
+			if (fence && ["WATCH", "RECOVERED"].includes(tip.head.state.code))
+				rebased = fence.rebase(before.head, tip.head, waiting);
+			else if (recovery && tip.head.state.code === "RECOVERED")
 				transferWaitingSlice(storage, before.head, tip.head);
 			db.replace(before.head.seq ? before : null, tip);
 		});
+		if (arming) wroteGenesis = true;
 		// PUBLISH advances closeAt. Check the original deadline at both
 		// synchronization barriers, not the next revision's deadline.
-		function timely() {
-			if (!publication) return;
-			const at = now();
-			check(
-				at >= tip.head.state.lastAt &&
-					at < publication.closeAt + autonomousPolicy.publishMs &&
-					at < publication.watchUntil &&
-					at < publication.leaseUntil &&
-					(publication.nextAt === null ||
-						at < publication.nextAt ||
-						(at === publication.nextAt && at === tip.head.state.publishedAt)),
-				"UNCERTAIN",
-			);
-		}
-		await storage.sync();
-		verify(tip, records);
-		timely();
-		if (!terminal(tip.head.state)) {
-			const receipts = [];
-			storage.transactionSync(() => {
-				const before = tip;
-				verify(before, records);
-				for (const { row } of records) {
-					const ack = receipt(row);
-					tip = acknowledge(tip, row, ack);
-					db.write(
-						"INSERT INTO aj_ack VALUES(?,?,?,?)",
-						ack.seq,
-						ack.root,
-						ack.time,
-						tip.ackRoot,
-					);
-					receipts.push({ ack, seal: tip.ackRoot });
-				}
-				db.replace(before, tip);
-			});
+		try {
+			function timely() {
+				active();
+				if (!publication) return;
+				const at = now();
+				check(
+					at >= tip.head.state.lastAt &&
+						at < publication.closeAt + autonomousPolicy.publishMs &&
+						at < publication.watchUntil &&
+						at < publication.leaseUntil &&
+						(publication.nextAt === null ||
+							at < publication.nextAt ||
+							(at === publication.nextAt && at === tip.head.state.publishedAt)),
+					"UNCERTAIN",
+				);
+			}
 			await storage.sync();
+			if (waiting)
+				check((await storage.getAlarm()) === waiting.at, "UNCERTAIN");
 			verify(tip, records);
-			for (const entry of receipts)
-				check(same(readAck(db, entry.ack.seq), entry));
+			timely();
+			if (!terminal(tip.head.state)) {
+				const receipts = [];
+				storage.transactionSync(() => {
+					const before = tip;
+					verify(before, records);
+					for (const { row } of records) {
+						const ack = receipt(row);
+						tip = acknowledge(tip, row, ack);
+						db.write(
+							"INSERT INTO aj_ack VALUES(?,?,?,?)",
+							ack.seq,
+							ack.root,
+							ack.time,
+							tip.ackRoot,
+						);
+						receipts.push({ ack, seal: tip.ackRoot });
+					}
+					db.replace(before, tip);
+				});
+				await storage.sync();
+				if (waiting)
+					check((await storage.getAlarm()) === waiting.at, "UNCERTAIN");
+				verify(tip, records);
+				for (const entry of receipts)
+					check(same(readAck(db, entry.ack.seq), entry));
+			}
+			timely();
+			cursor = tip;
+			if (terminal(tip.head.state)) acquired = false;
+			else if (arming || recovery || input[0].event.type === "SIMULATE")
+				acquired = true;
+			return clone(tip.head);
+		} catch (error) {
+			if (fence && !independent) {
+				acquired = false;
+				// A lost second sync may already have written the ACK. Do not let a
+				// successor treat that ambiguous handoff as authority.
+				fence.veto("UNCERTAIN", lastAt);
+				await storage.sync();
+			}
+			throw error;
 		}
-		timely();
-		cursor = tip;
-		if (terminal(tip.head.state)) acquired = false;
-		else if (recovery || input[0].event.type === "SIMULATE") acquired = true;
-		return clone(tip.head);
+	}
+	async function arm(signal) {
+		const first = policy.begin();
+		check((await storage.getAlarm()) === null, "CONFLICT");
+		signal?.throwIfAborted();
+		check(!acquired && !head().seq, "CONFLICT");
+		return commit([clone(first)], { arming: true });
 	}
 	async function append(event, payload = null) {
 		check(
 			!reserving(event) &&
+				(!policy || event.type !== "SIMULATE") &&
 				!["RECOVER", "WATCH", "ARM", "RESET"].includes(event.type),
 		);
 		if (event.type === "RECONCILED") {
@@ -182,6 +258,11 @@ export function createAutonomousJournal(
 	async function veto(event) {
 		check(isVeto(event));
 		if (terminal(head().state)) return head();
+		if (fence && !head().seq) {
+			fence.veto(event.type === "STOP" ? "STOP" : "UNCERTAIN", event.now);
+			await storage.sync();
+			return head();
+		}
 		return commit([clone({ event, payload: null })], { independent: true });
 	}
 	function history(at = now()) {
@@ -209,12 +290,21 @@ export function createAutonomousJournal(
 		);
 	}
 	async function recover(at = now(), verify) {
+		policy?.assertVerifier(verify, "recover");
 		const proof = snapshot();
 		const { head } = proof;
 		check(
 			owner && owner !== head.owner && head.seq > 0 && !terminal(head.state),
 			"CONFLICT",
 		);
+		const waiting = fence?.waiting(head);
+		async function checkAlarm() {
+			if (!waiting) return;
+			check((await storage.getAlarm()) === waiting.at, "UNCERTAIN");
+			fence.waiting(head, waiting);
+			check(now() < head.state.dueAt, "EXPIRED");
+		}
+		if (waiting) await checkAlarm();
 		let verified = false;
 		if (proof.acks.length === head.seq && typeof verify === "function") {
 			try {
@@ -223,8 +313,9 @@ export function createAutonomousJournal(
 				/* No economic proof: halt, never transfer authority. */
 			}
 		}
+		if (waiting) await checkAlarm();
 		sameHead(head, read().head);
-		inspectJournal(db, proof, allocation);
+		inspectJournal(db, proof, allocation, policy?.reduce);
 		return commit(
 			[
 				{
@@ -232,18 +323,19 @@ export function createAutonomousJournal(
 					payload: null,
 				},
 			],
-			{ recovery: true, expected: head },
+			{ recovery: true, expected: head, waiting },
 		);
 	}
 	function snapshot() {
-		return inspectJournal(db, null, allocation);
+		return inspectJournal(db, null, allocation, policy?.reduce);
 	}
 	// Rescan every row, debit and ACK after the offline verifier has returned.
 	// Never use a partial replay as permission to close a later revision.
 	async function verifyReplay(verify) {
+		policy?.assertVerifier(verify, "verifyReplay");
 		const copy = snapshot();
 		const result = await verify(copy);
-		inspectJournal(db, copy, allocation);
+		inspectJournal(db, copy, allocation, policy?.reduce);
 		if (copy.head.state.status === "verifying") {
 			sameHead(copy.head, guard());
 			check(
@@ -280,6 +372,7 @@ export function createAutonomousJournal(
 		return rows;
 	}
 	return {
+		...(policy ? { arm, ownsGenesis: () => wroteGenesis } : {}),
 		allocation,
 		head,
 		projection,

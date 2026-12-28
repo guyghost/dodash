@@ -45,6 +45,51 @@ function ledger(storage) {
 	return { row, stopped, save, veto };
 }
 
+// The signed writer shares the control ledger, including a veto that may
+// precede economic genesis. No alarm or calculation is started by this port.
+export function signedJournalFence(storage) {
+	const db = ledger(storage);
+	function active() {
+		check(!db.stopped(), "STOP");
+	}
+	function waiting(head, expected) {
+		active();
+		const row = db.row();
+		check(
+			row?.phase === "WAITING" &&
+				Number.isSafeInteger(row.id) &&
+				row.id > 0 &&
+				Number.isSafeInteger(row.at) &&
+				row.at > 0 &&
+				row.at <= head.state.dueAt &&
+				row.owner === head.owner &&
+				row.root === head.root,
+		);
+		if (expected) check(row.id === expected.id && row.at === expected.at);
+		return row;
+	}
+	function fresh() {
+		active();
+		check(!db.row(), "CONFLICT");
+	}
+	function rebase(before, next, expected) {
+		active();
+		const recovery = next.state.code === "RECOVERED";
+		if (!recovery) {
+			check(next.state.code === "WATCH");
+			const row = db.row();
+			if (!row) return;
+			if (row.phase === "RUNNING") {
+				check(row.owner === before.owner && next.state.lastAt < row.at);
+				return;
+			}
+		}
+		const row = waiting(before, expected);
+		return db.save(row, row.id, row.phase, row.at, next);
+	}
+	return { active, fresh, waiting, rebase, veto: db.veto };
+}
+
 // Called inside the same transaction as a verified economic RECOVER. A
 // RUNNING slice, a veto, or a stale parent can never be inherited or retried.
 export function transferWaitingSlice(storage, previous, next) {

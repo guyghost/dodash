@@ -2,6 +2,12 @@
 	"name": "@dodash/stop-autonomous",
 	"private": true,
 	"type": "module",
+	"imports": {
+		"#signed-journal": {
+			"node": "./signed-journal.mjs",
+			"default": "./signed-disabled.mjs"
+		}
+	},
 	"devDependencies": {
 		"wrangler": "^4.173.1"
 	}

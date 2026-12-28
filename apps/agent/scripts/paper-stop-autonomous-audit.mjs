@@ -99,6 +99,9 @@ function init(row) {
 			row.manifest === digest(plan),
 		"INVALID_JOURNAL",
 	);
+	return economy();
+}
+function economy() {
 	return {
 		engine: createAutonomousEngine(),
 		head: genesis().root,
@@ -246,8 +249,50 @@ async function advance(ctx, { seq, head, event: e, state: s, payload: p }) {
 		complete: e.type === "FINISH",
 	};
 }
+// Keep the injected verifier's entry point simulation-only. A signed follower
+// binds the first row to its private reference before starting a fresh engine;
+// all subsequent native calculations use the same implementation.
 export async function replayStep(previous, row) {
-	const ctx = previous ?? init(row);
+	requireProof(!previous || previous.control.simulated, "INVALID_JOURNAL");
+	return replay(previous ?? init(row), row);
+}
+export function replaySignedStep(previous, row, binding) {
+	const { event, payload, seq, head, state } = row;
+	requireProof(
+		state.simulated === false &&
+			state.mode === "DAY" &&
+			state.hash === binding.event.manifest.hash &&
+			state.run === binding.event.manifest.run,
+		"INVALID_JOURNAL",
+	);
+	if (previous) {
+		requireProof(
+			previous.control.simulated === false && event.type !== "ARM",
+			"INVALID_JOURNAL",
+		);
+		return replay(previous, row);
+	}
+	requireProof(
+		seq === 1 &&
+			event.type === "ARM" &&
+			event.authenticated === true &&
+			state.code === "ARMED" &&
+			state.bookHash === emptyBook &&
+			same(event, binding.event) &&
+			same(payload, binding.payload) &&
+			digest([genesis().root, seq, binding.event, state, binding.payload]) ===
+				head,
+		"INVALID_JOURNAL",
+	);
+	return {
+		state: { ...economy(), seq, head, control: state },
+		head,
+		bookHash: emptyBook,
+		published: false,
+		complete: false,
+	};
+}
+async function replay(ctx, row) {
 	try {
 		return await advance(ctx, row);
 	} catch (error) {

@@ -28,10 +28,32 @@ export function genesis() {
 	return { seq: 0, root: digest(["P2.1z-v1", state]), owner: "", state };
 }
 export function nextHead(before, event, state, payload) {
+	return advanceHead(before, event, state, payload, null);
+}
+function advanceHead(before, event, state, payload, binding) {
 	check(!terminal(before.state) && Number.isSafeInteger(event.now));
-	// This offline adapter can never admit a live manifest or recycle a journal.
-	check(!["ARM", "RESET"].includes(event.type));
-	check(before.seq > 0 ? event.type !== "SIMULATE" : event.type === "SIMULATE");
+	check(event.type !== "RESET");
+	if (binding) {
+		check(event.type !== "SIMULATE" && state.simulated === false);
+		if (before.seq === 0) {
+			check(
+				event.type === "ARM" &&
+					state.code === "ARMED" &&
+					state.mode === "DAY" &&
+					same(event, binding.event) &&
+					same(payload, binding.payload) &&
+					digest([event, payload]) === digest([binding.event, binding.payload]),
+			);
+		} else check(before.state.simulated === false && event.type !== "ARM");
+	} else {
+		// A legacy adapter never accepts a signed genesis or its descendants.
+		check(event.type !== "ARM");
+		check(
+			before.seq > 0
+				? before.state.simulated === true && event.type !== "SIMULATE"
+				: event.type === "SIMULATE",
+		);
+	}
 	if (
 		Object.hasOwn(event, "owner") &&
 		!["SIMULATE", "RECOVER"].includes(event.type)
@@ -63,7 +85,7 @@ export function ledger(before, { seq, state }, event, payload) {
 	const attempts = [],
 		sales = [],
 		owners = [];
-	if (state.code === "SIMULATED" || state.code === "RECOVERED")
+	if (["ARMED", "SIMULATED", "RECOVERED"].includes(state.code))
 		owners.push([state.owner, seq]);
 	if (state.code === "RESERVED" || state.code === "RESERVED_L2") {
 		const family = event.type === "RESERVE" ? "CANDLE" : "L2";
@@ -99,6 +121,8 @@ export function ledger(before, { seq, state }, event, payload) {
 			event.fillHash,
 		]);
 	}
+	if (state.code === "ARMED")
+		return { attempts, sales, owners, challenges: [[payload.challenge, seq]] };
 	return { attempts, sales, owners };
 }
 export function confirm(tip, ack) {
@@ -126,6 +150,14 @@ export function initialTip() {
 	return { head, ackSeq: 0, ackRoot: head.root, time: 0 };
 }
 export function transition(tip, event, state, payload, grouped = false) {
+	return advance(tip, event, state, payload, grouped, null);
+}
+// Pure proof only: the signed owner authenticates and pins its own reference.
+export function signedDayTransition(binding, tip, event, state, payload) {
+	check(binding?.event?.type === "ARM");
+	return advance(tip, event, state, payload, true, binding);
+}
+function advance(tip, event, state, payload, grouped, binding) {
 	const { head, ackSeq, time } = tip;
 	if (!veto(event)) {
 		check(
@@ -140,7 +172,7 @@ export function transition(tip, event, state, payload, grouped = false) {
 		);
 		check(event.now >= time);
 	}
-	const next = nextHead(head, event, state, payload);
+	const next = advanceHead(head, event, state, payload, binding);
 	// The two economic verifiers must independently attest the exact same
 	// confirmed FINISH. A sealed intermediate checkpoint is not a verdict.
 	if (state.code === "COMPLETE") {
@@ -184,6 +216,9 @@ export function transition(tip, event, state, payload, grouped = false) {
 /** Validate an exported copy without a live connection. No authorization is
  * derived from an ACK-less row, including a valid but interrupted final row. */
 export function validateAutonomousSnapshot(snapshot) {
+	return validateEconomicHistory(snapshot, transition);
+}
+export function validateEconomicHistory(snapshot, reduce) {
 	try {
 		const { rows, head, acks, ackRoot } = snapshot;
 		check(
@@ -204,7 +239,8 @@ export function validateAutonomousSnapshot(snapshot) {
 							ackRoot: tip.ackRoot,
 						}),
 				);
-			const next = transition(tip, event, state, payload, true);
+			const next = reduce(tip, event, state, payload, true);
+			check(same(state, next.tip.head.state));
 			tip = next.tip;
 			check(
 				same(row, {
@@ -230,7 +266,8 @@ export function validateAutonomousSnapshot(snapshot) {
 			const ack = acks[tip.ackSeq];
 			if (ack) {
 				check(same(ack, { seq: row.seq, root: row.root, time: ack.time }));
-				tip = confirm(tip, ack);
+				// Preserve adapter-specific rolling debits when advancing the ACK chain.
+				tip = { ...tip, ...confirm(tip, ack) };
 			}
 		}
 		check(

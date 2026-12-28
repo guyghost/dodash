@@ -12,10 +12,10 @@ import { effects, verifyDebit } from "./journal-budget.mjs";
 // Keep the P2.1z economic chain and ACK domain byte-compatible. A journal
 // entry is not an ACK. Rebuild the attempt, owner and sale ledgers from model
 // transitions, including reservations that were never answered.
-export function apply(tip, event, payload, allocation) {
+export function apply(tip, event, payload, allocation, reduce = transition) {
 	check(event.type !== "SIMULATE" || event.mode === "DAY");
 	const state = resolvePaperStopAutonomous(tip.head.state, event);
-	const result = transition(tip, event, state, payload, true);
+	const result = reduce(tip, event, state, payload, true);
 	const { seq, root } = result.tip.head;
 	const row = { seq, root, event, state, payload };
 	const { history, budgetRoot, debit } = effects(tip, row, allocation);
@@ -94,7 +94,12 @@ export function rowAt(db, seq) {
 }
 // In comparison mode stream one row at a time against the supplied proof;
 // never materialize two full snapshots on a cold hand-off.
-export function inspectJournal(db, compare = null, allocation) {
+export function inspectJournal(
+	db,
+	compare = null,
+	allocation,
+	reduce = transition,
+) {
 	const saved = readTip(db),
 		rows = [],
 		acks = [];
@@ -106,7 +111,7 @@ export function inspectJournal(db, compare = null, allocation) {
 		const savedDebit = db.one("SELECT body FROM aj_budget WHERE seq=?", seq);
 		const pinned = savedDebit && JSON.parse(savedDebit.body).allocation;
 		if (savedDebit) check(same(pinned, allocation), "BUDGET");
-		const result = apply(tip, row.event, row.payload, pinned);
+		const result = apply(tip, row.event, row.payload, pinned, reduce);
 		if (result.debit) {
 			verifyDebit(db, result.debit);
 			budgets++;
