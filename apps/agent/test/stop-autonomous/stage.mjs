@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { hash } from "node:crypto";
-import { copyFile, mkdir, readFile, symlink } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, symlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { autonomousPolicy, STOP_DAY } from "@dodash/models";
@@ -56,7 +56,9 @@ export async function compileAutonomousProfile(cwd, mode, reference, probeAt) {
 				HOME: cwd,
 				CI: "1",
 				WRANGLER_SEND_METRICS: "false",
-				PAPER_AUTONOMOUS_IMAGE: reference,
+				...(mode === "early-control"
+					? {}
+					: { PAPER_AUTONOMOUS_IMAGE: reference }),
 				...(probeAt === undefined
 					? {}
 					: { PAPER_AUTONOMOUS_PROBE_AT: String(probeAt) }),
@@ -68,7 +70,19 @@ export async function compileAutonomousProfile(cwd, mode, reference, probeAt) {
 	const get = async (path) =>
 		JSON.parse(await readFile(join(out, path), "utf8"));
 	const worker = await get("workers/default/worker.config.json");
-	const container = await get(`containers/${name}/container.config.json`);
+	let container = null;
+	if (mode === "early-control") {
+		// Inspect the output tree, not just the binding: a second, unbound
+		// container declaration would still be a deployment effect.
+		const entry = (await readdir(out, { withFileTypes: true })).find(
+			(e) => e.name === "containers",
+		);
+		if (
+			entry &&
+			(!entry.isDirectory() || (await readdir(join(out, entry.name))).length)
+		)
+			throw Error("UNEXPECTED_CONTAINER");
+	} else container = await get(`containers/${name}/container.config.json`);
 	const mainModule = `${mode}.js`;
 	const code = await readFile(
 		join(out, "workers/default/bundle", mainModule),

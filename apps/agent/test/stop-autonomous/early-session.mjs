@@ -199,7 +199,7 @@ export function createEarlySession({
 		}
 		fence.active();
 	}
-	function attach(replay) {
+	function attachRuntime(replay) {
 		const group = engines;
 		const follower = createEarlyAudit({
 			journal,
@@ -211,7 +211,7 @@ export function createEarlySession({
 			},
 		});
 		audit = follower;
-		runtime = createEarlyRuntime(
+		return createEarlyRuntime(
 			{
 				storage,
 				journal,
@@ -278,7 +278,7 @@ export function createEarlySession({
 			await journal.arm(life.signal);
 			actor?.armed(journal.guard());
 			await open(manifest.owner);
-			attach();
+			runtime = attachRuntime();
 			return await drive(true);
 		} catch (error) {
 			if (!journal?.ownsGenesis()) return "REFUSED";
@@ -330,7 +330,7 @@ export function createEarlySession({
 					);
 					check(withinRelease(signal), "EXPIRED");
 					actor?.recovered(journal.guard(), head.owner);
-					attach(replay);
+					runtime = attachRuntime(replay);
 				},
 				life.signal,
 			);
