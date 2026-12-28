@@ -27,3 +27,7 @@ Statut : proposition du 2026-12-28, soumise à validation humaine. Implémentati
 - V1 — Parité machine/réducteur, ordre, génération, identité, refus de réouverture et bornes temporelles. Pièce signée canonique, refus de l’ancienne pièce opaque même correctement signée, de données injectées dans le paquet, de toute substitution, coût ou quota invalide, absence de preuve ; diagnostic sans émission de commande.
 - V2 — Port injecté uniquement : conformité des deux lectures reconstruites, interdiction d’hôte, de corps ou de produit libre, veto, 429, perte de confirmation et réponse tardive. Réouverture SQLite, doublon concurrent, budget et unicité, déconnexion sans renvoi.
 - V3 — Intégration de bout en bout hors réseau : groupe de quatre bougies puis groupe mixte, carnet prioritaire malgré une bougie retardée, heure du départ marché et non de la mise en file, +500/+501 ms avec incertitude, limites 2 s et 30 s, preuve de débit en cas de perte. Vérifier le refus sur l’inventaire réel sans adresse. Contrôler les chemins directs historiques, l’image et les suites du dépôt.
+
+## Validation humaine du 2026-12-28
+
+Statut : normatif pour l’implémentation locale, y compris le contrôle de `BUDGET` dans le [dossier](paper-stop-autonomous-release.md). Aucun changement de périmètre : cette validation ne couvre ni l’hébergement ni une connexion effective. [Résultats V1 à V3](../docs/operations/paper-stop-autonomous-network-2026-12-28.md).
