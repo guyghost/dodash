@@ -35,7 +35,13 @@ export function autonomousImageReference(image, pinned) {
 }
 // Build in private, fresh directories. Do not copy .env, .dev.vars, account
 // credentials or a previous .cloudflare build. Use only the workspace toolchain.
-export async function compileAutonomousProfile(cwd, mode, reference, probeAt) {
+export async function compileAutonomousProfile(
+	cwd,
+	mode,
+	reference,
+	probeAt,
+	earlyTrust,
+) {
 	const modules = join(cwd, "node_modules");
 	await mkdir(join(modules, ".bin"), { recursive: true, mode: 0o700 });
 	await copyFile(join(base, "package.json"), join(cwd, "package.json"));
@@ -56,6 +62,9 @@ export async function compileAutonomousProfile(cwd, mode, reference, probeAt) {
 				HOME: cwd,
 				CI: "1",
 				WRANGLER_SEND_METRICS: "false",
+				...(mode === "early" && earlyTrust
+					? { PAPER_AUTONOMOUS_TRUST: JSON.stringify(earlyTrust) }
+					: {}),
 				...(mode === "early-control"
 					? {}
 					: { PAPER_AUTONOMOUS_IMAGE: reference }),

@@ -42,6 +42,18 @@ export default defineConfig(({ mode }) => {
 					worker: name,
 					exportName: "AutonomousOwner",
 				}),
+				WATCH: bindings.worker({
+					worker: `${name}-control`,
+					exportName: "ControlService",
+				}),
+				// These public pins are part of the immutable deployment configuration,
+				// never taken from R2. Without them the pilot is inaccessible.
+				TRUST: bindings.json(
+					JSON.parse(process.env.PAPER_AUTONOMOUS_TRUST ?? "null") as {
+						owner: string;
+						keys: Record<string, { key: string; issuer: string }>;
+					} | null,
+				),
 				VERSION: bindings.versionMetadata(),
 				IMAGE: bindings.json(reference.slice(reference.indexOf("@") + 1)),
 				PROBE_AT: bindings.json(at),

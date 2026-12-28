@@ -10,7 +10,12 @@ const { build } = createRequire(
 	createRequire(import.meta.url).resolve("wrangler"),
 )("esbuild");
 export async function earlyBundle(fixture = false) {
-	const entry = fixture ? "early-workerd-fixture.mjs" : "early.mjs";
+	const entry =
+		fixture === "pair"
+			? "early-pair-owner-fixture.mjs"
+			: fixture
+				? "early-workerd-fixture.mjs"
+				: "early.mjs";
 	const { metafile, outputFiles } = await build({
 		absWorkingDir: dir,
 		entryPoints: [entry],
@@ -69,9 +74,25 @@ export async function earlyBundle(fixture = false) {
 		);
 	const code = outputFiles[0].text;
 	if (!fixture) {
+		for (const path of [
+			"early-dispatch.mjs",
+			"early-authority.mjs",
+			"early-pilot.mjs",
+			"early-egress.mjs",
+		])
+			assert.ok(paths.includes(path));
+		for (const path of paths)
+			assert.doesNotMatch(
+				path,
+				/early-.*fixture|early-mailbox|early-supervisor/,
+			);
 		assert.doesNotMatch(
 			code,
-			/\bCOMPUTE\b|earlyDossier|generateKey|globalThis\.fetch|\.sign\(|http:\/\/local|\bprocess\.env/,
+			/\bCOMPUTE\b|earlyDossier|generateKey|\.sign\(|http:\/\/local|\bprocess\.env/,
+		);
+		assert.equal(
+			code.match(/globalThis\.fetch\(autonomousMarketUrl,/g)?.length,
+			1,
 		);
 		assert.equal(code.match(/port\.fetch\(/g)?.length, 2);
 	}

@@ -1,5 +1,5 @@
 // Offline only: regenerate the pinned native context, then independently stage
-// the synthetic owner and its private supervisor twice. No deployment command.
+// the dual-role owner and its private supervisor twice. No deployment command.
 import assert from "node:assert/strict";
 import { hash } from "node:crypto";
 import {
@@ -12,6 +12,7 @@ import {
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { digest } from "../../scripts/paper-stop-autonomous-proof.mjs";
+import { validateEarlyTrust } from "./early-authority.mjs";
 import { earlyBundle } from "./early-bundle.mjs";
 import { createEarlyImage } from "./image.mjs";
 import { autonomousImageContextHash } from "./linux.mjs";
@@ -31,30 +32,43 @@ const { build } = createRequire(
 	createRequire(import.meta.url).resolve("wrangler"),
 )("esbuild");
 function safe(code, control) {
-	// Two denied handlers in control. Owner also has its default denial and
-	// exactly two calls to the private TCP port; no extra fetch capability.
-	// cf preserves the anonymous default denial's name via __name(...,"fetch").
-	const handlers = control
-		? code
-		: code.replace(
-				/(__name\(\(\) => new Response\(null, \{ status: 403 \}\), )"fetch"\)/,
-				'$1"denial")',
-			);
-	assert.equal(handlers.match(/\bfetch\b/g)?.length, control ? 2 : 5);
+	// Exclude only the exact denial handlers and private engine calls. The sole
+	// remaining fetch is the fixed anonymous port of the operational owner.
+	const handlers = code.replace(
+		/(__name\(\(\) => new Response\(null, \{ status: 403 \}\), )"fetch"\)/,
+		'$1"denial")',
+	);
+	const rest = handlers
+		.replace(/\bfetch\(\)\s*\{/g, "{")
+		.replace(/\bfetch:\s*(?:\/\* @__PURE__ \*\/ )?(?=\(|__name\()/g, "");
+	if (control) assert.doesNotMatch(rest, /\bfetch\b/);
+	else {
+		assert.equal(
+			rest.match(/globalThis\.fetch\(autonomousMarketUrl,/g)?.length,
+			1,
+		);
+		assert.doesNotMatch(
+			rest
+				.replace(/port\.fetch\(/g, "(")
+				.replace("globalThis.fetch(autonomousMarketUrl,", "("),
+			/\bfetch\b/,
+		);
+	}
 	assert.doesNotMatch(
 		code,
-		/\bCOMPUTE\b|earlyDossier|generateKey|\.sign\(|http:\/\/local|\bprocess\.env|oracle\.json|globalThis\.fetch|\bWebSocket\b|node:(?:fs|net|http|child_process)|(?<!port\.)\bfetch\s*\((?!\)\s*\{)/,
+		/\bCOMPUTE\b|seedClosed|clockStorage\(this\.ctx\.storage\)|requestStop\(|earlyDossier|generateKey|\.sign\(|http:\/\/local|\bprocess\.env|oracle\.json|\bWebSocket\b|node:(?:fs|net|http|child_process)|(?<!port\.|globalThis\.)\bfetch\s*\((?!\)\s*\{)/,
 	);
 	if (control) {
 		assert.match(code, /P2\.1z10-v1-control/);
 		assert.doesNotMatch(
 			code,
-			/\bARM\b|\bSIMULATE\b|https?:\/\/|hyperliquid|\.fetch\b|\.container\b|enableInternet|getTcpPort|node:/,
+			/\bSIMULATE\b|createEarlyAdmission|https?:\/\/|hyperliquid|\.fetch\b|\.container\b|enableInternet|getTcpPort|node:/,
 		);
 	} else {
 		assert.match(code, /\bEarlyService\b/);
-		// The two immutable market URL literals belong to the shared validator
-		// and synthetic tape. All actual calls must use the private engine port.
+		assert.match(code, /P2\.1z10-v1-pilot/);
+		assert.match(code, /instance:\s*["']standard-4["']/);
+		assert.doesNotMatch(code, /standard-2|MAILBOX|SUPERVISOR/);
 		assert.equal(
 			code.match(/https:\/\/api\.hyperliquid\.xyz\/info["']/g)?.length,
 			2,
@@ -93,6 +107,8 @@ export async function earlyControlBundle() {
 		"control-limit.mjs",
 		"early-control-worker.mjs",
 		"early-control.mjs",
+		"early-mailbox.mjs",
+		"early-supervisor.mjs",
 	]);
 	assert.deepEqual(
 		out.imports.map((i) => i.path),
@@ -101,13 +117,14 @@ export async function earlyControlBundle() {
 	assert.deepEqual(out.exports.sort(), [
 		"ControlService",
 		"EarlyControl",
+		"EarlySupervisor",
 		"default",
 	]);
 	const code = outputFiles[0].text;
 	safe(code, true);
 	return code;
 }
-function expected(control, probeAt, schedule, mainModule) {
+function expected(control, probeAt, schedule, mainModule, trust) {
 	const env = {
 		VERSION: { type: "version-metadata" },
 		PROBE_AT: { type: "json", value: probeAt },
@@ -126,13 +143,23 @@ function expected(control, probeAt, schedule, mainModule) {
 					env: {
 						...env,
 						OWNER: { type: "worker", worker: name, exportName: "EarlyService" },
+						MAILBOX: { type: "r2", name: "dodash-paper-early-control" },
+						SUPERVISOR: {
+							type: "durable-object",
+							worker: supervisor,
+							exportName: "EarlySupervisor",
+						},
 						CONTROL: {
 							type: "durable-object",
 							worker: supervisor,
 							exportName: "EarlyControl",
 						},
 					},
-					exports: { EarlyControl: sqlite },
+					exports: {
+						EarlyControl: sqlite,
+						EarlySupervisor: sqlite,
+						ControlService: { type: "worker" },
+					},
 				}
 			: {
 					triggers: [],
@@ -144,6 +171,12 @@ function expected(control, probeAt, schedule, mainModule) {
 							exportName: "AutonomousOwner",
 						},
 						IMAGE: { type: "json", value: image },
+						TRUST: { type: "json", value: trust },
+						WATCH: {
+							type: "worker",
+							worker: supervisor,
+							exportName: "ControlService",
+						},
 					},
 					exports: {
 						AutonomousOwner: { ...sqlite, container: name },
@@ -160,7 +193,7 @@ function expected(control, probeAt, schedule, mainModule) {
 		},
 	};
 }
-async function stage(parent, mode, probeAt, schedule, reference) {
+async function stage(parent, mode, probeAt, schedule, reference, trust) {
 	const control = mode === "early-control",
 		cwd = join(parent, mode);
 	await mkdir(cwd, { mode: 0o700 });
@@ -180,6 +213,7 @@ async function stage(parent, mode, probeAt, schedule, reference) {
 			mode,
 			control ? undefined : reference,
 			probeAt,
+			control ? undefined : trust,
 		);
 	assert.equal(mainModule, `${mode}.js`);
 	assert.deepEqual(
@@ -193,7 +227,10 @@ async function stage(parent, mode, probeAt, schedule, reference) {
 					ssh: { enabled: false },
 				},
 	);
-	assert.deepEqual(worker, expected(control, probeAt, schedule, mainModule));
+	assert.deepEqual(
+		worker,
+		expected(control, probeAt, schedule, mainModule, trust),
+	);
 	const out = join(cwd, ".cloudflare/output/v1");
 	assert.deepEqual(await readdir(join(out, "workers")), ["default"]);
 	if (!control)
@@ -226,7 +263,12 @@ async function stage(parent, mode, probeAt, schedule, reference) {
 		bytes: Buffer.byteLength(code),
 	};
 }
-export async function buildEarlyStage(parent, probeAt, pinned = undefined) {
+export async function buildEarlyStage(
+	parent,
+	probeAt,
+	pinned = undefined,
+	publicPins = null,
+) {
 	if (
 		!Number.isSafeInteger(probeAt) ||
 		probeAt % 60000 !== 0 ||
@@ -235,6 +277,8 @@ export async function buildEarlyStage(parent, probeAt, pinned = undefined) {
 	)
 		throw Error("INVALID_PROBE_TIME");
 	const reference = autonomousImageReference(image, pinned);
+	const trust = publicPins === null ? null : validateEarlyTrust(publicPins);
+	if (pinned !== undefined && !trust) throw Error("MISSING_TRUST");
 	const date = new Date(probeAt),
 		schedule = `${date.getUTCMinutes()} ${date.getUTCHours()} ${date.getUTCDate()} ${date.getUTCMonth() + 1} *`;
 	await mkdir(parent, { mode: 0o700 });
@@ -244,7 +288,14 @@ export async function buildEarlyStage(parent, probeAt, pinned = undefined) {
 	assert.equal(contextHash, nativePin);
 	async function pair(path) {
 		await mkdir(path, { mode: 0o700 });
-		const owner = await stage(path, "early", probeAt, schedule, reference);
+		const owner = await stage(
+			path,
+			"early",
+			probeAt,
+			schedule,
+			reference,
+			trust,
+		);
 		const control = await stage(
 			path,
 			"early-control",
@@ -264,6 +315,13 @@ export async function buildEarlyStage(parent, probeAt, pinned = undefined) {
 		owner,
 		control,
 		codeHash: digest([owner.codeHash, control.codeHash, control.mapHash]),
-		configHash: digest([owner.configHash, control.configHash]),
+		configHash: digest([
+			owner.configHash,
+			control.configHash,
+			image,
+			"standard-4",
+			"P2.1z10a-v1",
+			"S-30min",
+		]),
 	};
 }

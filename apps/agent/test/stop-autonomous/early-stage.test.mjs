@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ownerProfile from "./early/cloudflare.config.ts";
+import { earlyAuthoritySigners } from "./early-authority-fixture.mjs";
 import controlProfile from "./early-control/cloudflare.config.ts";
 import { buildEarlyStage, earlyControlBundle } from "./early-stage.mjs";
 import { compileAutonomousProfile } from "./stage.mjs";
@@ -28,7 +29,7 @@ afterEach(async () => {
 	vi.unstubAllEnvs();
 	await rm(root, { recursive: true, force: true });
 });
-function offline(tamper = () => {}) {
+function offline(tamper = () => {}, trust, tamperOwner = () => {}) {
 	execFile.mockImplementation((bin, args, { cwd, env }, callback) => {
 		async function emit() {
 			const mode = args.at(-1),
@@ -41,12 +42,16 @@ function offline(tamper = () => {}) {
 				CI: "1",
 				WRANGLER_SEND_METRICS: "false",
 				PAPER_AUTONOMOUS_PROBE_AT: String(probe),
+				...(!control && trust
+					? { PAPER_AUTONOMOUS_TRUST: JSON.stringify(trust) }
+					: {}),
 				...(control
 					? {}
 					: { PAPER_AUTONOMOUS_IMAGE: env.PAPER_AUTONOMOUS_IMAGE }),
 			});
 			vi.stubEnv("PAPER_AUTONOMOUS_PROBE_AT", env.PAPER_AUTONOMOUS_PROBE_AT);
 			vi.stubEnv("PAPER_AUTONOMOUS_IMAGE", env.PAPER_AUTONOMOUS_IMAGE);
+			vi.stubEnv("PAPER_AUTONOMOUS_TRUST", env.PAPER_AUTONOMOUS_TRUST);
 			const {
 				worker: { entrypoint, ...worker },
 				containers,
@@ -78,6 +83,7 @@ function offline(tamper = () => {}) {
 			worker.manifest = { type: "complete", mainModule, modules };
 			await writeFile(join(folder, mainModule), code);
 			if (control) await tamper({ out, folder, worker, cwd });
+			else await tamperOwner({ folder, worker, mainModule, code });
 			await writeFile(
 				join(out, "workers/default/worker.config.json"),
 				JSON.stringify(worker),
@@ -108,16 +114,24 @@ it("V2: reject unpinned references, imprecise clock, and a slot without a full 3
 		await expect(buildEarlyStage(root, probe, pin)).rejects.toThrow(
 			"INVALID_IMAGE",
 		);
+	await expect(buildEarlyStage(root, probe, reference("a"))).rejects.toThrow(
+		"MISSING_TRUST",
+	);
+	await expect(
+		buildEarlyStage(root, probe, undefined, { keys: {} }),
+	).rejects.toThrow("BLOCKED");
 	expect(execFile).not.toHaveBeenCalled();
 });
 it.each([undefined, "a"])(
 	"V3: two reproducible private builds, isolated environment and immutable image (%s)",
 	async (account) => {
-		offline();
+		const trust = account ? (await earlyAuthoritySigners()).pins : null;
+		offline(undefined, trust);
 		const result = await buildEarlyStage(
 			join(root, "stage"),
 			probe,
 			account && reference(account),
+			trust,
 		);
 		expect(result).toMatchObject({
 			probeAt: probe,
@@ -157,7 +171,27 @@ it("V3: even an unbound differently named container in control output is rejecte
 		compileAutonomousProfile(root, "early-control", undefined, probe),
 	).rejects.toThrow("UNEXPECTED_CONTAINER");
 });
-it.each(["map", "binding", "drift", "fetch"])(
+it.each(["egress", "size", "fixture", "watch", "trust"])(
+	"V5: reject owner %s substitution before compiling control",
+	async (kind) => {
+		const pins = (await earlyAuthoritySigners()).pins;
+		offline(undefined, pins, async ({ folder, worker, mainModule, code }) => {
+			if (kind === "watch") worker.env.WATCH.exportName = "EarlyService";
+			if (kind === "trust") worker.env.TRUST.value = null;
+			if (kind === "fixture") code += "\nfunction seedClosed() {}";
+			if (kind === "size") code = code.replace("standard-4", "standard-2");
+			if (kind === "egress")
+				code += "\nglobalThis.fetch(autonomousMarketUrl, {});";
+			await writeFile(join(folder, mainModule), code);
+		});
+		await expect(
+			buildEarlyStage(join(root, "stage"), probe, reference("a"), pins),
+		).rejects.toMatchObject({ code: "ERR_ASSERTION" });
+		expect(execFile).toHaveBeenCalledOnce();
+	},
+	30000,
+);
+it.each(["map", "binding", "drift", "fetch", "archive", "trigger"])(
 	"V3: fail closed on control %s substitution",
 	async (kind) => {
 		offline(async ({ folder, worker, cwd }) => {
@@ -175,6 +209,10 @@ it.each(["map", "binding", "drift", "fetch"])(
 					"\nconst leak = fetch;",
 					{ flag: "a" },
 				);
+			if (kind === "archive")
+				worker.env.MAILBOX.name = "dodash-paper-holdouts-2027";
+			if (kind === "trigger")
+				worker.triggers.push({ type: "scheduled", schedule: "30 23 29 12 *" });
 			if (kind === "binding") worker.env.OWNER.exportName = "WrongService";
 			if (kind === "drift" && cwd.endsWith("/b/early-control"))
 				await writeFile(join(folder, "early-control.js"), "\n// drift", {
