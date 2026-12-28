@@ -25,7 +25,7 @@ function setup(b) {
 		const source = await readFile(path, "utf8");
 		return {
 			contents: source.replace(
-				/^export \* from "\.\/paper-stop-autonomous-(?:qualification|link|network(?:-budget)?)(?:\.machine)?\.js";$/gm,
+				/^export \* from "\.\/paper-stop-autonomous-(?:qualification|link|shared|network(?:-budget)?)(?:\.machine)?\.js";$/gm,
 				"",
 			),
 		};

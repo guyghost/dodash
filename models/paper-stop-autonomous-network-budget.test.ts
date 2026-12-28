@@ -3,7 +3,9 @@ import { resolveAutonomousEgressBudget } from "./paper-stop-autonomous-egress.js
 import {
 	type AutonomousNetworkProof,
 	type AutonomousNetworkTarget,
+	type AutonomousSharedNetworkProof,
 	inspectAutonomousNetwork as inspect,
+	inspectAutonomousSharedNetwork as shared,
 } from "./paper-stop-autonomous-network-budget.js";
 import { STOP_DAY as grid } from "./paper-stop-day.js";
 
@@ -261,5 +263,114 @@ describe("P2.1z5 V1 — private network budget", () => {
 				agreed({ leaseUntil, validUntil: leaseUntil }, leaseUntil - 1).code,
 			).toBe("VERIFIED");
 		expect(agreed({}, target.leaseUntil)).toEqual(blocked);
+	});
+});
+
+const policy = {
+	profile: "CLOUDFLARE_SHARED_V1",
+	exclusive: false,
+	fallback: false,
+	otherUnitsPerMinute: "UNKNOWN",
+	guaranteed: false,
+	on429: "HALT",
+	unitsPerMinute: 192,
+	capacityPerMinute: 1200,
+} as const;
+const direct: AutonomousSharedNetworkProof = {
+	...target,
+	...policy,
+	transportHash: proof.transportHash,
+	validFrom: now,
+	validUntil: target.leaseUntil,
+	totalCost: 12,
+};
+describe("P2.1z7 V1 — explicit direct shared evidence", () => {
+	it("projects a frozen internal budget without an IP or guarantee and accepts it in the DAY ledger", () => {
+		const result = shared(direct, target, { ...direct }, now);
+		expect(result).toStrictEqual({
+			code: "VERIFIED",
+			allocation: {
+				...policy,
+				transportHash: direct.transportHash,
+				verified: true,
+				costsKnown: true,
+				validFrom: now,
+				validUntil: target.leaseUntil,
+				leaseUntil: target.leaseUntil,
+			},
+		});
+		expect(Object.isFrozen(result)).toBe(true);
+		expect(Object.isFrozen(result.allocation)).toBe(true);
+		const slotAt = grid.firstDueAt;
+		const group = grid.products.map((productId) => ({
+			family: "CANDLE" as const,
+			productId,
+			slotAt,
+			reservedAt: slotAt,
+			generation: 1,
+			revision: 1,
+			parentHash: "9".repeat(64),
+		}));
+		expect(
+			resolveAutonomousEgressBudget([], group, result.allocation, slotAt),
+		).toBe("RESERVED");
+	});
+	it("never infers shared from missing or fixed evidence and never uses shared as fixed", () => {
+		expect(shared(proof, target, observed, now)).toEqual(blocked);
+		expect(inspect(direct, target, { ...direct }, now)).toEqual(blocked);
+		expect(shared(direct, target, direct, now)).toEqual(blocked);
+		for (const row of [
+			undefined,
+			null,
+			{},
+			proof,
+			Object.create(direct),
+			{ ...direct, transportHash: "9".repeat(64) },
+		]) {
+			expect(shared(row, target, direct, now)).toEqual(blocked);
+			expect(shared(direct, target, row, now)).toEqual(blocked);
+		}
+		expect(
+			shared(direct, { ...target, hash: "9".repeat(64) }, { ...direct }, now),
+		).toEqual(blocked);
+	});
+	it.each(Object.keys(direct))(
+		"requires the exact independent shared field %s",
+		(key) => {
+			const missing: Record<string, unknown> = { ...direct };
+			delete missing[key];
+			expect(shared(missing, target, { ...missing }, now)).toEqual(blocked);
+			expect(shared(direct, target, { ...direct, [key]: null }, now)).toEqual(
+				blocked,
+			);
+		},
+	);
+	it("rejects matching but invalid evidence, including hybrids and claims about other traffic", () => {
+		for (const delta of [
+			{ profile: "OTHER" },
+			{ exclusive: true },
+			{ fallback: true },
+			{ otherUnitsPerMinute: 0 },
+			{ guaranteed: true },
+			{ on429: "RETRY" },
+			{ unitsPerMinute: 193 },
+			{ capacityPerMinute: 1199 },
+			{ transportHash: "0".repeat(64) },
+			{ routeHash: proof.routeHash },
+			{ collectorHash: null },
+			{ ipv4Hash: proof.ipv4Hash },
+			{ skewMs: 0 },
+			{ otherUsers: 0 },
+			{ validFrom: now + 1 },
+			{ validUntil: target.leaseUntil - 1 },
+			{ totalCost: 12.01 },
+			{ totalCost: NaN },
+		]) {
+			const row = { ...direct, ...delta };
+			expect(shared(row, target, { ...row }, now)).toEqual(blocked);
+		}
+		expect(shared(direct, target, { ...direct }, target.leaseUntil)).toEqual(
+			blocked,
+		);
 	});
 });

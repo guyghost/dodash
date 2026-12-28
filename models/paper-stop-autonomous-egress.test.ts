@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+	type AutonomousEgressAllocation,
+	autonomousSharedProfile,
 	resolveAutonomousEgressBudget as budget,
+	snapshotAutonomousAllocation,
 	autonomousEgressWeight as weight,
 } from "./paper-stop-autonomous-egress.js";
 import { STOP_DAY as grid } from "./paper-stop-day.js";
@@ -113,5 +116,94 @@ describe("P2.1z2 V2 shared DAY egress", () => {
 		expect(budget([], attempts(grid.endAt), allocation, grid.endAt)).toBe(
 			"INVALID_JOURNAL",
 		);
+	});
+});
+
+const direct = {
+	...autonomousSharedProfile,
+	transportHash: "c".repeat(64),
+	verified: true,
+	costsKnown: true,
+	validFrom: grid.startAt,
+	validUntil: allocation.validUntil,
+	leaseUntil: allocation.leaseUntil,
+} as const;
+describe("P2.1z7 V1 — one shared envelope across all products", () => {
+	it("pins the exact source order for durable replay and rejects hidden profile overrides", () => {
+		for (const a of [allocation, direct]) {
+			const pin = snapshotAutonomousAllocation(a);
+			expect(JSON.stringify(pin)).toBe(JSON.stringify(a));
+			expect(Object.isFrozen(pin)).toBe(true);
+			expect(pin).not.toBe(a);
+		}
+		expect(
+			snapshotAutonomousAllocation(
+				Object.defineProperty({ ...allocation }, "profile", {
+					value: direct.profile,
+				}),
+			),
+		).toBeNull();
+	});
+	it("retains unresolved debits through the latest handoff after reopening regardless of generation", () => {
+		const reopened = JSON.parse(JSON.stringify(direct));
+		const nextGeneration = group.map((a) => ({ ...a, generation: 2 }));
+		expect(budget(tail, nextGeneration, reopened, at + 499)).toBe("BUDGET");
+		expect(budget(tail, nextGeneration, reopened, at + 500)).toBe("RESERVED");
+		const actual = tail.map((a) => ({ ...a, sentAt: a.slotAt + 1 }));
+		expect(budget(actual, group, direct, at)).toBe("BUDGET");
+		expect(budget(actual, group, direct, at + 1)).toBe("RESERVED");
+		expect(budget(books, books, direct, at)).toBe("BUDGET");
+		expect(budget([], next.slice(1), direct, at)).toBe("INVALID_JOURNAL");
+	});
+	it("rejects incomplete, forged or hybrid profiles without evaluating getters", () => {
+		let reads = 0;
+		const missing = Object.keys(direct).map((k) => {
+			const row: Record<string, unknown> = { ...direct };
+			delete row[k];
+			return row;
+		});
+		const changes = [
+			{ profile: "OTHER" },
+			{ verified: false },
+			{ costsKnown: false },
+			{ transportHash: "0".repeat(64) },
+			{ exclusive: true },
+			{ fallback: true },
+			{ otherUnitsPerMinute: 0 },
+			{ unitsPerMinute: 193 },
+			{ capacityPerMinute: 1201 },
+			{ guaranteed: true },
+			{ on429: "RETRY" },
+			{ validFrom: at + 1 },
+			{ validUntil: allocation.leaseUntil - 1 },
+			{ leaseUntil: at + 1 },
+			{ leaseUntil: grid.endAt + 86400001, validUntil: grid.endAt + 86400001 },
+			{ egress: "unit-A" },
+			{ actualEgress: "unit-A" },
+			{ routeHash: "b".repeat(64) },
+		];
+		for (const row of [
+			...missing,
+			...changes.map((delta) => ({ ...direct, ...delta })),
+			{ ...allocation, profile: "UNKNOWN" },
+			{ ...allocation, ...direct },
+			Object.defineProperty({ ...direct }, "verified", {
+				get() {
+					reads++;
+					return true;
+				},
+			}),
+			Object.defineProperty({ ...direct }, "hidden", { value: true }),
+			new Proxy(direct, {
+				ownKeys() {
+					throw Error("private");
+				},
+			}),
+		]) {
+			expect(budget([], books, row as AutonomousEgressAllocation, at)).toBe(
+				"BUDGET",
+			);
+		}
+		expect(reads).toBe(0);
 	});
 });

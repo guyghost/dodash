@@ -1,23 +1,48 @@
 import type { AutonomousAttempt } from "./paper-stop-autonomous.types.js";
 import {
+	autonomousHash,
 	autonomousId,
+	autonomousLease,
 	autonomousPolicy,
 	autonomousTime,
 } from "./paper-stop-autonomous-admission.js";
 import { STOP_DAY as grid } from "./paper-stop-day.js";
 
-// Verified projection from the owner, never a proof of IP exclusivity by itself.
-export type AutonomousEgressAllocation = Readonly<{
-	egress: string;
-	actualEgress: string;
-	verified: boolean;
+// This policy is only consumed by the owner; keep it out of the native calculation.
+export const autonomousSharedProfile = /* @__PURE__ */ Object.freeze({
+	profile: "CLOUDFLARE_SHARED_V1",
+	exclusive: false,
+	fallback: false,
+	otherUnitsPerMinute: "UNKNOWN",
+	guaranteed: false,
+	on429: "HALT",
+	unitsPerMinute: 192,
+	capacityPerMinute: 1200,
+} as const);
+
+type Coverage = Readonly<{
 	validFrom: number;
 	validUntil: number;
 	leaseUntil: number;
-	unitsPerMinute: number;
-	otherUnitsPerMinute: number;
-	costsKnown: boolean;
 }>;
+export type AutonomousFixedAllocation = Coverage &
+	Readonly<{
+		egress: string;
+		actualEgress: string;
+		verified: boolean;
+		costsKnown: boolean;
+		unitsPerMinute: number;
+		otherUnitsPerMinute: number;
+	}>;
+export type AutonomousSharedAllocation = Coverage &
+	typeof autonomousSharedProfile &
+	Readonly<{
+		transportHash: string;
+		verified: true;
+		costsKnown: true;
+	}>;
+export type AutonomousEgressAllocation =
+	AutonomousFixedAllocation | AutonomousSharedAllocation;
 export type AutonomousEgressDebit = AutonomousAttempt &
 	Readonly<{ sentAt?: number }>;
 export function autonomousEgressWeight(
@@ -36,28 +61,97 @@ export function autonomousEgressWeight(
 const peak =
 	2 * grid.maxL2PerMinute +
 	grid.products.length * (20 + Math.ceil((grid.warmup + 1) / 60));
-function covered(
-	a: AutonomousEgressAllocation | null | undefined,
-	now: number,
+// Snapshot own JSON data once, without invoking accessors or coercion methods.
+export function autonomousBudgetSnapshot(
+	value: unknown,
+	keys: readonly string[],
 ) {
-	return (
-		a &&
-		a.verified === true &&
-		a.costsKnown === true &&
-		autonomousId(a.egress) &&
-		a.actualEgress === a.egress &&
-		autonomousTime(a.validFrom) &&
-		a.validFrom <= now &&
-		autonomousTime(a.leaseUntil) &&
-		now < a.leaseUntil &&
-		autonomousTime(a.validUntil) &&
-		a.validUntil >= a.leaseUntil &&
-		Number.isSafeInteger(a.unitsPerMinute) &&
-		a.unitsPerMinute >= peak &&
-		Number.isSafeInteger(a.otherUnitsPerMinute) &&
-		a.otherUnitsPerMinute >= 0 &&
-		a.unitsPerMinute + a.otherUnitsPerMinute <= 1200
-	);
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const proto = Object.getPrototypeOf(value);
+	const own = Reflect.ownKeys(value);
+	if (
+		(proto !== null && proto !== Object.prototype) ||
+		own.length !== keys.length
+	)
+		return null;
+	const result: Record<string, unknown> = {};
+	for (const key of own) {
+		if (typeof key !== "string" || key === "__proto__" || !keys.includes(key))
+			return null;
+		const d = Object.getOwnPropertyDescriptor(value, key);
+		if (!d?.enumerable || !Object.hasOwn(d, "value") || Object.is(d.value, -0))
+			return null;
+		result[key] = d.value;
+	}
+	return result;
+}
+// Check the shape before spreading anything into the transport or durable log.
+// This pins data, not permission: allowance still checks policy and time per group.
+export function snapshotAutonomousAllocation(value: unknown) {
+	try {
+		if (!value || typeof value !== "object") return null;
+		const common = [
+			"verified",
+			"costsKnown",
+			"validFrom",
+			"validUntil",
+			"leaseUntil",
+		];
+		const keys = Object.hasOwn(value, "profile")
+			? [...common, ...Object.keys(autonomousSharedProfile), "transportHash"]
+			: [
+					...common,
+					"egress",
+					"actualEgress",
+					"unitsPerMinute",
+					"otherUnitsPerMinute",
+				];
+		const row = autonomousBudgetSnapshot(value, keys);
+		return row && Object.freeze(row);
+	} catch {
+		return null;
+	}
+}
+function allowance(value: AutonomousEgressAllocation, now: number) {
+	const a = snapshotAutonomousAllocation(value);
+	if (
+		a?.verified !== true ||
+		a.costsKnown !== true ||
+		typeof a.validFrom !== "number" ||
+		!autonomousTime(a.validFrom) ||
+		a.validFrom > now ||
+		typeof a.leaseUntil !== "number" ||
+		!autonomousTime(a.leaseUntil) ||
+		now >= a.leaseUntil ||
+		typeof a.validUntil !== "number" ||
+		!autonomousTime(a.validUntil) ||
+		a.validUntil < a.leaseUntil
+	)
+		return null;
+	if (Object.hasOwn(a, "profile")) {
+		if (
+			!Object.entries(autonomousSharedProfile).every(([k, v]) => a[k] === v) ||
+			typeof a.transportHash !== "string" ||
+			!autonomousHash(a.transportHash) ||
+			!autonomousLease("DAY", now, grid.endAt, a.leaseUntil) ||
+			a.leaseUntil <= grid.endAt + autonomousPolicy.publishMs
+		)
+			return null;
+		return autonomousSharedProfile.unitsPerMinute;
+	}
+	const { egress, actualEgress, unitsPerMinute, otherUnitsPerMinute } = a;
+	return typeof egress === "string" &&
+		autonomousId(egress) &&
+		actualEgress === egress &&
+		typeof unitsPerMinute === "number" &&
+		Number.isSafeInteger(unitsPerMinute) &&
+		unitsPerMinute >= peak &&
+		typeof otherUnitsPerMinute === "number" &&
+		Number.isSafeInteger(otherUnitsPerMinute) &&
+		otherUnitsPerMinute >= 0 &&
+		unitsPerMinute + otherUnitsPerMinute <= 1200
+		? unitsPerMinute
+		: null;
 }
 function valid(a: AutonomousEgressDebit, now: number) {
 	return (
@@ -105,7 +199,8 @@ export function resolveAutonomousEgressBudget(
 		history.length > grid.maxCandlePosts + grid.maxL2Reads
 	)
 		return "INVALID_JOURNAL";
-	if (!allocation || !covered(allocation, now)) return "BUDGET";
+	const limit = allocation && allowance(allocation, now);
+	if (!limit) return "BUDGET";
 	const first = group[0];
 	if (!first || now > first.slotAt + autonomousPolicy.sendMs)
 		return "INVALID_JOURNAL";
@@ -155,7 +250,7 @@ export function resolveAutonomousEgressBudget(
 	}
 	return books <= grid.maxL2PerMinute &&
 		posts <= grid.products.length &&
-		units <= allocation.unitsPerMinute
+		units <= limit
 		? "RESERVED"
 		: "BUDGET";
 }
