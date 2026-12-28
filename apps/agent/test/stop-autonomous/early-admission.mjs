@@ -7,78 +7,28 @@ import {
 	preparePaperStopAutonomous,
 } from "@dodash/models";
 
+import {
+	canonical,
+	check,
+	encoder,
+	exact,
+	freeze,
+	hex,
+	id,
+	limit,
+	parse,
+	raw,
+	replayHash,
+	roles,
+	sha,
+	validHash,
+} from "./early-admission-codec.mjs";
+import { observationFor } from "./early-authority-proof.mjs";
+
 const domain = "P2.1z10-v1";
-const roles = ["COMMAND", "REMOTE", "CALENDAR", "PILOT", ...autonomousGates];
 const bindings = new WeakMap();
 const fresh = new WeakMap();
-const encoder = new TextEncoder();
-const limit = 256 * 1024;
-const check = (ok) => {
-	if (!ok) throw Error("BLOCKED");
-};
-const validHash = (v) =>
-	typeof v === "string" && /^[a-f0-9]{64}$/.test(v) && v !== "0".repeat(64);
-const id = (v) =>
-	typeof v === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(v);
-function exact(value, keys) {
-	check(
-		value &&
-			typeof value === "object" &&
-			!Array.isArray(value) &&
-			Object.keys(value).length === keys.length &&
-			keys.every((k) => Object.hasOwn(value, k)),
-	);
-}
-function canonical(value) {
-	return JSON.stringify(value, (_, v) =>
-		v && typeof v === "object" && !Array.isArray(v)
-			? Object.fromEntries(
-					Object.keys(v)
-						.sort()
-						.map((k) => [k, v[k]]),
-				)
-			: v,
-	);
-}
-function parse(text, max = limit) {
-	check(
-		typeof text === "string" &&
-			text.length <= max &&
-			encoder.encode(text).length <= max,
-	);
-	const value = JSON.parse(text);
-	check(canonical(value) === text);
-	return value;
-}
-function freeze(value) {
-	if (value && typeof value === "object") {
-		for (const field of Object.values(value)) freeze(field);
-		Object.freeze(value);
-	}
-	return value;
-}
-function hex(buffer) {
-	return Array.from(new Uint8Array(buffer), (b) =>
-		b.toString(16).padStart(2, "0"),
-	).join("");
-}
-function raw(value, size) {
-	check(
-		typeof value === "string" &&
-			value.length === size * 2 &&
-			/^[a-f0-9]+$/.test(value),
-	);
-	return Uint8Array.from(value.match(/../g), (s) => Number.parseInt(s, 16));
-}
-async function sha(text) {
-	return hex(await crypto.subtle.digest("SHA-256", encoder.encode(text)));
-}
-
-// The full private P2.1y2 replay projection pinned by the release reducer,
-// not just the public summary hash or a remote verdict supplied in a command.
-const replayHash =
-	"7a7d15a78611eb77277a5bd909a259a8f5b69f4c3111305105b0212ef0bbf50e";
-async function pin(owner, pins) {
+async function pin(owner, pins, deferred) {
 	check(id(owner) && pins);
 	const p = freeze(parse(canonical(structuredClone(pins))));
 	exact(p, [
@@ -91,8 +41,7 @@ async function pin(owner, pins) {
 		"qualificationHash",
 		"remote",
 		"reservations",
-		"observed",
-		"proofHashes",
+		...(deferred ? [] : ["observed", "proofHashes"]),
 	]);
 	check(
 		validHash(p.configHash) &&
@@ -114,7 +63,7 @@ async function pin(owner, pins) {
 	const plan = planAutonomousEarly(p.qualifiedAt, p.reservations);
 	check(plan !== "BLOCKED");
 	exact(p.keys, roles);
-	exact(p.proofHashes, autonomousGates);
+
 	const keys = new Set(),
 		issuers = new Set();
 	const trust = [];
@@ -139,10 +88,14 @@ async function pin(owner, pins) {
 			),
 		});
 	}
-	const hashes = Object.values(p.proofHashes);
-	check(hashes.every(validHash) && new Set(hashes).size === hashes.length);
+	if (!deferred) validateReports(p);
 	const seal = await sha(canonical([domain, owner, p]));
 	return { p, plan, seal, trust, owner };
+}
+function validateReports(p) {
+	exact(p.proofHashes, autonomousGates);
+	const hashes = Object.values(p.proofHashes);
+	check(hashes.every(validHash) && new Set(hashes).size === hashes.length);
 }
 
 async function verify(packet, challenge, { p, plan, trust, owner }, at) {
@@ -330,7 +283,26 @@ async function verify(packet, challenge, { p, plan, trust, owner }, at) {
 // The SQL singleton is never reset, even after an uncertain post-commit sync.
 // A different owner, trust source, qualified version or plan cannot take it over.
 export function createEarlyAdmission({ storage, owner, pins, now } = {}) {
-	const trusted = pin(owner, pins).catch(() => null);
+	const verifyObservation = observationFor(pins);
+	const trusted = pin(owner, pins, verifyObservation !== undefined).catch(
+		() => null,
+	);
+	// The dual-worker profile obtains its independent observations only after
+	// challenge issuance. Seal the immutable qualification first. Persist the
+	// entire response so restoration authenticates the same observations again.
+	async function authenticate(t, row, packet, at) {
+		if (verifyObservation === undefined)
+			return verify(packet, row.challenge, t, at);
+		const { observed, proofHashes, commandPacket } = await verifyObservation(
+			packet,
+			row.challenge,
+			row.issued,
+			at,
+		);
+		const p = { ...t.p, observed, proofHashes };
+		validateReports(p);
+		return verify(commandPacket, row.challenge, { ...t, p }, at);
+	}
 	const sql = (q, ...args) => storage.sql.exec(q, ...args);
 	const read = () => {
 		const rows = sql(
@@ -410,7 +382,7 @@ export function createEarlyAdmission({ storage, owner, pins, now } = {}) {
 			check(t);
 			const at = now();
 			const row = current(t, at);
-			const result = await verify(packet, row.challenge, t, at);
+			const result = await authenticate(t, row, packet, at);
 
 			const { manifest, evidence } = result.event;
 			const time = () => {
@@ -491,7 +463,7 @@ export function createEarlyAdmission({ storage, owner, pins, now } = {}) {
 				spent ===
 					(await sha(canonical([domain, seal, issued, consumed, packet]))),
 			);
-			const result = await verify(parse(packet), challenge, t, consumed);
+			const result = await authenticate(t, row, parse(packet), consumed);
 			const end = now();
 			check(
 				Number.isSafeInteger(end) &&

@@ -30,7 +30,7 @@ const digest = async (value) =>
 	hex(
 		await crypto.subtle.digest("SHA-256", utf8.encode(canonicalEarly(value))),
 	);
-const remote = {
+export const remote = {
 	verdict: summary.verdict,
 	profile: summary.profile,
 	origin: "PRIVATE_REPLAY",
@@ -45,24 +45,30 @@ const remote = {
 	secondReadAt: summary.monitor.secondReadAt,
 };
 
-export async function earlyDossier(qualifiedAt = Date.UTC(2026, 11, 28, 22)) {
+export async function earlyDossier(
+	qualifiedAt = Date.UTC(2026, 11, 28, 22),
+	setup = {},
+) {
 	const plan = planAutonomousEarly(qualifiedAt, []);
 	if (plan === "BLOCKED") throw Error("INVALID_TIME");
 	const { run, startAt, leaseUntil } = plan;
-	const at = startAt - 60000,
-		owner = "early-test-owner",
-		workerVersion = "75d62468-5485-4db8-8ed6-7f57d854c120",
+	const at = setup.at ?? startAt - 60000,
+		owner = setup.owner ?? "early-test-owner",
+		workerVersion =
+			setup.workerVersion ?? "75d62468-5485-4db8-8ed6-7f57d854c120",
 		costLimit = 12;
-	const image = `sha256:${await digest("local-image")}`,
-		codeHash = await digest("local-code"),
-		configHash = await digest("local-config");
-	const qualificationHash = await digest({
-		workerVersion,
-		image,
-		codeHash,
-		configHash,
-		qualifiedAt,
-	});
+	const image = setup.image ?? `sha256:${await digest("local-image")}`,
+		codeHash = setup.codeHash ?? (await digest("local-code")),
+		configHash = setup.configHash ?? (await digest("local-config"));
+	const qualificationHash =
+		setup.qualificationHash ??
+		(await digest({
+			workerVersion,
+			image,
+			codeHash,
+			configHash,
+			qualifiedAt,
+		}));
 	const candidate = {
 		enabled: true,
 		run,
@@ -116,14 +122,8 @@ export async function earlyDossier(qualifiedAt = Date.UTC(2026, 11, 28, 22)) {
 		proofHashes = {},
 		reports = {};
 	for (const role of roles) {
-		const pair = await crypto.subtle.generateKey("Ed25519", true, [
-			"sign",
-			"verify",
-		]);
-		keys[role] = {
-			issuer: `test-${role}`,
-			key: hex(await crypto.subtle.exportKey("raw", pair.publicKey)),
-		};
+		const pair = setup.pairs?.[role] ?? (await generateEarlySigner(role));
+		keys[role] = pair.entry;
 		signers[role] = pair.privateKey;
 	}
 	for (const gate of autonomousGates) {
@@ -216,4 +216,16 @@ export async function earlyDossier(qualifiedAt = Date.UTC(2026, 11, 28, 22)) {
 		return utf8.encode(canonicalEarly({ command, proofs, signatures }));
 	}
 	return { owner, pins, at, plan, manifest, packet };
+}
+
+export async function generateEarlySigner(role) {
+	const pair = await crypto.subtle.generateKey("Ed25519", true, [
+		"sign",
+		"verify",
+	]);
+	const entry = {
+		issuer: `test-${role}`,
+		key: hex(await crypto.subtle.exportKey("raw", pair.publicKey)),
+	};
+	return { entry, privateKey: pair.privateKey };
 }
