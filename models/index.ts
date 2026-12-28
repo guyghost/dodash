@@ -844,6 +844,8 @@ export * from "./paper-stop-autonomous-network.machine.js";
 export * from "./paper-stop-autonomous-network-budget.js";
 export * from "./paper-stop-autonomous-shared.js";
 export * from "./paper-stop-autonomous-shared.machine.js";
+export * from "./paper-stop-autonomous-signed.js";
+export * from "./paper-stop-autonomous-signed.machine.js";
 export * from "./paper-stop-autonomous-link.js";
 export * from "./paper-stop-autonomous-link.machine.js";
 export * from "./paper-stop-autonomous-replay.js";
