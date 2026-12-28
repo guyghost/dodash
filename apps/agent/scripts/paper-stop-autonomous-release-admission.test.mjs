@@ -4,6 +4,7 @@ import {
 	autonomousGates,
 	autonomousPolicy,
 	autonomousReleaseRemoteHash,
+	autonomousSharedProfile,
 	createPaperStopAutonomousReleaseActor,
 	STOP_DAY,
 } from "@dodash/models";
@@ -81,14 +82,25 @@ const deployment = {
 	leaseUntil: STOP_DAY.startAt + 86400000 + 300000,
 	costLimit: 12,
 };
-const network = Object.freeze({
-	profile: "FIXED_COLLECTOR_V1",
+const budgetTarget = {
 	run: candidate.run,
 	hash: digest(text(deployment)),
 	workerVersion,
 	configHash,
 	leaseUntil: deployment.leaseUntil,
 	costLimit: deployment.costLimit,
+};
+const shared = Object.freeze({
+	...budgetTarget,
+	...autonomousSharedProfile,
+	transportHash: digest("direct"),
+	validFrom: now,
+	validUntil: deployment.leaseUntil,
+	totalCost: 12,
+});
+const network = Object.freeze({
+	...budgetTarget,
+	profile: "FIXED_COLLECTOR_V1",
 	routeHash: digest("route"),
 	collectorHash: digest("collector"),
 	ipv4Hash: digest("exclusive IPv4"),
@@ -107,6 +119,7 @@ const network = Object.freeze({
 function fixture(
 	change = () => {},
 	verifier = createAutonomousReleaseAdmission(pins, network),
+	budget = text(network),
 ) {
 	const { challenge } = verifier;
 	const manifest = { ...deployment, hash: digest(text(deployment)) };
@@ -146,7 +159,7 @@ function fixture(
 				workerVersion,
 				origin: "PRIVATE_VERIFIED",
 				evidence: Buffer.from(
-					gate === "BUDGET" ? text(network) : `fixture ${gate}`,
+					gate === "BUDGET" ? budget : `fixture ${gate}`,
 				).toString("base64"),
 			}),
 		);
@@ -284,19 +297,12 @@ it("V1: one challenge, canonical signatures and external attachments give only a
 		expect(serialized).not.toContain(privateValue);
 });
 
-// Change the private bytes *before* all ten signatures and recompute the receipt.
-// A semantic rejection must still authenticate the dossier and consume its nonce.
+// Sign the actual private report digest before testing semantic rejection.
 function signedBudget(inner, observed = network) {
 	return fixture(
-		(dossier, proofs) => {
-			const envelope = JSON.parse(proofs.BUDGET);
-			envelope.evidence = Buffer.from(inner).toString("base64");
-			proofs.BUDGET = Buffer.from(text(envelope));
-			dossier.receipts.find((r) => r.gate === "BUDGET").digest = digest(
-				proofs.BUDGET,
-			);
-		},
+		undefined,
 		createAutonomousReleaseAdmission(pins, observed),
+		inner,
 	);
 }
 function missingBudget({ input, verifier }) {
@@ -313,6 +319,77 @@ function missingBudget({ input, verifier }) {
 	});
 	expect(verifier.inspect(input)).toBeNull();
 }
+it("V1: only independently pinned shared egress yields a one-use dormant shared diagnostic", () => {
+	const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+	try {
+		for (const observed of [{ ...shared }, { ...network }, undefined]) {
+			const valid = observed?.profile === "CLOUDFLARE_SHARED_V1";
+			diagnose((actor) => {
+				const port = inspectAutonomousRelease(
+					actor,
+					qualification,
+					pins,
+					observed,
+				);
+				if (observed)
+					observed.profile = valid ? network.profile : shared.profile;
+				const { input } = fixture(undefined, port, text(shared));
+				expect(port.inspect({ ...input, observed: shared })).toEqual({
+					status: "dormant",
+					code: valid ? "VERIFIED" : "BLOCKED",
+					missing: valid ? [] : ["BUDGET"],
+				});
+				expect(port.inspect(input).code).toBe("BLOCKED");
+			});
+		}
+	} finally {
+		clock.mockRestore();
+	}
+});
+it("V1: a signed shared report cannot replace fixed evidence or an independent transport pin", () => {
+	const swapped = { ...shared, transportHash: digest("other") };
+	missingBudget(signedBudget(text(network), shared));
+	missingBudget(signedBudget(text(shared), network));
+	missingBudget(signedBudget(text(shared), swapped));
+	missingBudget(signedBudget(text(swapped), shared));
+	missingBudget(signedBudget(`${text(shared)} `, shared));
+	const { input, verifier } = signedBudget(text(shared), shared);
+	const proof = verifier.inspect(input);
+	expect(diagnose(proof).code).toBe("VERIFIED");
+	for (const privateValue of [
+		shared.profile,
+		shared.transportHash,
+		JSON.parse(input.proofs.BUDGET).evidence,
+		"allocation",
+	])
+		expect(JSON.stringify(proof)).not.toContain(privateValue);
+});
+it("V1: matching shared claims cannot relax the signed target, coverage, cost or policy", () => {
+	for (const change of [
+		{ profile: "UNKNOWN" },
+		{ profile: network.profile },
+		{ ipv4Hash: network.ipv4Hash },
+		{ collectorHash: network.collectorHash },
+		{ hash: digest("other") },
+		{ configHash: digest("other") },
+		{ costLimit: 13 },
+		{ totalCost: 12.01 },
+		{ validFrom: now + 1 },
+		{ validUntil: shared.leaseUntil - 1 },
+		{ guaranteed: true },
+		{ exclusive: true },
+		{ fallback: true },
+		{ on429: "RETRY" },
+		{ otherUnitsPerMinute: 0 },
+		{ unitsPerMinute: 193 },
+		{ capacityPerMinute: 1201 },
+	]) {
+		const forged = { ...shared, ...change };
+		missingBudget(signedBudget(text(forged), forged));
+	}
+	const { profile, ...unmarked } = shared;
+	missingBudget(signedBudget(text(unmarked), unmarked));
+});
 it("V1: a signed opaque, malformed, oversized or noncanonical report loses only BUDGET", () => {
 	const canonical = text(network);
 	for (const report of [

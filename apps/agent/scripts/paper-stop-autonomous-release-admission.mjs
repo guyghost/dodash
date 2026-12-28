@@ -4,6 +4,7 @@ import {
 	autonomousGates,
 	initialPaperStopAutonomousRelease,
 	inspectAutonomousNetwork,
+	inspectAutonomousSharedNetwork,
 	resolvePaperStopAutonomousRelease,
 } from "@dodash/models";
 import { createAutonomousAdmission } from "./paper-stop-autonomous-admission.mjs";
@@ -99,9 +100,23 @@ function verifiedBudget(report, manifest, configHash, observed, now) {
 			leaseUntil,
 			costLimit,
 		};
-		return (
-			inspectAutonomousNetwork(proof, target, observed, now).code === "VERIFIED"
-		);
+		// Only the independent pin selects the policy. Never retry a rejected
+		// fixed dossier under shared-egress rules (or vice versa).
+		if (proof?.profile !== observed.profile) return false;
+		switch (observed.profile) {
+			case "FIXED_COLLECTOR_V1":
+				return (
+					inspectAutonomousNetwork(proof, target, observed, now).code ===
+					"VERIFIED"
+				);
+			case "CLOUDFLARE_SHARED_V1":
+				return (
+					inspectAutonomousSharedNetwork(proof, target, observed, now).code ===
+					"VERIFIED"
+				);
+			default:
+				return false;
+		}
 	} catch {
 		// An opaque or malformed report leaves only BUDGET unjustified.
 		return false;
