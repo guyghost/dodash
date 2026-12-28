@@ -1,5 +1,5 @@
 import { isDeepStrictEqual as same } from "node:util";
-import { autonomousPolicy } from "@dodash/models";
+import { autonomousPolicy, snapshotAutonomousAllocation } from "@dodash/models";
 import {
 	check,
 	decode,
@@ -36,7 +36,7 @@ export function createAutonomousJournal(
 	storage,
 	{ owner, now = Date.now, allocation: supplied } = {},
 ) {
-	const allocation = supplied && Object.freeze({ ...supplied });
+	const allocation = snapshotAutonomousAllocation(supplied);
 	const db = journalSql(storage);
 	const read = () => readTip(db);
 	const head = () => read().head;

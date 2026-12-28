@@ -1,4 +1,8 @@
-import { resolveAutonomousEgressBudget, STOP_DAY } from "@dodash/models";
+import {
+	resolveAutonomousEgressBudget,
+	STOP_DAY,
+	snapshotAutonomousAllocation,
+} from "@dodash/models";
 import { createAutonomousMarket } from "./paper-stop-autonomous-market.mjs";
 
 // Release adapter only. The durable owner supplies the attested allocation and
@@ -26,7 +30,7 @@ export function createAutonomousTransport({
 		throw Error("INVALID_CONFIG");
 	const pending = new Set();
 	const debits = structuredClone(history);
-	const envelope = Object.freeze({ ...allocation });
+	const envelope = snapshotAutonomousAllocation(allocation);
 	let mutationFailed = false,
 		terminal = null,
 		writes = Promise.resolve(),
@@ -42,7 +46,8 @@ export function createAutonomousTransport({
 		startAt,
 		request,
 		collector,
-		allocation: envelope,
+		// Only collectors need the reader to bind a second copy of this route.
+		allocation: collector ? envelope : undefined,
 		now: clock,
 		history: debits,
 		otherConnections,

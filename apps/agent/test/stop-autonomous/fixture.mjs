@@ -8,28 +8,41 @@ import { createAutonomousRuntime } from "./runtime.mjs";
 
 // Explicit synthetic ports for an offline rehearsal. Never imported by the
 // image or either deployment; no external allocator, keys, or network fallback.
-export async function rehearsal(storage, engine, market, alert, createAudit) {
+export async function rehearsal(
+	storage,
+	engine,
+	market,
+	alert,
+	createAudit,
+	directAllocation,
+) {
 	const plan = simulationPlan("DAY"),
 		owner = "sim-owner";
 	let at = plan.startAt - 1;
 	const now = () => at;
 	const leaseUntil = plan.startAt + dayMs + 350000;
 	const state = () => journal.head().state;
+	if (
+		directAllocation !== undefined &&
+		(!directAllocation || typeof market !== "function")
+	)
+		throw Error("INVALID_CONFIG");
 	const collector =
 		typeof market === "function"
 			? undefined
 			: market.createCollector(now, state);
-	const allocation = collector?.allocation ?? {
-		egress: "sim-egress",
-		actualEgress: "sim-egress",
-		verified: true,
-		validFrom: at,
-		validUntil: leaseUntil,
-		leaseUntil,
-		unitsPerMinute: 192,
-		otherUnitsPerMinute: 0,
-		costsKnown: true,
-	};
+	const allocation = directAllocation ??
+		collector?.allocation ?? {
+			egress: "sim-egress",
+			actualEgress: "sim-egress",
+			verified: true,
+			validFrom: at,
+			validUntil: leaseUntil,
+			leaseUntil,
+			unitsPerMinute: 192,
+			otherUnitsPerMinute: 0,
+			costsKnown: true,
+		};
 	const journal = createAutonomousJournal(storage, { owner, allocation, now });
 	await journal.append(
 		{

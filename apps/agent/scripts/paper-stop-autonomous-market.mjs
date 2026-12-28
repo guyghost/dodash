@@ -3,6 +3,7 @@ import {
 	continuousBatch,
 	resolvePaperStopMarket,
 	STOP_DAY,
+	snapshotAutonomousAllocation,
 	validateMarketGrid,
 	verifyAutonomousNetworkDeparture,
 } from "@dodash/models";
@@ -326,8 +327,9 @@ export function createAutonomousMarket({
 			otherConnections >= 0 &&
 			otherConnections < 6 &&
 			[now, reserve, check].every((fn) => typeof fn === "function") &&
+			// Direct allocations belong to the weighted transport, not this raw reader.
 			(collector === undefined
-				? typeof request === "function"
+				? typeof request === "function" && allocation === undefined
 				: request === undefined &&
 					startAt === STOP_DAY.startAt &&
 					collector &&
@@ -337,12 +339,15 @@ export function createAutonomousMarket({
 		"INVALID_CONFIG",
 	);
 	const accepted = collector ? collectorCodes : codes;
-	const envelope =
-		collector && allocation ? Object.freeze({ ...allocation }) : null;
+	const envelope = collector ? snapshotAutonomousAllocation(allocation) : null;
 	function route() {
 		requireThat(
 			envelope?.verified === true &&
-				isDeepStrictEqual(collector.allocation, envelope),
+				!Object.hasOwn(envelope, "profile") &&
+				isDeepStrictEqual(
+					snapshotAutonomousAllocation(collector.allocation),
+					envelope,
+				),
 			"BUDGET",
 		);
 	}
