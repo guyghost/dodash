@@ -19,6 +19,22 @@ export async function localEarly(path, service, run) {
 		earlyBundle(!!service),
 		earlyControlBundle(),
 	]);
+	return localEarlyPair(path, { owner, control, service }, run);
+}
+export async function localEarlyPair(
+	path,
+	{
+		owner,
+		control,
+		service,
+		market,
+		probe = Math.floor(Date.now() / 60000) * 60000,
+		workerVersion = randomUUID(),
+		controlVersion = randomUUID(),
+		pins = null,
+	},
+	run,
+) {
 	let outbound = 0;
 	const base = {
 		modules: true,
@@ -29,17 +45,19 @@ export async function localEarly(path, service, run) {
 			throw Error("UNSAFE");
 		},
 	};
-	const probe = Math.floor(Date.now() / 60000) * 60000;
+
 	const options = convertV4MiniflareOptions({
 		workers: [
 			{
 				...base,
 				name: "control",
 				script: control,
-				bindings: { PROBE_AT: probe, VERSION: { id: randomUUID() } },
+				bindings: { PROBE_AT: probe, VERSION: { id: controlVersion } },
 				durableObjects: {
 					CONTROL: { className: "EarlyControl", useSQLite: true },
+					SUPERVISOR: { className: "EarlySupervisor", useSQLite: true },
 				},
+				r2Buckets: { MAILBOX: "dodash-paper-early-control" },
 				serviceBindings: {
 					OWNER: { name: "owner", entrypoint: "EarlyService" },
 				},
@@ -48,15 +66,20 @@ export async function localEarly(path, service, run) {
 				...base,
 				name: "owner",
 				script: owner,
+				outboundService: market ?? base.outboundService,
 				bindings: {
 					PROBE_AT: probe,
-					VERSION: { id: randomUUID() },
+					VERSION: { id: workerVersion },
+					TRUST: pins,
 					IMAGE: image,
 				},
 				durableObjects: {
 					OWNER: { className: "AutonomousOwner", useSQLite: true },
 				},
-				serviceBindings: service ? { COMPUTE: service } : {},
+				serviceBindings: {
+					WATCH: { name: "control", entrypoint: "ControlService" },
+					...(service ? { COMPUTE: service } : {}),
+				},
 			},
 		],
 		durableObjectsPersist: path,
@@ -182,7 +205,9 @@ export async function rehearseEarly(
 					}
 					await delay(500);
 				}
-				await worker.stop();
+				// Use async DO RPC: a synchronous host Worker proxy would starve
+				// the very same Node loop serving the container's teardown.
+				await control.stop();
 				throw Error("EXPIRED");
 			},
 		);
