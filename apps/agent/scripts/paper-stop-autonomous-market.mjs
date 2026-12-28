@@ -1,8 +1,10 @@
+import { isDeepStrictEqual } from "node:util";
 import {
 	continuousBatch,
 	resolvePaperStopMarket,
 	STOP_DAY,
 	validateMarketGrid,
+	verifyAutonomousNetworkDeparture,
 } from "@dodash/models";
 
 const { products, intervalMs, warmup } = STOP_DAY;
@@ -88,7 +90,15 @@ export function autonomousBatch(startAt, revision, raw, previous = null) {
 	return batch;
 }
 
-function body(startAt, { family, productId, revision, slotAt }) {
+export const autonomousMarketUrl = "https://api.hyperliquid.xyz/info";
+export function autonomousMarketBody(
+	startAt,
+	{ family, productId, revision, slotAt },
+) {
+	requireThat(
+		products.includes(productId) && (family === "CANDLE" || family === "L2"),
+		"INVALID_JOURNAL",
+	);
 	const coin = productId.slice(0, -4);
 	if (family === "L2") return { type: "l2Book", coin };
 	const { close, startTime } = windowAt(startAt, revision);
@@ -181,7 +191,7 @@ function connections(limit) {
 		},
 	};
 }
-async function read(response, signal) {
+export async function readAutonomousMarketBytes(response, signal) {
 	if (response.status !== 200 || response.redirected || !response.body) {
 		void response.body?.cancel().catch(() => {});
 		throw Error("INCOMPLETE");
@@ -194,6 +204,7 @@ async function read(response, signal) {
 	const bytes = new Uint8Array(256 * 1024);
 	let size = 0;
 	try {
+		signal.throwIfAborted();
 		for (;;) {
 			const { done, value } = await reader.read();
 			signal.throwIfAborted();
@@ -204,9 +215,7 @@ async function read(response, signal) {
 			bytes.set(value, size);
 			size += value.length;
 		}
-		return JSON.parse(
-			new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, size)),
-		);
+		return bytes.subarray(0, size);
 	} catch {
 		cancel();
 		throw Error("INVALID_SOURCE");
@@ -214,6 +223,69 @@ async function read(response, signal) {
 		signal.removeEventListener("abort", cancel);
 		reader.releaseLock();
 	}
+}
+
+export function decodeAutonomousMarketBytes(bytes) {
+	try {
+		return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+	} catch {
+		throw Error("INVALID_SOURCE");
+	}
+}
+
+// A connector can only be decoded as a grid after comparison with the prior
+// raw row in autonomousBatch. No unvalidated row enters the engine.
+export function validateAutonomousMarketResult(
+	startAt,
+	attempt,
+	result,
+	previousBookAt = null,
+) {
+	const { productId, family } = attempt;
+	requireThat(
+		products.includes(productId) &&
+			result.productId === productId &&
+			result.slotAt === attempt.slotAt,
+	);
+	const coin = productId.slice(0, -4);
+	if (family === "CANDLE") {
+		validateRaw(result.raw, coin, windowAt(startAt, attempt.revision));
+		return null;
+	}
+	requireThat(family === "L2");
+	const quote = resolvePaperStopMarket({
+		...result,
+		coin,
+		quantity: null,
+		previousBookAt,
+	});
+	requireThat(quote.ok);
+	return quote.bookAt;
+}
+
+// Compare owner-clock bounds, not the collector's central timestamp alone.
+function collectorTiming(receipt, handoff, completed, attempt) {
+	const { earliestAt, sentAt, latestAt, receivedAt } = receipt;
+	requireThat(
+		[earliestAt, sentAt, latestAt, receivedAt, completed].every(
+			Number.isSafeInteger,
+		) &&
+			sentAt - earliestAt === latestAt - sentAt &&
+			latestAt <= receivedAt &&
+			receivedAt <= completed,
+		"INVALID_TIME",
+	);
+	const timing = verifyAutonomousNetworkDeparture(
+		attempt,
+		handoff,
+		sentAt,
+		latestAt - sentAt,
+	);
+	requireThat(timing === "VALID", timing);
+	const limit =
+		attempt.family === "CANDLE" ? earliestAt + 30000 : attempt.slotAt + 2000;
+	requireThat(receivedAt <= limit, "EXPIRED");
+	return { sentAt: latestAt, receivedAt };
 }
 
 const codes = new Set([
@@ -227,12 +299,20 @@ const codes = new Set([
 	"WATCH_LOST",
 	"EXPIRED",
 ]);
-// No ambient fetch: the only local capability is the injected request. The
+const collectorCodes = new Set([
+	...codes,
+	"INVALID_CONFIG",
+	"UNCERTAIN",
+	"MISMATCH",
+]);
+// No ambient fetch: either the injected request or a typed collector. The
 // owner reserves the complete vector in one durable transaction, synchronizes
 // and rereads it, then supplies a synchronous veto check before each effect.
 export function createAutonomousMarket({
 	startAt,
 	request,
+	collector,
+	allocation,
 	now,
 	reserve,
 	check,
@@ -245,9 +325,28 @@ export function createAutonomousMarket({
 			Number.isSafeInteger(otherConnections) &&
 			otherConnections >= 0 &&
 			otherConnections < 6 &&
-			[request, now, reserve, check].every((fn) => typeof fn === "function"),
+			[now, reserve, check].every((fn) => typeof fn === "function") &&
+			(collector === undefined
+				? typeof request === "function"
+				: request === undefined &&
+					startAt === STOP_DAY.startAt &&
+					collector &&
+					["reserve", "read", "stop"].every(
+						(key) => typeof collector[key] === "function",
+					)),
 		"INVALID_CONFIG",
 	);
+	const accepted = collector ? collectorCodes : codes;
+	const envelope =
+		collector && allocation ? Object.freeze({ ...allocation }) : null;
+	function route() {
+		requireThat(
+			envelope?.verified === true &&
+				isDeepStrictEqual(collector.allocation, envelope),
+			"BUDGET",
+		);
+	}
+	if (collector) route();
 	const controller = new AbortController(),
 		{ signal } = controller;
 	const budget = limits(startAt, history),
@@ -256,8 +355,17 @@ export function createAutonomousMarket({
 		books = new Map();
 	let reason = null;
 	function close(code = "STOP") {
-		reason ??= codes.has(code) ? code : "STOP";
-		controller.abort();
+		if (reason) return;
+		reason = accepted.has(code) ? code : "STOP";
+		try {
+			// Tell the collector the specific veto before signal cancellation can
+			// turn it into a generic STOP. Never dilute an observed 429.
+			collector?.stop(reason);
+		} catch {
+			if (reason !== "RATE_LIMIT") reason = "UNCERTAIN";
+		} finally {
+			controller.abort();
+		}
 	}
 	function guard() {
 		if (reason) throw Error(reason);
@@ -280,7 +388,7 @@ export function createAutonomousMarket({
 			guard();
 			await Promise.race([pool.acquire(), stopped.promise]);
 			guard();
-			let response, sentAt;
+			let response, sentAt, receivedAt;
 			try {
 				requireThat(check(attempt) === true, "STOP");
 				guard();
@@ -291,10 +399,33 @@ export function createAutonomousMarket({
 						sentAt <= slotAt + 500,
 					"INVALID_TIME",
 				);
-				budget.debit(attempt, sentAt);
-				deadline(candle ? 30000 : slotAt + 2000 - sentAt);
-				const pending = request("https://api.hyperliquid.xyz/info", options);
-				response = await Promise.race([pending, stopped.promise]);
+				if (collector) {
+					// The private handoff is not a departure. Until the receipt arrives,
+					// allow the remaining 500 ms margin, never an extra 500 ms after send.
+					route();
+					deadline(slotAt + (candle ? 30500 : 2000) - sentAt);
+					const receipt = await Promise.race([
+						collector.read(attempt, signal),
+						stopped.promise,
+					]);
+					guard();
+					response = receipt?.response;
+					requireThat(response, "UNCERTAIN");
+					if (response.status !== 429) {
+						({ sentAt, receivedAt } = collectorTiming(
+							receipt,
+							sentAt,
+							now(),
+							attempt,
+						));
+						budget.debit(attempt, sentAt);
+					}
+				} else {
+					budget.debit(attempt, sentAt);
+					deadline(candle ? 30000 : slotAt + 2000 - sentAt);
+					const pending = request(autonomousMarketUrl, options);
+					response = await Promise.race([pending, stopped.promise]);
+				}
 				if (response.status === 429) {
 					close("RATE_LIMIT");
 					void response.body?.cancel().catch(() => {});
@@ -303,39 +434,41 @@ export function createAutonomousMarket({
 			} finally {
 				pool.release();
 			}
-			const raw = await Promise.race([read(response, signal), stopped.promise]);
+			const raw = decodeAutonomousMarketBytes(
+				await Promise.race([
+					readAutonomousMarketBytes(response, signal),
+					stopped.promise,
+				]),
+			);
 			guard();
-			const receivedAt = now();
-			requireThat(
-				Number.isSafeInteger(receivedAt) && receivedAt >= sentAt,
-				"INVALID_TIME",
-			);
-			requireThat(
-				receivedAt <= (candle ? sentAt + 30000 : slotAt + 2000),
-				"INCOMPLETE",
-			);
-			const result = { productId, receivedAt, raw, sentAt, slotAt };
-			if (candle) {
-				// Do not decode a connector until autonomousBatch has compared the
-				// previous raw row. An incomplete result can never enter the engine.
-				validateRaw(
-					raw,
-					productId.slice(0, -4),
-					windowAt(startAt, attempt.revision),
+			if (!collector) {
+				receivedAt = now();
+				requireThat(
+					Number.isSafeInteger(receivedAt) && receivedAt >= sentAt,
+					"INVALID_TIME",
 				);
-			} else {
-				const quote = resolvePaperStopMarket({
-					...result,
-					coin: productId.slice(0, -4),
-					quantity: null,
-					previousBookAt: books.get(productId) ?? null,
-				});
-				requireThat(quote.ok);
-				books.set(productId, quote.bookAt);
+				requireThat(
+					receivedAt <= (candle ? sentAt + 30000 : slotAt + 2000),
+					"INCOMPLETE",
+				);
 			}
+			const result = { productId, receivedAt, raw, sentAt, slotAt };
+			const bookAt = validateAutonomousMarketResult(
+				startAt,
+				attempt,
+				result,
+				books.get(productId) ?? null,
+			);
+			if (bookAt !== null) books.set(productId, bookAt);
 			return result;
 		} catch (error) {
-			close(codes.has(error?.message) ? error.message : "INCOMPLETE");
+			close(
+				accepted.has(error?.message)
+					? error.message
+					: collector
+						? "UNCERTAIN"
+						: "INCOMPLETE",
+			);
 			throw Error(reason);
 		} finally {
 			clearTimeout(timer);
@@ -377,32 +510,44 @@ export function createAutonomousMarket({
 					["L2", "CANDLE"].includes(a.family),
 				"INVALID_JOURNAL",
 			);
+			const body = autonomousMarketBody(startAt, a);
+			if (collector) {
+				// A typed attempt never carries its own URL, headers or request body.
+				requireThat(Reflect.ownKeys(a).length === 7, "INVALID_JOURNAL");
+				return null;
+			}
 			return {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				redirect: "error",
 				credentials: "omit",
 				signal,
-				body: JSON.stringify(body(startAt, a)),
+				body: JSON.stringify(body),
 			};
 		});
 		for (const key of keys) busy.add(key);
 		const ready = (async () => {
 			let rows;
 			try {
+				if (collector) route();
 				rows = await reserve(Object.freeze(group));
 			} catch (e) {
-				throw Error(codes.has(e?.message) ? e.message : "INVALID_JOURNAL");
+				throw Error(accepted.has(e?.message) ? e.message : "INVALID_JOURNAL");
 			}
 			requireThat(
 				JSON.stringify(rows) === JSON.stringify(group),
 				"INVALID_JOURNAL",
 			);
 			budget.preflight(group, now());
+			if (collector) {
+				guard();
+				route();
+				await collector.reserve(group);
+			}
 		})();
 		// Keep the journal and returned promises in the owner's canonical order.
 		const order = [...group.keys()];
-		if (prioritizeBooks)
+		if (prioritizeBooks || collector)
 			order.sort(
 				(i, j) =>
 					Number(group[i].family === "CANDLE") -

@@ -6,6 +6,7 @@ import { createAutonomousMarket } from "./paper-stop-autonomous-market.mjs";
 export function createAutonomousTransport({
 	startAt,
 	request,
+	collector,
 	now,
 	reserve,
 	check,
@@ -40,6 +41,8 @@ export function createAutonomousTransport({
 	const market = createAutonomousMarket({
 		startAt,
 		request,
+		collector,
+		allocation: envelope,
 		now: clock,
 		history: debits,
 		otherConnections,

@@ -7,7 +7,11 @@ import {
 } from "./paper-stop-autonomous-fixture.mjs";
 import {
 	autonomousBatch,
+	autonomousMarketBody,
+	autonomousMarketUrl,
 	createAutonomousMarket,
+	decodeAutonomousMarketBytes,
+	readAutonomousMarketBytes,
 } from "./paper-stop-autonomous-market.mjs";
 import { dayBatches } from "./paper-stop-day-engine.mjs";
 
@@ -421,5 +425,222 @@ describe("P2.1z reserved group", () => {
 		);
 		expect(request).toHaveBeenCalledTimes(6);
 		expect(() => m.dispatch(one)).toThrow("RATE_LIMIT");
+	});
+});
+
+describe("P2.1z5 V2 typed collector reader", () => {
+	const allocation = {
+		verified: true,
+		egress: "unit-A",
+		actualEgress: "unit-A",
+		validFrom: startAt,
+		validUntil: STOP_DAY.endAt + 120000,
+		leaseUntil: STOP_DAY.endAt + 120000,
+		costsKnown: true,
+		unitsPerMinute: 192,
+		otherUnitsPerMinute: 0,
+	};
+	function fixture(overrides = {}) {
+		let at = slot + 10;
+		const collector = {
+			allocation: { ...allocation },
+			reserve: vi.fn(),
+			stop: vi.fn(),
+			read: vi.fn(async (a) => {
+				await Promise.resolve();
+				const raw =
+					a.family === "CANDLE"
+						? autonomousCandles(startAt, a.revision)[
+								products.indexOf(a.productId)
+							]
+						: autonomousBook(position(a.productId), slot);
+				const receipt = {
+					response: Response.json(raw),
+					earliestAt: slot + 490,
+					sentAt: slot + 495,
+					latestAt: slot + 500,
+					receivedAt: slot + 600,
+					...overrides,
+				};
+				at = receipt.receivedAt + 4;
+				return receipt;
+			}),
+		};
+		return {
+			collector,
+			create: (opts = {}) =>
+				market({
+					now: () => at,
+					request: undefined,
+					collector,
+					allocation,
+					...opts,
+				}),
+		};
+	}
+	it("exports only the two anonymous request shapes, never a caller-selected endpoint or product", () => {
+		expect(autonomousMarketUrl).toBe("https://api.hyperliquid.xyz/info");
+		expect(autonomousMarketBody(startAt, one[0])).toEqual({
+			type: "l2Book",
+			coin: "BTC",
+		});
+		for (const r of [1, 2]) {
+			const close = due(r) - 60000;
+			expect(
+				autonomousMarketBody(startAt, attempts("CANDLE", due(r), r)[0]),
+			).toEqual({
+				type: "candleSnapshot",
+				req: {
+					coin: "BTC",
+					interval: "5m",
+					startTime: close - (r === 1 ? 201 : 2) * 300000,
+					endTime: close - 1,
+				},
+			});
+		}
+		for (const delta of [{ family: "account" }, { productId: "X-USD" }])
+			expect(() =>
+				autonomousMarketBody(startAt, { ...one[0], ...delta }),
+			).toThrow("INVALID_JOURNAL");
+	});
+	it("shares a bounded byte reader and separates strict UTF-8/JSON decoding", async () => {
+		const signal = new AbortController().signal;
+		const bytes = await readAutonomousMarketBytes(
+			new Response("[]".padEnd(262144)),
+			signal,
+		);
+		expect(bytes.byteLength).toBe(262144);
+		expect(decodeAutonomousMarketBytes(bytes)).toEqual([]);
+		await expect(
+			readAutonomousMarketBytes(new Response("x".repeat(262145)), signal),
+		).rejects.toThrow("INVALID_SOURCE");
+		expect(() => decodeAutonomousMarketBytes(Uint8Array.of(255))).toThrow(
+			"INVALID_SOURCE",
+		);
+	});
+	it("rejects ambiguous capabilities, allocation substitution, extra wire fields or late changes before owner debit", async () => {
+		const { create, collector } = fixture();
+		const reserve = vi.fn();
+		expect(() => create({ request: vi.fn() })).toThrow("INVALID_CONFIG");
+		expect(() => create({ collector: { ...collector, stop: null } })).toThrow(
+			"INVALID_CONFIG",
+		);
+		expect(() =>
+			create({ allocation: { ...allocation, unitsPerMinute: 193 } }),
+		).toThrow("BUDGET");
+		const m = create({ reserve });
+		for (const key of ["url", "headers", "body"])
+			expect(() => m.dispatch([{ ...one[0], [key]: "x" }])).toThrow(
+				"INVALID_JOURNAL",
+			);
+		collector.allocation.actualEgress = "other";
+		await testError(m, "BUDGET");
+		expect(reserve).not.toHaveBeenCalled();
+		expect(collector.read).not.toHaveBeenCalled();
+	});
+	it("requires exact owner confirmation then collector reservation before read; STOP during sync forbids a late effect", async () => {
+		const { create, collector } = fixture();
+		const gate = Promise.withResolvers();
+		const m = create({ reserve: () => gate.promise });
+		const result = testError(m, "STOP");
+		m.close();
+		gate.resolve(one);
+		await result;
+		expect(collector.stop).toHaveBeenCalledExactlyOnceWith("STOP");
+		expect(collector.reserve).not.toHaveBeenCalled();
+		expect(collector.read).not.toHaveBeenCalled();
+		const bad = fixture();
+		await testError(bad.create({ reserve: () => [] }), "INVALID_JOURNAL");
+		expect(bad.collector.reserve).not.toHaveBeenCalled();
+	});
+	it.each([
+		"MISMATCH",
+		"EXPIRED",
+		"UNCERTAIN",
+		"INVALID_CONFIG",
+		"INVALID_SOURCE",
+		"BUDGET",
+		"WATCH_LOST",
+		"RATE_LIMIT",
+		"unknown",
+	])("vetoes siblings and preserves the closed error code %s", async (code) => {
+		const { create, collector } = fixture();
+		collector.read.mockRejectedValue(Error(code));
+		const m = create();
+		const expected = code === "unknown" ? "UNCERTAIN" : code;
+		await testError(m, expected, eight);
+		expect(collector.stop).toHaveBeenCalledExactlyOnceWith(expected);
+		expect(collector.read).toHaveBeenCalledTimes(6);
+		expect(() => m.dispatch(one)).toThrow(expected);
+	});
+	it("cannot dispatch after a lost collector reservation acknowledgment", async () => {
+		const { create, collector } = fixture();
+		collector.reserve.mockRejectedValueOnce(Error("UNCERTAIN"));
+		await testError(create(), "UNCERTAIN");
+		expect(collector.read).not.toHaveBeenCalled();
+		expect(collector.stop).toHaveBeenCalledOnce();
+	});
+	it.each([
+		{ earliestAt: slot + 9 },
+		{ sentAt: slot + 501 },
+		{ latestAt: slot + 501 },
+		{ latestAt: slot + 494 },
+		{ receivedAt: slot + 499 },
+		{ earliestAt: slot + 1.5 },
+	])(
+		"requires the full possible departure interval to be causal and within 500ms: %j",
+		async (delta) => {
+			await testError(fixture(delta).create(), "INVALID_TIME");
+		},
+	);
+	it("rejects a +501ms upper departure despite an earlier central timestamp", async () => {
+		await testError(
+			fixture({ earliestAt: slot + 489, latestAt: slot + 501 }).create(),
+			"EXPIRED",
+		);
+	});
+	it.each(["L2", "CANDLE"])(
+		"checks %s exact deadline using complete receipt, not the later local decode time",
+		async (family) => {
+			const group = attempts(family);
+			const receivedAt = slot + (family === "L2" ? 2000 : 30490);
+			const result = await Promise.all(
+				fixture({ receivedAt }).create().dispatch(group),
+			);
+			expect(result.map((r) => [r.sentAt, r.receivedAt])).toEqual(
+				Array(4).fill([slot + 500, receivedAt]),
+			);
+			await testError(
+				fixture({ receivedAt: receivedAt + 1 }).create(),
+				"EXPIRED",
+				group,
+			);
+		},
+	);
+	it("keeps 429 authoritative without receipt timing, including a failed stop acknowledgment", async () => {
+		const { create, collector } = fixture();
+		collector.read.mockResolvedValue({
+			response: new Response(null, { status: 429 }),
+		});
+		collector.stop.mockImplementation(() => {
+			throw Error("lost");
+		});
+		const m = create();
+		await testError(m, "RATE_LIMIT", eight);
+		expect(collector.read).toHaveBeenCalledTimes(6);
+		expect(collector.stop).toHaveBeenCalledExactlyOnceWith("RATE_LIMIT");
+		expect(
+			collector.read.mock.calls.every(([, signal]) => signal.aborted),
+		).toBe(true);
+	});
+	it("handles untrusted response data and raw 429 without fallback", async () => {
+		for (const [response, code] of [
+			[Response.json({}), "INVALID_SOURCE"],
+			[new Response(null, { status: 429 }), "RATE_LIMIT"],
+		]) {
+			const { create, collector } = fixture({ response });
+			await testError(create(), code);
+			expect(collector.stop).toHaveBeenCalledExactlyOnceWith(code);
+		}
 	});
 });

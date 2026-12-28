@@ -1,6 +1,7 @@
 import { STOP_DAY } from "@dodash/models";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	autonomousBook,
 	autonomousCandles,
 	autonomousRequest,
 } from "./paper-stop-autonomous-fixture.mjs";
@@ -277,5 +278,129 @@ describe("P2.1z2 V2 injected transport", () => {
 	it("requires injected requests; no implicit network or unsafe header cap", () => {
 		expect(() => setup({ request: undefined })).toThrow("INVALID_CONFIG");
 		expect(() => setup({ otherConnections: 6 })).toThrow("INVALID_CONFIG");
+	});
+});
+
+describe("P2.1z5 V3 collector transport", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(slot);
+	});
+	afterEach(() => vi.useRealTimers());
+	function fixture(delay, options = {}) {
+		const collector = {
+			allocation: { ...allocation },
+			reserve: vi.fn(),
+			stop: vi.fn(),
+			read: vi.fn(async (a, signal) => {
+				const at = Date.now();
+				const { slotAt, productId, family, revision } = a;
+				const elapsed = delay(a);
+				await wait(elapsed);
+				signal.throwIfAborted();
+				const raw =
+					family === "CANDLE"
+						? autonomousCandles(startAt, revision)[products.indexOf(productId)]
+						: autonomousBook({ productId, stop: 100, quantity: 4 }, slotAt);
+				return {
+					response: Response.json(raw),
+					earliestAt: at + 10,
+					sentAt: at + 15,
+					latestAt: at + 20,
+					receivedAt: Date.now(),
+				};
+			}),
+		};
+		return {
+			...setup({ request: undefined, collector, ...options }),
+			collector,
+		};
+	}
+	it("reserves the canonical group twice in order, sends L2 first, and collects the next slot while a 30s candle is outstanding", async () => {
+		const { t, reserve, collector, deliver } = fixture((a) =>
+			a.productId === products[0] && a.family === "CANDLE" ? 30010 : 100,
+		);
+		t.dispatch(group);
+		await advance(0);
+		expect(reserve).toHaveBeenCalledBefore(collector.reserve);
+		expect(collector.reserve).toHaveBeenCalledExactlyOnceWith(group);
+		expect(collector.reserve).toHaveBeenCalledBefore(collector.read);
+		expect(collector.read.mock.calls.map(([a]) => a.family)).toEqual([
+			"L2",
+			"L2",
+			"L2",
+			"L2",
+			"CANDLE",
+			"CANDLE",
+		]);
+		await advance(5000);
+		expect(deliver).toHaveBeenCalledTimes(7);
+		t.dispatch(attempts(slot + 5000));
+		await advance(100);
+		expect(deliver).toHaveBeenCalledTimes(11);
+		await advance(24910);
+		await t.drain();
+		expect(t.reason()).toBe(null);
+		expect(deliver).toHaveBeenCalledTimes(12);
+		expect(deliver.mock.calls.at(-1)[1]).toMatchObject({
+			sentAt: slot + 20,
+			receivedAt: slot + 30010,
+		});
+		expect(
+			deliver.mock.calls
+				.filter(([a]) => a.family === "CANDLE")
+				.map(([, r]) => r.sentAt - slot),
+		).toEqual([20, 120, 120, 20]);
+	});
+	it.each([480, 481])(
+		"checks the last queued departures after %i ms plus collector uncertainty",
+		async (delay) => {
+			const { t, collector, deliver } = fixture(() => delay);
+			t.dispatch(group);
+			await advance(2 * delay);
+			await t.drain();
+			expect(collector.read).toHaveBeenCalledTimes(8);
+			expect(t.reason()).toBe(delay === 480 ? null : "EXPIRED");
+			expect(deliver).toHaveBeenCalledTimes(delay === 480 ? 8 : 6);
+			if (delay === 480)
+				expect(deliver.mock.calls.at(-1)[1].sentAt).toBe(slot + 500);
+		},
+	);
+	it("retains the conservative departure debit at the rolling boundary", async () => {
+		const { t, collector, halt } = fixture(() => 100);
+		for (let i = 0; i < 12; i++) {
+			t.dispatch(attempts(slot + 5000 * i, "L2", 2));
+			await advance(5000);
+		}
+		t.dispatch(attempts(slot + 60000, "L2", 2));
+		await t.drain();
+		expect(t.reason()).toBe("BUDGET");
+		expect(collector.read).toHaveBeenCalledTimes(48);
+		expect(collector.stop).toHaveBeenCalledExactlyOnceWith("BUDGET");
+		expect(halt).toHaveBeenCalledExactlyOnceWith("BUDGET");
+	});
+	it("closes before a blocked confirmation can release any read, without awaiting stop", async () => {
+		const gate = Promise.withResolvers();
+		const { t, collector } = fixture(() => 50);
+		collector.reserve.mockReturnValue(gate.promise);
+		t.dispatch(group);
+		await advance(0);
+		t.close();
+		expect(collector.stop).toHaveBeenCalledExactlyOnceWith("STOP");
+		await t.drain();
+		gate.resolve();
+		await advance(100);
+		expect(collector.read).not.toHaveBeenCalled();
+	});
+	it("aborts timed-out buffered reads and stays terminal on late delivery", async () => {
+		const { t, collector, deliver } = fixture(() => 2001);
+		t.dispatch(books);
+		await advance(2001);
+		await t.drain();
+		expect(collector.stop).toHaveBeenCalledExactlyOnceWith("INCOMPLETE");
+		expect(deliver).not.toHaveBeenCalled();
+		expect(
+			collector.read.mock.calls.every(([, signal]) => signal.aborted),
+		).toBe(true);
 	});
 });
