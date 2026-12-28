@@ -4,7 +4,11 @@
 
 **Le compte avait la capacité de calcul nécessaire pour une instance. Le coût total et la disponibilité du quota réseau ne sont pas établis.** Le candidat reste `staged / BLOCKED`. Aucun achat, déploiement, accès au marché, changement de compte, reçu `BUDGET` ou réservation de créneau.
 
-## Décision proposée
+## Mise à jour du 28 décembre 2026
+
+Le [profil partagé P2.1z7](paper-stop-autonomous-shared-2026-12-28.md) remplace la recherche d’une sortie exclusive pour le paper trading. Les 192 unités sont un plafond **interne**, pas une réservation. Les 1 008 unités restantes ne sont ni mesurées ni garanties. La preuve signée doit indiquer cette incertitude et l’arrêt sur 429. Les calculs de coût et de charge restent utiles ; la vérification d’exclusivité décrite ci-dessous ne s’applique qu’au profil fixe. Le [service a depuis été publié en veille](paper-stop-autonomous-qualification-2026-12-27.md).
+
+## Décision proposée le 27 décembre (historique)
 
 1. **Avant de payer pour une IP**, vérifier si le compte dispose déjà d’une sortie dédiée Gateway dans *Address space → Leased IPs*, avec une route de secours maîtrisée. Sinon, comparer au prix d’un relais privé déjà disponible à IP fixe, indépendant du poste local. Un relais serait un changement d’architecture à examiner séparément : authentification, deux lectures publiques autorisées seulement, absence de renvoi, mesure du départ réel, respect des délais et arrêt en cas d’incertitude. Ne pas acheter une offre Enterprise pour ce seul essai sur la base de cette estimation.
 2. **Avant même de publier la version en veille**, établir le coût et l’espace restant du registre, choisir la politique de planification et conserver la limite d’une instance. Recontrôler nom, droits, capacité et repli sur la configuration exacte. La version en veille ne nécessite pas d’IP marché, car elle ne doit jamais envoyer de requête ni démarrer de conteneur.

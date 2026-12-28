@@ -1,0 +1,57 @@
+{
+	"scope": "P2.1z7",
+	"code": "6e7f448",
+	"verdict": "NOT_TESTED",
+	"reason": "CRON_OUTSIDE_WINDOW",
+	"dateUtc": "2026-12-28",
+	"probeAt": 1798480800000,
+	"latestTickAt": 1798480845000,
+	"slotAt": 1798480860000,
+	"plannedReads": 8,
+	"plannedUnits": 92,
+	"temporary": {
+		"version": 4,
+		"confirmedAt": 1798479160704,
+		"schedule": "0 18 28 12 *",
+		"moduleSha256": "773a801548adb8fe603da212947a3f93248e4fd03a1a7845af90dba0ffa1e42f",
+		"moduleBytes": 156252,
+		"publicUrls": 0
+	},
+	"cloudflareTrace": {
+		"scheduledTime": 1798480849000,
+		"timestamp": 1798480850255,
+		"wallTimeMs": 2,
+		"cpuTimeMs": 1,
+		"outcome": "ok",
+		"truncated": false,
+		"supervisorReceipt": null,
+		"sha256": "566c73baee763ef0e6f6929fd5a0caca2490390265a5b00a95166a1a5e30445c"
+	},
+	"offlineReplay": {
+		"timesAfterCloseMs": [49000, 50255],
+		"reducer": "EXPIRED",
+		"handler": "REFUSED",
+		"ownerLookups": 0,
+		"marketRequests": 0
+	},
+	"market": {
+		"dispatchedByCodePath": 0,
+		"successRate": null,
+		"latencyMs": null,
+		"http429Rate": null
+	},
+	"restoration": {
+		"version": 5,
+		"moduleIdenticalToVersion": 3,
+		"moduleSha256": "11568259d4e721064c6924969012822e21a8e98840b3896fc2741363f6f3949c",
+		"confirmedAt": 1798480923500,
+		"recheckedAt": [1798480944020, 1798481015518],
+		"deployedTargets": 0,
+		"publicUrls": 0,
+		"instancesActive": 0,
+		"instancesStarting": 0,
+		"storedObjectsBeforeAndAfter": 1,
+		"namedExportHttpStatus": 500,
+		"exportAvailable": false
+	}
+}

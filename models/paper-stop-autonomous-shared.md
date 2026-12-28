@@ -26,3 +26,7 @@ Le [profil fixe](paper-stop-autonomous-network.md) exige une IPv4 exclusive pour
 - V2 — Journal et transport intégrés, résultats désordonnés, 429 en vol, données périmées, annulation, veto durable et absence de renvoi. Parité réducteur/acteur de la sonde, identités, duplications, échéances incluses et dépassées, réponse tardive, échec stable.
 - V3 — Répétition locale Worker + SQLite avec sortie interceptée, identité et huit POST exacts, doublon, perte, contrôle du rapport et du repli, refus HTTP, `cf deploy --dry-run` et contexte natif inchangé. Régression globale.
 - V4 — Si autorisé seulement : contrôle de la cible, essai privé et fermeture vérifiée. Rapporter le taux de réussite et les délais constatés, ou l’obstacle ; aucune extrapolation à 24 h. Le pilote reste soumis à sa propre validation.
+
+## Validation du 2026-12-28
+
+Statut : normatif pour le profil partagé et la sonde décrits ci-dessus. Après revue, accord humain pour V1–V3 et, sous réserve des contrôles, V4 sur l’offre existante : une seule fenêtre de huit lectures au maximum, sans relance et avec retour en veille. Aucun droit permanent d’émission. Voir le [compte rendu](../docs/operations/paper-stop-autonomous-shared-2026-12-28.md).
