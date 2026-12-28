@@ -143,13 +143,21 @@ it.each([
 	append({ type: "START", now: T }, null, ack);
 	expect((await verifier().checkpoint(1)).code).toBe(code);
 });
-it("V4 refuses an old generation, a gap and an omitted sale even before launching C", async () => {
-	const { append, verifier, file } = fixture();
+it("V4 refuses an old generation before launching C", async () => {
+	const { append, verifier } = fixture();
 	append({ type: "START", now: T });
 	expect((await verifier({ generation: 2 }).checkpoint(1)).code).toBe(
 		"INVALID_JOURNAL",
 	);
+});
+it("V4 refuses a gap before launching C", async () => {
+	const { append, verifier } = fixture();
+	append({ type: "START", now: T });
 	expect((await verifier().checkpoint(2)).code).toBe("INCOMPLETE");
+});
+it("V4 refuses an omitted sale before launching C", async () => {
+	const { append, verifier, file } = fixture();
+	append({ type: "START", now: T });
 	append({ type: "BOOK", now: T + 1, fill: { fee: 1 } });
 	writeFileSync(file, readFileSync(file, "utf8").replace('{"fee":1}', "null"));
 	expect((await verifier().checkpoint(2)).code).toBe("MISMATCH");
