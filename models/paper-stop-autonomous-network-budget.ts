@@ -4,6 +4,7 @@ import {
 	autonomousPolicy,
 	autonomousTime,
 } from "./paper-stop-autonomous-admission.js";
+import { planAutonomousEarly } from "./paper-stop-autonomous-early.js";
 import {
 	type AutonomousFixedAllocation,
 	type AutonomousSharedAllocation,
@@ -14,6 +15,7 @@ import { STOP_DAY } from "./paper-stop-day.js";
 
 export type AutonomousNetworkTarget = Readonly<{
 	run: string;
+	qualifiedAt?: number;
 	hash: string;
 	workerVersion: string;
 	configHash: string;
@@ -98,18 +100,29 @@ function evidence(
 	observed: unknown,
 	now: unknown,
 ) {
-	const fields = profile === fixed ? fixedFields : sharedFields;
 	try {
+		const early =
+			profile !== fixed &&
+			target !== null &&
+			typeof target === "object" &&
+			Object.hasOwn(target, "qualifiedAt");
+		const keys = early ? [...targetKeys, "qualifiedAt"] : targetKeys;
+		const fields =
+			profile === fixed
+				? fixedFields
+				: early
+					? [...sharedFields, "qualifiedAt"]
+					: sharedFields;
 		if (proof === observed || !time(now)) return null;
 		const p = snapshot(proof, fields),
-			t = snapshot(target, targetKeys),
+			t = snapshot(target, keys),
 			o = snapshot(observed, fields);
 		if (
 			!p ||
 			!t ||
 			!o ||
 			fields.some((k) => p[k] !== o[k]) ||
-			targetKeys.some((k) => p[k] !== t[k]) ||
+			keys.some((k) => p[k] !== t[k]) ||
 			Object.entries(profile).some(([k, v]) => p[k] !== v)
 		)
 			return null;
@@ -125,8 +138,18 @@ function evidence(
 			totalCost,
 			transportHash,
 		} = p;
+		const plan =
+			early && time(p.qualifiedAt)
+				? planAutonomousEarly(p.qualifiedAt, [])
+				: null;
 		if (
-			run !== "PAPER-C-20270131-v1" ||
+			plan === "BLOCKED" ||
+			(early &&
+				(!plan || plan.qualifiedAt > now || leaseUntil !== plan.leaseUntil))
+		)
+			return null;
+		if (
+			run !== (plan?.run ?? "PAPER-C-20270131-v1") ||
 			!digest(hash) ||
 			!digest(configHash) ||
 			typeof workerVersion !== "string" ||
@@ -135,8 +158,14 @@ function evidence(
 			) ||
 			!digest(transportHash) ||
 			!time(leaseUntil) ||
-			!autonomousLease("DAY", now, STOP_DAY.endAt, leaseUntil) ||
-			leaseUntil <= STOP_DAY.endAt + autonomousPolicy.publishMs ||
+			!autonomousLease(
+				plan ? "EARLY" : "DAY",
+				now,
+				plan?.endAt ?? STOP_DAY.endAt,
+				leaseUntil,
+			) ||
+			leaseUntil <=
+				(plan?.endAt ?? STOP_DAY.endAt) + autonomousPolicy.publishMs ||
 			!time(validFrom) ||
 			validFrom > now ||
 			!time(validUntil) ||
@@ -149,6 +178,7 @@ function evidence(
 			return null;
 		return {
 			p,
+			plan,
 			transportHash,
 			coverage: {
 				verified: true,
@@ -205,6 +235,7 @@ export function inspectAutonomousSharedNetwork(
 	if (!result) return blocked;
 	const allocation = Object.freeze({
 		...autonomousSharedProfile,
+		...(result.plan ? { qualifiedAt: result.plan.qualifiedAt } : {}),
 		transportHash: result.transportHash,
 		...result.coverage,
 	});

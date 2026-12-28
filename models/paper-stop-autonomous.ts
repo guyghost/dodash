@@ -110,7 +110,12 @@ function start(s: State, e: Extract<Event, { type: "SIMULATE" | "ARM" }>) {
 		!id(run) ||
 		!id(owner) ||
 		!digest(hash) ||
-		!autonomousCalendar(mode, startAt) ||
+		(mode === "EARLY"
+			? simulated &&
+				(run !== "SIM-EARLY-20261230-v1" ||
+					startAt !== Date.UTC(2026, 11, 30) ||
+					Object.hasOwn(e, "qualifiedAt"))
+			: !autonomousCalendar(mode, startAt)) ||
 		(simulated && !run.startsWith("SIM-")) ||
 		e.now > startAt + grid.intervalMs + grid.wakeDelayMs ||
 		!autonomousWatch(e.now, watchUntil) ||
@@ -119,6 +124,9 @@ function start(s: State, e: Extract<Event, { type: "SIMULATE" | "ARM" }>) {
 		return fail(s, "INVALID_CONFIG");
 	return update(s, simulated ? "SIMULATED" : "ARMED", {
 		status: "waiting",
+		...(!simulated && mode === "EARLY"
+			? { qualifiedAt: e.manifest.qualifiedAt! }
+			: {}),
 		simulated,
 		owner,
 		hash,

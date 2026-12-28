@@ -11,6 +11,7 @@ import {
 	autonomousPolicy as policy,
 	autonomousTime as time,
 } from "./paper-stop-autonomous-admission.js";
+import { planAutonomousEarly } from "./paper-stop-autonomous-early.js";
 import { STOP_DAY as grid } from "./paper-stop-day.js";
 export const terminal = (s: State) =>
 	["ended", "failed", "halted"].includes(s.status);
@@ -19,7 +20,7 @@ export const movable = (s: State) =>
 export const finished = (s: State) => s.revision === grid.count * s.segment;
 export const positive = (n: number) => Number.isFinite(n) && n > 0;
 export function candleAt(s: State) {
-	return movable(s) && !(finished(s) && s.mode === "DAY")
+	return movable(s) && !(finished(s) && s.mode !== "CONTINUOUS")
 		? s.closeAt + grid.wakeDelayMs
 		: null;
 }
@@ -30,7 +31,7 @@ function nextSlot(s: State) {
 		if (p && !s.inFlight.some((a) => a.family === "L2" && a.productId === id))
 			next = Math.min(next, p.nextAt);
 	}
-	return !Number.isFinite(next) || (s.mode === "DAY" && next >= s.endAt)
+	return !Number.isFinite(next) || (s.mode !== "CONTINUOUS" && next >= s.endAt)
 		? null
 		: next;
 }
@@ -101,6 +102,28 @@ export function expired(s: State, now: number, responding?: Attempt) {
 		return halt(s);
 	return null;
 }
+function validMode(s: State) {
+	if (s.mode !== "EARLY")
+		return (
+			(s.mode === "DAY" || s.mode === "CONTINUOUS") &&
+			!Object.hasOwn(s, "qualifiedAt")
+		);
+	if (s.segment !== 1 || s.leaseUntil !== s.endAt + 900000) return false;
+	if (s.simulated === true)
+		return (
+			!Object.hasOwn(s, "qualifiedAt") &&
+			s.run === "SIM-EARLY-20261230-v1" &&
+			s.startAt === Date.UTC(2026, 11, 30)
+		);
+	if (
+		s.simulated !== false ||
+		s.qualifiedAt === undefined ||
+		s.qualifiedAt > s.lastAt
+	)
+		return false;
+	const plan = planAutonomousEarly(s.qualifiedAt, []);
+	return plan !== "BLOCKED" && plan.startAt === s.startAt && plan.run === s.run;
+}
 export function inspectPaperStopAutonomous(
 	s: State | null | undefined,
 	now: number,
@@ -126,7 +149,7 @@ export function inspectPaperStopAutonomous(
 		s.generation < 1 ||
 		!time(s.startAt) ||
 		s.endAt !== s.startAt + dayMs * s.segment ||
-		(s.mode !== "DAY" && s.mode !== "CONTINUOUS") ||
+		!validMode(s) ||
 		!time(s.revision) ||
 		!time(s.segment) ||
 		s.segment < 1 ||

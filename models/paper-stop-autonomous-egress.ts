@@ -6,6 +6,7 @@ import {
 	autonomousPolicy,
 	autonomousTime,
 } from "./paper-stop-autonomous-admission.js";
+import { planAutonomousEarly } from "./paper-stop-autonomous-early.js";
 import { STOP_DAY as grid } from "./paper-stop-day.js";
 
 // This policy is only consumed by the owner; keep it out of the native calculation.
@@ -38,6 +39,7 @@ export type AutonomousSharedAllocation = Coverage &
 	typeof autonomousSharedProfile &
 	Readonly<{
 		transportHash: string;
+		qualifiedAt?: number;
 		verified: true;
 		costsKnown: true;
 	}>;
@@ -98,7 +100,12 @@ export function snapshotAutonomousAllocation(value: unknown) {
 			"leaseUntil",
 		];
 		const keys = Object.hasOwn(value, "profile")
-			? [...common, ...Object.keys(autonomousSharedProfile), "transportHash"]
+			? [
+					...common,
+					...Object.keys(autonomousSharedProfile),
+					"transportHash",
+					...(Object.hasOwn(value, "qualifiedAt") ? ["qualifiedAt"] : []),
+				]
 			: [
 					...common,
 					"egress",
@@ -129,15 +136,30 @@ function allowance(value: AutonomousEgressAllocation, now: number) {
 	)
 		return null;
 	if (Object.hasOwn(a, "profile")) {
+		const early = Object.hasOwn(a, "qualifiedAt");
+		const plan =
+			early && typeof a.qualifiedAt === "number"
+				? planAutonomousEarly(a.qualifiedAt, [])
+				: null;
+		if (
+			plan === "BLOCKED" ||
+			(early &&
+				(!plan || plan.qualifiedAt > now || plan.leaseUntil !== a.leaseUntil))
+		)
+			return null;
 		if (
 			!Object.entries(autonomousSharedProfile).every(([k, v]) => a[k] === v) ||
 			typeof a.transportHash !== "string" ||
 			!autonomousHash(a.transportHash) ||
-			!autonomousLease("DAY", now, grid.endAt, a.leaseUntil) ||
-			a.leaseUntil <= grid.endAt + autonomousPolicy.publishMs
+			(!plan &&
+				(!autonomousLease("DAY", now, grid.endAt, a.leaseUntil) ||
+					a.leaseUntil <= grid.endAt + autonomousPolicy.publishMs))
 		)
 			return null;
-		return autonomousSharedProfile.unitsPerMinute;
+		return {
+			limit: autonomousSharedProfile.unitsPerMinute,
+			window: plan ?? grid,
+		};
 	}
 	const { egress, actualEgress, unitsPerMinute, otherUnitsPerMinute } = a;
 	return typeof egress === "string" &&
@@ -150,21 +172,25 @@ function allowance(value: AutonomousEgressAllocation, now: number) {
 		Number.isSafeInteger(otherUnitsPerMinute) &&
 		otherUnitsPerMinute >= 0 &&
 		unitsPerMinute + otherUnitsPerMinute <= 1200
-		? unitsPerMinute
+		? { limit: unitsPerMinute, window: grid }
 		: null;
 }
-function valid(a: AutonomousEgressDebit, now: number) {
+function valid(
+	a: AutonomousEgressDebit,
+	now: number,
+	window: Pick<typeof grid, "firstDueAt" | "startAt" | "endAt">,
+) {
 	return (
 		a &&
 		autonomousEgressWeight(a) !== null &&
 		grid.products.some((p) => p === a.productId) &&
 		autonomousTime(a.slotAt) &&
-		a.slotAt >= grid.firstDueAt &&
+		a.slotAt >= window.firstDueAt &&
 		a.slotAt % grid.observers.FAST_5 === 0 &&
 		(a.family === "CANDLE"
 			? a.slotAt ===
-				grid.startAt + a.revision * grid.intervalMs + grid.wakeDelayMs
-			: a.slotAt < grid.endAt) &&
+				window.startAt + a.revision * grid.intervalMs + grid.wakeDelayMs
+			: a.slotAt < window.endAt) &&
 		autonomousTime(a.reservedAt) &&
 		a.reservedAt <= now &&
 		a.reservedAt >= a.slotAt &&
@@ -199,8 +225,9 @@ export function resolveAutonomousEgressBudget(
 		history.length > grid.maxCandlePosts + grid.maxL2Reads
 	)
 		return "INVALID_JOURNAL";
-	const limit = allocation && allowance(allocation, now);
-	if (!limit) return "BUDGET";
+	const approved = allocation && allowance(allocation, now);
+	if (!approved) return "BUDGET";
+	const { limit, window } = approved;
 	const first = group[0];
 	if (!first || now > first.slotAt + autonomousPolicy.sendMs)
 		return "INVALID_JOURNAL";
@@ -220,7 +247,8 @@ export function resolveAutonomousEgressBudget(
 		posts = 0,
 		units = 0;
 	for (const a of history) {
-		if (!valid(a, now) || a.slotAt > first.slotAt) return "INVALID_JOURNAL";
+		if (!valid(a, now, window) || a.slotAt > first.slotAt)
+			return "INVALID_JOURNAL";
 		const key = `${a.slotAt}:${a.family}:${a.productId}`;
 		if (unique.has(key)) return "INVALID_JOURNAL";
 		unique.add(key);
@@ -233,7 +261,7 @@ export function resolveAutonomousEgressBudget(
 	}
 	for (const a of group) {
 		if (
-			!valid(a, now) ||
+			!valid(a, now, window) ||
 			"sentAt" in a ||
 			a.slotAt !== first.slotAt ||
 			a.reservedAt !== first.reservedAt ||

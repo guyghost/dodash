@@ -74,6 +74,7 @@ export type AutonomousSignedDayState = Readonly<{
 	at: number;
 	generation: number;
 	economicGeneration: number;
+	qualifiedAt?: number;
 	owner: string;
 	owners: readonly string[];
 	consumed: readonly string[];

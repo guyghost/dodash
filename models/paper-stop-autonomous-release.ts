@@ -4,6 +4,7 @@ import {
 	autonomousHash as hash,
 	autonomousTime as time,
 } from "./paper-stop-autonomous-admission.js";
+import { planAutonomousEarly } from "./paper-stop-autonomous-early.js";
 import { diagnoseReleaseDossier } from "./paper-stop-autonomous-release.dossier.js";
 import type {
 	PaperStopAutonomousReleaseEvent as Event,
@@ -80,13 +81,24 @@ function advance(
 		missing: Object.freeze(s.missing.slice(1)),
 	});
 }
-function candidate(c: ReleaseCandidate) {
+function candidate(c: ReleaseCandidate, now: number) {
+	const early = c.mode === "EARLY";
+	const plan =
+		early && c.qualifiedAt !== undefined
+			? planAutonomousEarly(c.qualifiedAt, [])
+			: null;
+	if (
+		plan === "BLOCKED" ||
+		(early && (!plan || plan.qualifiedAt > now || now >= plan.startAt))
+	)
+		return false;
 	return (
 		sameJson(c, {
-			mode: "DAY",
-			run: "PAPER-C-20270131-v1",
+			mode: plan ? "EARLY" : "DAY",
+			...(plan ? { qualifiedAt: plan.qualifiedAt } : {}),
+			run: plan?.run ?? "PAPER-C-20270131-v1",
 			policy: autonomousPolicy,
-			startAt: STOP_DAY.startAt,
+			startAt: plan?.startAt ?? STOP_DAY.startAt,
 			image: c.image,
 			codeHash: c.codeHash,
 			configHash: c.configHash,
@@ -151,12 +163,13 @@ export function resolvePaperStopAutonomousRelease(
 		);
 	if (e.type === "PREPARE" && s.status === "idle" && e.candidate == null)
 		return s;
-	if (e.now >= STOP_DAY.startAt) return fail(s, "EXPIRED");
+	if (e.now >= (s.candidate?.startAt ?? STOP_DAY.startAt))
+		return fail(s, "EXPIRED");
 	switch (e.type) {
 		case "PREPARE": {
 			if (s.status !== "idle") return fail(s);
 			const c = snapshot(e.candidate);
-			return c && candidate(c)
+			return c && candidate(c, e.now)
 				? advance(s, "checking", { candidate: c })
 				: fail(s, "INVALID_CONFIG");
 		}
@@ -224,7 +237,7 @@ export function inspectPaperStopAutonomousRelease(
 	if (!terminal(s)) {
 		if (!time(now) || now < s.lastAt)
 			return { status: "failed", code: "INVALID_TIME", missing: s.missing };
-		if (status !== "idle" && now >= STOP_DAY.startAt)
+		if (status !== "idle" && now >= (s.candidate?.startAt ?? STOP_DAY.startAt))
 			return { status: "failed", code: "EXPIRED", missing: s.missing };
 		if (code === "VERIFIED" && (s.validUntil === null || now >= s.validUntil))
 			return {

@@ -374,3 +374,55 @@ describe("P2.1z7 V1 — explicit direct shared evidence", () => {
 		);
 	});
 });
+
+it("P2.1z10 pins the EARLY proof, independent observation and rolling debit to the same calendar", () => {
+	const startAt = Date.UTC(2026, 11, 30),
+		leaseUntil = startAt + 87300000,
+		qualifiedAt = startAt - 7200000;
+	const pin = {
+		...target,
+		qualifiedAt,
+		run: "PAPER-C-EARLY-20261230-v1",
+		leaseUntil,
+	};
+	const row = {
+		...direct,
+		...pin,
+		validFrom: qualifiedAt,
+		validUntil: leaseUntil,
+	};
+	const result = shared(row, pin, { ...row }, qualifiedAt);
+	expect(result.code).toBe("VERIFIED");
+	expect(result.allocation?.qualifiedAt).toBe(qualifiedAt);
+	expect(inspect(row, pin, { ...row }, qualifiedAt)).toEqual(blocked);
+	expect(
+		shared(row, pin, { ...row, qualifiedAt: qualifiedAt - 1 }, qualifiedAt),
+	).toEqual(blocked);
+	for (const delta of [
+		{ run: target.run },
+		{ qualifiedAt: qualifiedAt + 1 },
+		{ leaseUntil: leaseUntil - 1 },
+		{ qualifiedAt: undefined },
+	]) {
+		const invalid = { ...row, ...delta };
+		expect(
+			shared(invalid, { ...pin, ...delta }, { ...invalid }, startAt - 1),
+		).toEqual(blocked);
+	}
+	function reserve(slotAt: number, revision: number) {
+		const group = grid.products.map((productId) => ({
+			family: "CANDLE" as const,
+			slotAt,
+			revision,
+			productId,
+			reservedAt: slotAt,
+			generation: revision,
+			parentHash: target.hash,
+		}));
+		return resolveAutonomousEgressBudget([], group, result.allocation, slotAt);
+	}
+	expect(reserve(startAt + 360000, 1)).toBe("RESERVED");
+	expect(reserve(startAt + 86460000, 288)).toBe("RESERVED");
+	expect(reserve(startAt + 355000, 1)).toBe("INVALID_JOURNAL");
+	expect(reserve(grid.firstDueAt, 1)).toBe("BUDGET");
+});

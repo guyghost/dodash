@@ -2,7 +2,7 @@ import type {
 	AutonomousEvidence,
 	AutonomousManifest,
 } from "./paper-stop-autonomous-admission.js";
-export type AutonomousMode = "DAY" | "CONTINUOUS";
+export type AutonomousMode = "DAY" | "CONTINUOUS" | "EARLY";
 export type AutonomousRenewal = Readonly<{
 	origin: "PRIVATE_VERIFIED";
 	run: string;
@@ -180,6 +180,7 @@ export type PaperStopAutonomousState = Readonly<{
 		| AutonomousFailure;
 	run: string;
 	mode: AutonomousMode | null;
+	qualifiedAt?: number;
 	simulated: boolean;
 	owner: string | null;
 	hash: string;

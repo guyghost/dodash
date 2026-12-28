@@ -46,15 +46,18 @@ export function diagnoseReleaseDossier(
 		m.mode !== c.mode ||
 		m.run !== c.run ||
 		m.startAt !== c.startAt ||
+		m.qualifiedAt !== c.qualifiedAt ||
 		!sameJson(m.policy, c.policy) ||
 		e.remoteHash !== remoteHash ||
 		e.remote !== "MATCH"
 	)
 		return blocked(consumed);
 	if (
-		e.stopDay === "RELEASED" &&
+		(m.mode === "EARLY"
+			? e.stopDay === "RESERVED" && e.pilot === "UNVERIFIED"
+			: e.stopDay === "RELEASED") &&
 		Array.isArray(e.reservations) &&
-		autonomousCalendar(m.mode, m.startAt, e.reservations)
+		autonomousCalendar(m.mode, m.startAt, e.reservations, m.qualifiedAt)
 	)
 		missing.splice(1, 1);
 	if (

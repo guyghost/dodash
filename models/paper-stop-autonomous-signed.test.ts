@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { hash } from "./paper-stop-autonomous.fixture.js";
+import {
+	cycle,
+	finish,
+	hash,
+	reconcile,
+	simulate,
+} from "./paper-stop-autonomous.fixture.js";
+import {
+	resolvePaperStopAutonomous as economic,
+	initialPaperStopAutonomous as idle,
+	preparePaperStopAutonomous as prepare,
+	type PaperStopAutonomousState as State,
+} from "./paper-stop-autonomous.js";
+import { path } from "./paper-stop-autonomous-release.fixture.js";
+import {
+	resolvePaperStopAutonomousRelease as advance,
+	initialPaperStopAutonomousRelease as initialRelease,
+} from "./paper-stop-autonomous-release.js";
 import {
 	armed,
 	closed,
@@ -12,8 +29,11 @@ import {
 	release,
 } from "./paper-stop-autonomous-signed.fixture.js";
 import {
+	resolveEarlyReplayCut as cut,
 	type AutonomousSignedDayEvent as Event,
+	type AutonomousSignedDayHead as Head,
 	initialAutonomousSignedDay as init,
+	resolveSignedReplayCut,
 	resolveAutonomousSignedDay as step,
 } from "./paper-stop-autonomous-signed.js";
 import { STOP_DAY } from "./paper-stop-day.js";
@@ -247,5 +267,159 @@ describe("P2.1z8 signed DAY offline coordination", () => {
 			null,
 		])
 			expect(step(init(), event as Event).phase).toBe("failed");
+	});
+});
+
+describe("P2.1z10 — distinct EARLY coordination", () => {
+	const startAt = Date.UTC(2027, 0, 3),
+		qualifiedAt = startAt - 7200000,
+		at = startAt - 1000,
+		leaseUntil = startAt + 87300000;
+	const pin = {
+		mode: "EARLY",
+		run: "PAPER-C-EARLY-20270103-v1",
+		qualifiedAt,
+		startAt,
+	} as const;
+	const m = { ...manifest, ...pin, watchUntil: at + 300000, leaseUntil };
+	const e = {
+		...evidence,
+		stopDay: "RESERVED",
+		candidate: JSON.stringify(m),
+		receipts: evidence.receipts.map((r) => ({
+			...r,
+			run: m.run,
+			verifiedAt: at,
+			expiresAt: leaseUntil,
+			claims: r.gate === "APPROVAL" ? { ...r.claims, mode: m.mode } : r.claims,
+		})),
+	} as const;
+	const d = { ...dossier, manifest: m, evidence: e };
+	const r = path.reduce(
+		(s, event) =>
+			advance(
+				s,
+				event.type === "PREPARE"
+					? { ...event, now: at, candidate: { ...event.candidate, ...pin } }
+					: event.type === "INSPECT"
+						? { ...event, now: at, proof: d }
+						: { ...event, now: at },
+			),
+		initialRelease(),
+	);
+	const inspection = {
+		...inspected,
+		now: at,
+		dossier: d,
+		release: r,
+		allocation: {
+			...allocation,
+			validFrom: at,
+			validUntil: leaseUntil,
+			leaseUntil,
+			qualifiedAt,
+		},
+	};
+	const start = economic(idle(), {
+		type: "ARM",
+		authenticated: true,
+		now: at,
+		manifest: m,
+		evidence: e,
+	});
+	function proof(state: State, seq: number) {
+		return {
+			confirmed: true,
+			now: state.lastAt,
+			head: { state, seq, root: hash(seq), owner: state.owner ?? "" },
+		} as const;
+	}
+	it("refuses release of STOP_DAY, pilot promotion, stale evidence and calendar or allocation substitution", () => {
+		expect(r.code).toBe("VERIFIED");
+		for (const patch of [
+			{ stopDay: "RELEASED" },
+			{ pilot: "MATCH" },
+			{ reservations: [{ archiveStart: leaseUntil, lastDueAt: leaseUntil }] },
+			{
+				receipts: e.receipts.map((x) => ({
+					...x,
+					verifiedAt: qualifiedAt - 1,
+				})),
+			},
+		] as const)
+			expect(prepare(m, { ...e, ...patch }, at)).toBe("BLOCKED");
+		for (const patch of [
+			{ run: manifest.run },
+			{ leaseUntil: leaseUntil - 1 },
+			{ qualifiedAt: qualifiedAt + 1 },
+			{ startAt: startAt + 86400000 },
+		]) {
+			const changed = { ...m, ...patch };
+			expect(
+				prepare(changed, { ...e, candidate: JSON.stringify(changed) }, at),
+			).toBe("BLOCKED");
+		}
+		expect(
+			step(init(), {
+				...inspection,
+				allocation: { ...inspection.allocation, qualifiedAt: qualifiedAt - 1 },
+			}).phase,
+		).toBe("failed");
+	});
+	it("confirms, cuts, freezes and closes exactly 288 publications on the last eligible midnight", () => {
+		const accepted = step(init(), inspection);
+		expect(accepted.phase).toBe("pending");
+		const active = step(accepted, { type: "CONFIRMED", ...proof(start, 1) });
+		expect(active.phase).toBe("running");
+		let state = start,
+			previous: Head | null = null;
+		for (let seq = 2; seq <= 289; seq++) {
+			state = cycle(state);
+			const current = proof(state, seq).head;
+			expect(cut(previous, current)).toBe(previous ? "PREFIX" : "HOLD");
+			expect(resolveSignedReplayCut(previous, current)).toBe("INVALID_JOURNAL");
+			if (previous)
+				expect(
+					cut(previous, {
+						...current,
+						state: { ...state, qualifiedAt: qualifiedAt - 1 },
+					}),
+				).toBe("INVALID_JOURNAL");
+			previous = current;
+		}
+		state = economic(state, finish(state));
+		const end = proof(state, 290);
+		expect(cut(previous, end.head)).toBe("FREEZE");
+		const checking = step(active, { type: "FINISHED", ...end });
+		const done = economic(state, reconcile(state));
+		expect(
+			step(checking, {
+				type: "CLOSED",
+				closed: true,
+				alarm: null,
+				...proof(done, 291),
+			}).code,
+		).toBe("COMPLETE");
+	});
+	it("allows just the fixed, nonpromotable EARLY simulation", () => {
+		const s = Date.UTC(2026, 11, 30),
+			sim = {
+				...simulate("EARLY"),
+				run: "SIM-EARLY-20261230-v1",
+				startAt: s,
+				now: s,
+				watchUntil: s + 300000,
+				leaseUntil: s + 87300000,
+			};
+		const first = cycle(economic(idle(), sim));
+		expect(cut(null, proof(first, 2).head)).toBe("HOLD");
+		for (const patch of [
+			{ run: m.run },
+			{ run: "SIM-EARLY-20261231-v1" },
+			{ startAt: s + 86400000, leaseUntil: sim.leaseUntil + 86400000 },
+			{ qualifiedAt },
+			{ leaseUntil: sim.leaseUntil + 1 },
+		])
+			expect(economic(idle(), { ...sim, ...patch }).status).toBe("failed");
 	});
 });

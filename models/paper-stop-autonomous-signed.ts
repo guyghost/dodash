@@ -10,6 +10,7 @@ import {
 	autonomousHash as hash,
 	autonomousTime as time,
 } from "./paper-stop-autonomous-admission.js";
+import { planAutonomousEarly } from "./paper-stop-autonomous-early.js";
 import {
 	autonomousBudgetSnapshot,
 	autonomousSharedProfile,
@@ -138,11 +139,13 @@ function inspect(s: State, e: Extract<Event, { type: "INSPECTED" }>): State {
 		)
 	)
 		return fail(s);
+	const pin = m.mode === "EARLY" ? { qualifiedAt: m.qualifiedAt! } : {};
 	const allocation = snapshotAutonomousAllocation(a);
 	if (
 		!allocation ||
 		!sameJson(allocation, {
 			...autonomousSharedProfile,
+			...pin,
 			transportHash: a.transportHash,
 			verified: true,
 			costsKnown: true,
@@ -159,6 +162,7 @@ function inspect(s: State, e: Extract<Event, { type: "INSPECTED" }>): State {
 		return fail(s, "INVALID_CONFIG");
 	return {
 		...s,
+		...pin,
 		phase: "pending",
 		code: "INSPECTED",
 		owner: m.owner,
@@ -187,6 +191,11 @@ function advance(s: State, e: Extract<Event, { head: unknown }>): State {
 		!h.state
 	)
 		return fail(s, "INVALID_JOURNAL");
+	const plan =
+		s.qualifiedAt === undefined ? null : planAutonomousEarly(s.qualifiedAt, []);
+	if (plan === "BLOCKED") return fail(s);
+	const { startAt, endAt } = plan ?? grid;
+	const mode = plan ? "EARLY" : "DAY";
 	const x = h.state,
 		t = x.summary;
 	if (!time(x.lastAt) || x.lastAt > now || x.lastAt < s.at)
@@ -196,9 +205,10 @@ function advance(s: State, e: Extract<Event, { head: unknown }>): State {
 		x.simulated !== false ||
 		x.run !== s.run ||
 		x.hash !== s.hash ||
-		x.mode !== "DAY" ||
-		x.startAt !== grid.startAt ||
-		x.endAt !== grid.endAt ||
+		x.mode !== mode ||
+		x.qualifiedAt !== s.qualifiedAt ||
+		x.startAt !== startAt ||
+		x.endAt !== endAt ||
 		x.segment !== 1 ||
 		x.leaseUntil !== s.leaseUntil ||
 		x.watchUntil < s.watchUntil ||
@@ -242,19 +252,20 @@ function advance(s: State, e: Extract<Event, { head: unknown }>): State {
 		if (now >= s.validUntil) return fail(s, "EXPIRED");
 		const expected = update(initialPaperStopAutonomous(), "ARMED", {
 			status: "waiting",
-			mode: "DAY",
+			mode,
+			...(plan ? { qualifiedAt: plan.qualifiedAt } : {}),
 			owner: s.owner,
 			run: s.run,
 			hash: s.hash,
 			generation: 1,
-			startAt: grid.startAt,
-			endAt: grid.endAt,
-			closeAt: grid.firstClose,
+			startAt,
+			endAt,
+			closeAt: startAt + grid.intervalMs,
 			lastAt: x.lastAt,
 			watchUntil: s.watchUntil,
 			leaseUntil: s.leaseUntil,
 			segment: 1,
-			bookDay: Math.floor(grid.startAt / dayMs),
+			bookDay: Math.floor(startAt / dayMs),
 		});
 		if (s.phase !== "pending" || h.seq !== 1 || !sameJson(x, expected))
 			return fail(s);
@@ -398,9 +409,16 @@ export function resolveAutonomousSignedDay(s: State, e: Event): State {
 
 // The journal verifies ACKs and the chain. This selector only schedules a
 // confirmed boundary; PREFIX means read through the *previous* head.
-export function resolveSignedReplayCut(
+export function resolveEarlyReplayCut(previous: Head | null, current: Head) {
+	return replayCut(previous, current, true);
+}
+export function resolveSignedReplayCut(previous: Head | null, current: Head) {
+	return replayCut(previous, current, false);
+}
+function replayCut(
 	previous: Head | null,
 	current: Head,
+	early: boolean,
 ): "HOLD" | "PREFIX" | "FREEZE" | "INVALID_JOURNAL" {
 	function boundary(h: Head) {
 		const s = h?.state;
@@ -411,12 +429,14 @@ export function resolveSignedReplayCut(
 			!hash(h.root) ||
 			!autonomousId(h.owner) ||
 			h.owner !== s.owner ||
-			s.simulated !== false ||
-			s.mode !== "DAY" ||
-			s.run !== "PAPER-C-20270131-v1" ||
+			(early
+				? s.mode !== "EARLY"
+				: s.simulated !== false ||
+					s.mode !== "DAY" ||
+					s.run !== "PAPER-C-20270131-v1" ||
+					s.startAt !== grid.startAt ||
+					s.endAt !== grid.endAt) ||
 			s.segment !== 1 ||
-			s.startAt !== grid.startAt ||
-			s.endAt !== grid.endAt ||
 			!time(s.summary?.sales) ||
 			!Array.isArray(s.inFlight) ||
 			s.inFlight.length ||
@@ -459,6 +479,8 @@ export function resolveSignedReplayCut(
 	if (
 		p.code === "VERIFYING" ||
 		p.hash !== c.hash ||
+		p.run !== c.run ||
+		p.qualifiedAt !== c.qualifiedAt ||
 		p.leaseUntil !== c.leaseUntil ||
 		p.lastAt > c.lastAt ||
 		p.watchUntil > c.watchUntil

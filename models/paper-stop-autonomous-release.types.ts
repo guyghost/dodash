@@ -5,7 +5,7 @@ import type {
 } from "./paper-stop-autonomous-admission.js";
 export type ReleaseCandidate = Pick<
 	AutonomousManifest,
-	"mode" | "run" | "policy" | "startAt" | "image" | "codeHash"
+	"mode" | "run" | "policy" | "startAt" | "image" | "codeHash" | "qualifiedAt"
 > &
 	Readonly<{ configHash: string }>;
 export type ReleaseQualification = Readonly<

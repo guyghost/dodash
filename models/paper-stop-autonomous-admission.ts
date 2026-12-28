@@ -3,6 +3,7 @@ import { ABC_EXPERIMENT } from "./paper-abc-experiment.calendar.js";
 import { ABC_HOLDOUT } from "./paper-abc-holdout.js";
 import { BREAKOUT_HOLDOUT } from "./paper-breakout-holdout.js";
 import type { AutonomousMode } from "./paper-stop-autonomous.types.js";
+import { planAutonomousEarly } from "./paper-stop-autonomous-early.js";
 import { STOP_CAMPAIGN } from "./paper-stop-campaign.js";
 import { STOP_DAY as grid } from "./paper-stop-day.js";
 import { sameJson } from "./paper-stop-market-relay.book.js";
@@ -55,6 +56,7 @@ export type AutonomousManifest = Readonly<{
 	run: string;
 	owner: string;
 	mode: AutonomousMode;
+	qualifiedAt?: number;
 	hash: string;
 	workerVersion: string;
 	image: string;
@@ -99,7 +101,14 @@ export function autonomousCalendar(
 	mode: AutonomousMode,
 	startAt: number,
 	reservations: readonly Reservation[] = [],
+	qualifiedAt?: number,
 ) {
+	if (mode === "EARLY") {
+		if (qualifiedAt === undefined) return false;
+		const plan = planAutonomousEarly(qualifiedAt, reservations);
+		return plan !== "BLOCKED" && plan.startAt === startAt;
+	}
+	if (qualifiedAt !== undefined) return false;
 	if (
 		!autonomousTime(startAt) ||
 		startAt % dayMs !== 0 ||
@@ -133,8 +142,10 @@ export function autonomousLease(
 	return (
 		autonomousTime(leaseUntil) &&
 		leaseUntil > now &&
-		leaseUntil <=
-			endAt + (mode === "DAY" ? dayMs : grid.intervalMs + grid.wakeDelayMs)
+		(mode === "EARLY"
+			? leaseUntil === endAt + 900000
+			: leaseUntil <=
+				endAt + (mode === "DAY" ? dayMs : grid.intervalMs + grid.wakeDelayMs))
 	);
 }
 export function autonomousWatch(now: number, until: number) {
@@ -155,7 +166,9 @@ export function preparePaperStopAutonomous(
 	if (
 		!e ||
 		!autonomousTime(now) ||
-		!autonomousCalendar(m.mode, m.startAt, e.reservations) ||
+		(m.mode !== "EARLY" &&
+			(Object.hasOwn(m, "qualifiedAt") ||
+				!autonomousCalendar(m.mode, m.startAt, e.reservations))) ||
 		!Array.isArray(e.reservations) ||
 		now >= m.startAt ||
 		!autonomousId(m.owner) ||
@@ -173,7 +186,24 @@ export function preparePaperStopAutonomous(
 		m.costLimit <= 0
 	)
 		return "BLOCKED";
-	if (
+	if (m.mode === "EARLY") {
+		if (
+			!Object.hasOwn(m, "qualifiedAt") ||
+			m.qualifiedAt === undefined ||
+			m.qualifiedAt > now ||
+			e.stopDay !== "RESERVED" ||
+			e.pilot !== "UNVERIFIED"
+		)
+			return "BLOCKED";
+		const plan = planAutonomousEarly(m.qualifiedAt, e.reservations);
+		if (
+			plan === "BLOCKED" ||
+			plan.startAt !== m.startAt ||
+			plan.run !== m.run ||
+			plan.leaseUntil !== m.leaseUntil
+		)
+			return "BLOCKED";
+	} else if (
 		m.mode === "DAY"
 			? m.run !== "PAPER-C-20270131-v1" || e.stopDay !== "RELEASED"
 			: !autonomousId(m.run) ||
@@ -232,6 +262,7 @@ export function preparePaperStopAutonomous(
 			r.run !== m.run ||
 			!autonomousTime(r.verifiedAt) ||
 			r.verifiedAt > now ||
+			(m.mode === "EARLY" && r.verifiedAt < (m.qualifiedAt ?? Infinity)) ||
 			!autonomousTime(r.expiresAt) ||
 			r.expiresAt < m.leaseUntil ||
 			!sameJson(r.claims, claims[r.gate as Gate])
