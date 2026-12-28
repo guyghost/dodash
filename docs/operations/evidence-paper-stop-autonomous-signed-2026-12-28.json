@@ -1,0 +1,67 @@
+{
+	"dateUtc": "2026-12-28",
+	"protocol": "P2.1z8",
+	"environment": "OFFLINE",
+	"authorization": "NOT_AUTHORIZED",
+	"node": "22.23.3",
+	"python": "3.15.3",
+	"nativeContextSha256": "79f029b16be3e2f5c8663301e1dd9bf907b3c3b6457659939c4ecd8c0a0d6a95",
+	"candidate": "PAPER-C-20270131-v1",
+	"market": "SYNTHETIC_FIRST_CONTACT",
+	"clock": "ACCELERATED",
+	"sliceLimitMs": 120000,
+	"verdict": "HALTED_UNRECONCILED",
+	"reconciled": false,
+	"launch": false,
+	"operations": {
+		"alarms": 1446,
+		"pulses": 479,
+		"alerts": 479,
+		"requests": 1158,
+		"candidates": 288,
+		"books": 6,
+		"publications": 288
+	},
+	"economic": {
+		"candles": 1152,
+		"rows": 3100,
+		"books": 6,
+		"shared": 0,
+		"sales": 6,
+		"decisions": 1152,
+		"publications": 288,
+		"rejected": 0
+	},
+	"journal": {
+		"events": 2796,
+		"receipts": 2795,
+		"slices": 1447,
+		"lastClaim": "RUNNING",
+		"claimParentSeq": 2786,
+		"debits": 292,
+		"units": 24216,
+		"veto": "UNCERTAIN",
+		"accounting": "CONSISTENT",
+		"independentCheckExit": 2
+	},
+	"runs": [
+		{
+			"attempt": 1,
+			"sqliteBytes": 58724352,
+			"sqliteSha256": "9c72c13136e0f266501253fc879069012ff9495c02defac17dd785c38947ec22",
+			"vitestCaseMs": 428972,
+			"lastWakeMs": null,
+			"coldUntilAbortMs": null,
+			"alarmCleared": null
+		},
+		{
+			"attempt": 2,
+			"sqliteBytes": 58724352,
+			"sqliteSha256": "027ce3451c8882d94137226f2d3aeab203491e0a603c23ae70efa28e5835a599",
+			"vitestCaseMs": 355510,
+			"lastWakeMs": 120012,
+			"coldUntilAbortMs": 118517,
+			"alarmCleared": true
+		}
+	]
+}
