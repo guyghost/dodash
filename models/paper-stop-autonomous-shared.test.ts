@@ -3,6 +3,7 @@ import {
 	type AutonomousSharedProbeEvent as Event,
 	initialAutonomousSharedProbe as initial,
 	autonomousSharedProbeOwner as owner,
+	sharedProbeSchedule,
 	resolveAutonomousSharedProbe as step,
 	validSharedProbeAt as valid,
 } from "./paper-stop-autonomous-shared.js";
@@ -12,7 +13,7 @@ const d = Date.UTC(2026, 11, 28, 0, 10),
 const tick = {
 	type: "TICK",
 	probeAt: d,
-	scheduledTime: d + 23456,
+	scheduledTime: d - 11000,
 	version: "11111111-2222-4333-8444-555555555555",
 	owner,
 	at: d + 45000,
@@ -55,11 +56,21 @@ describe("P2.1z7 shared probe", () => {
 		])
 			expect(valid(value)).toBe(false);
 	});
-	it("accepts Cron seconds and exactly D through D+45s, enforcing scheduledTime <= at", () => {
+	it("V1: wakes in the previous UTC hour without moving the close or dispatch", () => {
+		const close = Date.UTC(2026, 11, 28, 18);
+		expect(sharedProbeSchedule(close)).toEqual({
+			wakeAt: close - 60000,
+			cron: "59 17 28 12 *",
+			latestTickAt: close + 45000,
+			slotAt: close + 60000,
+		});
+		expect(sharedProbeSchedule(close - 60000)).toBeNull();
+	});
+	it("V1: only the previous Cron minute, causal receipt up to and including D+45s", () => {
 		for (const [scheduledTime, at] of [
-			[d, d],
-			[d + 23456, d + 45000],
-			[d + 45000, d + 45000],
+			[d - 60000, d - 60000],
+			[d - 11000, d - 9745],
+			[d - 1, d + 45000],
 		] as const)
 			expect(step(initial(), { ...tick, scheduledTime, at })).toMatchObject({
 				phase: "reserved",
@@ -69,11 +80,13 @@ describe("P2.1z7 shared probe", () => {
 				at,
 			});
 		for (const patch of [
-			{ scheduledTime: d - 1 },
-			{ scheduledTime: d + 45001 },
-			{ scheduledTime: d + 0.5 },
+			{ scheduledTime: d - 60001 },
+			{ scheduledTime: d },
+			{ scheduledTime: d + 49000, at: d + 50255 },
+			{ scheduledTime: d - 0.5 },
 			{ at: d + 45001 },
-			{ at: d - 1 },
+			{ at: tick.scheduledTime - 1 },
+			{ owner: "SHARED-P2.1z7-v1" },
 			{ probeAt: d - 1 },
 			{ version: "invalid" },
 			{ owner: "SIM-P2.1z4-v1" },

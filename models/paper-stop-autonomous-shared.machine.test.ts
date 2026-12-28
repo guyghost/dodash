@@ -14,8 +14,8 @@ const probeAt = Date.UTC(2026, 11, 30, 23, 55),
 const tick = {
 	type: "TICK",
 	probeAt,
-	scheduledTime: probeAt + 1000,
-	at: probeAt + 2000,
+	scheduledTime: probeAt - 11000,
+	at: probeAt - 9745,
 	owner,
 	version: "22222222-2222-4222-8222-222222222222",
 } as const;
@@ -45,6 +45,16 @@ function parity(events: Event[]) {
 	actor.stop();
 	return s;
 }
+it("V1: accepts second 49 of the early Cron but not the old close or a late owner", () => {
+	expect(parity([tick]).phase).toBe("reserved");
+	expect(parity([{ ...tick, scheduledTime: probeAt, at: probeAt }]).code).toBe(
+		"INVALID_TIME",
+	);
+	expect(parity([{ ...tick, at: probeAt + 45001 }]).code).toBe("EXPIRED");
+	expect(parity([tick, { type: "DISPATCH", at: sentAt - 1 }]).code).toBe(
+		"INVALID_TIME",
+	);
+});
 it("matches the reducer for unordered replies and records only after SEAL", () => {
 	const events: Event[] = [tick, { type: "DISPATCH", at: sentAt }, ...results];
 	expect(parity(events)).toMatchObject({

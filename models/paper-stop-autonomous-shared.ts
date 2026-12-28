@@ -8,7 +8,7 @@ import type {
 export type * from "./paper-stop-autonomous-shared.types.js";
 
 // Standalone probe: keep the pilot and trading graph out of the Worker entry.
-export const autonomousSharedProbeOwner = "SHARED-P2.1z7-v1";
+export const autonomousSharedProbeOwner = "SHARED-P2.1z7-v2";
 const products = ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD"];
 const failures: readonly Failure[] = [
 	"INVALID_CONFIG",
@@ -66,6 +66,18 @@ export function validSharedProbeAt(d: unknown): d is number {
 		d % 86400000 >= 600000
 	);
 }
+const slotForClose = (d: number) => d + 60000;
+export function sharedProbeSchedule(d: unknown) {
+	if (!validSharedProbeAt(d)) return null;
+	const wakeAt = d - 60000,
+		wake = new Date(wakeAt);
+	return Object.freeze({
+		wakeAt,
+		cron: `${wake.getUTCMinutes()} ${wake.getUTCHours()} ${wake.getUTCDate()} 12 *`,
+		latestTickAt: d + 45000,
+		slotAt: slotForClose(d),
+	});
+}
 export function initialAutonomousSharedProbe(): State {
 	return Object.freeze({
 		phase: "idle",
@@ -83,7 +95,7 @@ function fail(s: State, code: Failure): State {
 }
 function record(s: State, e: Result): State {
 	const { family, productId, sentAt, receivedAt, bookAt } = e,
-		slot = s.probeAt + 60000;
+		slot = slotForClose(s.probeAt);
 	if ((family !== "L2" && family !== "CANDLE") || !products.includes(productId))
 		return fail(s, "INVALID_SOURCE");
 	if (s.results.some((r) => r.family === family && r.productId === productId))
@@ -142,14 +154,16 @@ export function resolveAutonomousSharedProbe(state: State, e: Event): State {
 				)
 			)
 				return fail(s, "INVALID_CONFIG");
+			const schedule = sharedProbeSchedule(probeAt);
 			if (
-				!validSharedProbeAt(probeAt) ||
+				!schedule ||
 				!time(scheduledTime) ||
-				scheduledTime < probeAt ||
+				scheduledTime < schedule.wakeAt ||
+				scheduledTime >= probeAt ||
 				scheduledTime > e.at
 			)
 				return fail(s, "INVALID_TIME");
-			if (e.at > probeAt + 45000) return fail(s, "EXPIRED");
+			if (e.at > schedule.latestTickAt) return fail(s, "EXPIRED");
 			return Object.freeze({
 				...s,
 				phase: "reserved",
@@ -161,7 +175,7 @@ export function resolveAutonomousSharedProbe(state: State, e: Event): State {
 		}
 		case "DISPATCH": {
 			if (s.phase !== "reserved") return fail(s, "MISMATCH");
-			const slot = s.probeAt + 60000;
+			const slot = slotForClose(s.probeAt);
 			if (e.at < slot) return fail(s, "INVALID_TIME");
 			if (e.at > slot + 500) return fail(s, "EXPIRED");
 			return Object.freeze({
