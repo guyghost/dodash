@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { autonomousQualificationImage } from "@dodash/models";
 import { digest } from "../../scripts/paper-stop-autonomous-proof.mjs";
 import { checkEngineEconomy, checkEngineParity } from "./engine-parity.mjs";
-import { createAutonomousImage } from "./image.mjs";
+import { createAutonomousImage, createEarlyImage } from "./image.mjs";
 import { check } from "./wire.mjs";
 
 // P2.1z4: exercise only the previously qualified local image. No pull or build.
@@ -81,9 +81,12 @@ export async function autonomousImageContextHash(context) {
 		entries.push([name, digest(await readFile(join(context, name), "utf8"))]);
 	return digest(entries);
 }
-async function build(dir) {
+export function buildEarlyLinux(dir) {
+	return build(dir, createEarlyImage);
+}
+async function build(dir, createImage = createAutonomousImage) {
 	const context = join(dir, "context");
-	await createAutonomousImage(context);
+	await createImage(context);
 	const contextHash = await autonomousImageContextHash(context);
 	const meta = join(dir, "build.json");
 	await docker(

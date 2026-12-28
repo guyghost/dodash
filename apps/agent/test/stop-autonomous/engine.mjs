@@ -78,12 +78,20 @@ async function receive(response, signal) {
 }
 
 export function createEngineClient(options) {
-	const { request, destroy, generation } = options;
+	return createLaneClient(
+		options,
+		wireHead(identity(options), options.generation),
+		endpoint,
+	);
+}
+
+// The transport is shared, but each protocol derives its own immutable identity,
+// calendar, sequence and parents. No client chooses a URL from a received frame.
+export function createLaneClient({ request, destroy }, head, url, onFailure) {
 	check(
 		typeof request === "function" && typeof destroy === "function",
 		"INVALID_CONFIG",
 	);
-	const head = wireHead(identity(options), generation);
 	const life = new AbortController();
 	let closing, candidateHeaders;
 	function close() {
@@ -115,7 +123,7 @@ export function createEngineClient(options) {
 					signal.throwIfAborted();
 					let response;
 					try {
-						response = await request(endpoint, {
+						response = await request(url, {
 							method: "POST",
 							redirect: "error",
 							credentials: "omit",
@@ -144,6 +152,7 @@ export function createEngineClient(options) {
 			head.accept(frame, value);
 			return value;
 		} catch (error) {
+			onFailure?.();
 			void close().catch(() => {});
 			throw Error(
 				economicErrors.has(error?.message) ? error.message : "UNCERTAIN",

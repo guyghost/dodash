@@ -16,7 +16,7 @@ const pool = "paper-stop-autonomous-engine-tau";
 // Resolve the same single-import override as the native IPC worker at build
 // time. Keep Tau as its own entry: new Worker(import.meta.url) must execute
 // only the indicator thread, never the child IPC or HTTP main module.
-function setup(b) {
+function setup(b, early) {
 	// Qualification and network controls belong outside the native child.
 	// The barrel is also loaded via require(), where tree shaking alone cannot
 	// remove the XState initializer. Keep the pinned native graph unchanged.
@@ -25,8 +25,8 @@ function setup(b) {
 		const source = await readFile(path, "utf8");
 		return {
 			contents: source.replace(
-				/^export \* from "\.\/paper-stop-autonomous-(?:qualification|link|shared|signed|network(?:-budget)?)(?:\.machine)?\.js";$/gm,
-				"",
+				/^export \* from "\.\/paper-stop-autonomous-(?:qualification|link|shared|signed|early|network(?:-budget)?)(?:\.machine)?\.js";$/gm,
+				(line) => (early && line.endsWith('-early.js";') ? line : ""),
 			),
 		};
 	});
@@ -75,7 +75,13 @@ function setup(b) {
 	);
 }
 
-export async function createAutonomousImage(destination) {
+export function createAutonomousImage(destination) {
+	return generate(destination, false);
+}
+export function createEarlyImage(destination) {
+	return generate(destination, true);
+}
+async function generate(destination, early) {
 	if (!destination) throw Error("NEW_DIRECTORY_REQUIRED");
 	const { outputFiles, metafile } = await build({
 		absWorkingDir: dir,
@@ -90,14 +96,14 @@ export async function createAutonomousImage(destination) {
 		legalComments: "none",
 		minifyWhitespace: true,
 		entryPoints: {
-			server: "server.mjs",
+			server: early ? "early-engine-server.mjs" : "server.mjs",
 			[child]: `../../scripts/${child}.mjs`,
 			[pool]: `../../scripts/${pool}.mjs`,
 		},
 		banner: {
 			js: `import {createRequire as makeRequire} from 'node:module';const require=makeRequire(import.meta.url);`,
 		},
-		plugins: [{ name: "native-paper-c", setup }],
+		plugins: [{ name: "native-paper-c", setup: (b) => setup(b, early) }],
 	});
 	const files = outputFiles.map((file) => [basename(file.path), file.contents]);
 	const modules = files
@@ -140,7 +146,9 @@ if (
 	process.argv[1] &&
 	pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
-	if (process.argv.length !== 3 || process.argv[2].startsWith("-"))
+	const early = process.argv[2] === "--early";
+	const arg = early ? 3 : 2;
+	if (process.argv.length !== arg + 1 || process.argv[arg].startsWith("-"))
 		throw Error("NEW_DIRECTORY_REQUIRED");
-	await createAutonomousImage(process.argv[2]);
+	await generate(process.argv[arg], early);
 }
