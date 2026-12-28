@@ -34,3 +34,7 @@ Le [banc précédent](../docs/operations/paper-stop-autonomous-network-2026-12-2
 - V2 — Deux processus, mTLS valide et refus sans certificat, mauvais pair ou mauvais nom ; octets non canoniques, tronqués, trop longs, clés croisées, route ou génération substituées, aucune requête hors boucle locale. Fermeture et nettoyage après succès comme après erreur.
 - V3 — Réservation perdue, perte après prise, concurrence et réouverture SQLite sans deuxième départ ; veto local et distant, expiration autonome, 429, arrêt non confirmé et réponses tardives. Vérifier le débit restant des deux côtés et le refus d’une base étrangère.
 - V4 — [Transport existant](../apps/agent/scripts/paper-stop-autonomous-transport.mjs) sur la liaison réelle locale : quatre bougies, puis groupe mixte et carnet suivant malgré une bougie retardée. Bornes +500/+501 ms avec décalage, 2 s et 30 s, octets et comptabilité comparés au canal en mémoire. Mesurer sans extrapoler au tunnel. Vérifier les chemins historiques, le contexte natif et la régression du dépôt.
+
+## Validation humaine du 2026-12-28
+
+Statut : normatif pour l’implémentation et la qualification locales V1 à V4. [Résultats et limites](../docs/operations/paper-stop-autonomous-link-2026-12-28.md). Choix de l’hébergeur reporté après les essais. Aucun mandat de provisionnement, de publication, d’appel au marché ou de retrait.
