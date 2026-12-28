@@ -311,7 +311,9 @@ function runtime(
 		);
 		const head = journal.guard();
 		const early = await audit.checkpoint(head);
-		await audit.close();
+		// The signed verifier must close both readers inside the final proof.
+		// Historical simulation instead closes its follower before cold startup.
+		if (!waitUntil) await audit.close();
 		guard();
 		const { ackRoot, ...cold } = await audit.cold(signal);
 		check(same(early, cold) && same(head, guard()), "MISMATCH");

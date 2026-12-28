@@ -1,3 +1,4 @@
+import { channel } from "node:diagnostics_channel";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -126,6 +127,7 @@ it("V2/V3: early alarms, 1.9 s independent alert, native C1, verified owner tran
 	const { session, grant, head, first, calls, storage, wake } = prepare({
 		delay: 1900,
 	});
+	const children = observeReaders();
 	expect(await first()).toBe("SCHEDULED");
 	expect(calls).toEqual(
 		Array(4).fill({ at: grid.firstDueAt, type: "candleSnapshot" }),
@@ -139,9 +141,22 @@ it("V2/V3: early alarms, 1.9 s independent alert, native C1, verified owner tran
 	expect(await session.start(grant)).toBe("REFUSED");
 	expect(await session.alarm()).toBe("DUPLICATE");
 	expect(await session.recover()).toBe("RECOVERED");
+	expect(children).toHaveLength(3);
+	expect(children.slice(0, 2).every(({ child }) => !child.connected)).toBe(
+		true,
+	);
 	expect(head().state).toMatchObject({ generation: 3, revision: 1 });
 	while (head().state.revision < 2) expect(await wake()).toBe("SCHEDULED");
 	expect(head().state.summary.rows).toBe(812);
+	// The restored producer is not a reader. Both new readers start at ARM.
+	expect(children).toHaveLength(5);
+	await vi.waitFor(
+		() => {
+			expect(children[3].messages).toEqual([1, 2]);
+			expect(children[4].messages).toEqual([1, 2, 3, 4]);
+		},
+		{ timeout: 30000 },
+	);
 	expect(await session.stop()).toBe("STOPPED");
 	expect(head().state.code).toBe("STOP");
 	expect(await storage.getAlarm()).toBeNull();
@@ -150,6 +165,82 @@ it("V2/V3: early alarms, 1.9 s independent alert, native C1, verified owner tran
 		code: "STOP",
 		counts: { requests: 8, candidates: 2, publications: 2 },
 	});
+}, 60000);
+
+// Observe only children forked by this test. Never inject an engine or gain
+// access to a verifier, its context, or a reconciliation callback.
+function observeReaders() {
+	const forks = channel("child_process");
+	const children = [];
+	function observe({ process: child }) {
+		const messages = [];
+		child.on("message", ({ id }) => messages.push(id));
+		children.push({ child, messages });
+	}
+	forks.subscribe(observe);
+	onTestFinished(() => forks.unsubscribe(observe));
+	return children;
+}
+
+it("V6: independent slow reader starts at C2, idle loss vetoes WAITING without another alarm", async () => {
+	const { session, storage, head, first, wake } = prepare();
+	const children = observeReaders();
+	expect(await first()).toBe("SCHEDULED");
+	expect(children).toHaveLength(2);
+	while (head().state.revision < 2) expect(await wake()).toBe("SCHEDULED");
+	expect(children).toHaveLength(3);
+	expect(new Set(children.map(({ child }) => child.pid)).size).toBe(3);
+	const delayed = children[2];
+	await vi.waitFor(
+		() => {
+			expect(delayed.messages).toEqual([1, 2]);
+			expect(children[1].messages).toEqual([1, 2, 3, 4]);
+		},
+		{ timeout: 30000 },
+	);
+	expect(
+		storage.db.prepare("select phase from release_slice").get().phase,
+	).toBe("WAITING");
+	delayed.child.disconnect();
+	await vi.waitFor(() => expect(session.inspect().phase).toBe("halted"), {
+		timeout: 15000,
+	});
+	expect(head().state.code).toBe("UNCERTAIN");
+	expect(await storage.getAlarm()).toBeNull();
+	expect(children.every(({ child }) => !child.connected)).toBe(true);
+	expect(await session.recover()).toBe("REFUSED");
+	expect(await session.alarm()).toBe("DUPLICATE");
+}, 60000);
+
+it("V6: forged old ACK seal stops the delayed reader instead of falling back to the first", async () => {
+	const { session, storage, head, first, wake } = prepare();
+	expect(await first()).toBe("SCHEDULED");
+	storage.db.exec("UPDATE aj_ack SET seal='forged' WHERE seq=1");
+	for (
+		let i = 0;
+		i < 8 && session.inspect().phase === "running" && head().state.revision < 2;
+		i++
+	)
+		await wake();
+	await vi.waitFor(() => expect(session.inspect().phase).toBe("halted"), {
+		timeout: 15000,
+	});
+	expect(head().state).toMatchObject({ revision: 2, code: "UNCERTAIN" });
+	expect(await storage.getAlarm()).toBeNull();
+	expect(await session.alarm()).toBe("DUPLICATE");
+}, 60000);
+
+it("V6: STOP cancels both queues while C1 is still pending on the second reader", async () => {
+	const { session, head, storage, first, wake } = prepare();
+	const children = observeReaders();
+	expect(await first()).toBe("SCHEDULED");
+	while (head().state.revision < 2) expect(await wake()).toBe("SCHEDULED");
+	expect(children[2].messages).toEqual([]);
+	expect(await session.stop()).toBe("STOPPED");
+	expect(children.every(({ child }) => !child.connected)).toBe(true);
+	expect(await storage.getAlarm()).toBeNull();
+	expect(head().state).toMatchObject({ code: "STOP", revision: 2 });
+	expect(session.inspect().counts.coldMs).toBeNull();
 }, 60000);
 
 it("V3: a missing renewal stops before the first candle", async () => {
@@ -213,7 +304,7 @@ it("V3: independent STOP interrupts an in-flight batch; delayed bodies cannot pu
 
 // Explicit slow bench: never make a live call, and never overwrite a prior run.
 it.runIf(process.env.PAPER_SIGNED_DAY === "1")(
-	"V4: 288 signed DAY native publications, independent replay and durable closure",
+	"V7/V4: 288 signed DAY native publications, independent replay and durable closure",
 	async () => {
 		const dir = mkdtempSync(join(tmpdir(), "signed-day-"));
 		console.log("OFFLINE private directory:", dir);
@@ -247,6 +338,8 @@ it.runIf(process.env.PAPER_SIGNED_DAY === "1")(
 			counts: {
 				candidates: 288,
 				publications: 288,
+				prefixRevisions: 287,
+				suffixRevisions: 1,
 				books: summary.books,
 				requests: 1152 + summary.books,
 			},
@@ -257,7 +350,10 @@ it.runIf(process.env.PAPER_SIGNED_DAY === "1")(
 			candles: 1152,
 			rows: 3100,
 		});
-		expect(summary.sales).toBeGreaterThan(0);
+		expect(summary.sales).toBe(6);
+		expect(lastWakeMs).toBeLessThan(120000);
+		expect(session.inspect().counts.coldMs).toBeGreaterThan(0);
+		expect(session.inspect().counts.coldMs).toBeLessThanOrEqual(lastWakeMs);
 		expect(await storage.getAlarm()).toBeNull();
 		expect(await session.alarm()).toBe("DUPLICATE");
 	},

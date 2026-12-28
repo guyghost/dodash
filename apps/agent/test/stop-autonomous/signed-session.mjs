@@ -9,7 +9,7 @@ import { signedJournalFence } from "./control.mjs";
 import { boundedRelease } from "./control-limit.mjs";
 import { createSignedRuntime } from "./runtime.mjs";
 import { consumeSignedDayGrant } from "./signed-admission.mjs";
-import { createSignedAudit, recoverSignedRuntime } from "./signed-cold.mjs";
+import { createSignedDayAudit, recoverSignedRuntime } from "./signed-cold.mjs";
 import { createSignedJournal } from "./signed-journal.mjs";
 
 export function createSignedDaySession({
@@ -34,6 +34,8 @@ export function createSignedDaySession({
 		books: 0,
 		publications: 0,
 		coldMs: null,
+		prefixRevisions: 0,
+		suffixRevisions: 0,
 	};
 	const life = new AbortController();
 	let binding, journal, runtime, engine, audit, closing;
@@ -111,7 +113,10 @@ export function createSignedDaySession({
 				return native.publish(step);
 			},
 		};
-		audit = createSignedAudit(journal, binding);
+		audit = createSignedDayAudit(journal, binding, now, () => {
+			// Reader loss can happen between alarms. Revoke the session too.
+			void stop("UNCERTAIN").catch(() => halt("UNCERTAIN"));
+		});
 		const follower = audit;
 		return createSignedRuntime(
 			{
@@ -144,7 +149,9 @@ export function createSignedDaySession({
 						};
 						signal.addEventListener("abort", measure, { once: true });
 						try {
-							return await follower.cold(signal);
+							const witness = await follower.cold(signal);
+							Object.assign(counts, follower.progress());
+							return witness;
 						} finally {
 							signal.removeEventListener("abort", measure);
 							measure();
