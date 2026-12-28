@@ -1,5 +1,6 @@
 import { isDeepStrictEqual as same } from "node:util";
 import { resolvePaperStopAutonomous, STOP_DAY } from "@dodash/models";
+import { isSignedJournal } from "#signed-journal";
 import { autonomousBatch } from "../../scripts/paper-stop-autonomous-market.mjs";
 import {
 	requireProof as check,
@@ -18,31 +19,74 @@ import { createReleaseWatch } from "./watch.mjs";
 // Private rehearsal only. No entrypoint in either deployment imports this graph.
 // A single owner serializes durable changes; network I/O and the native decision
 // run outside the queue so that neither can hold up the next L2 reservation.
-export function createAutonomousRuntime({
-	storage,
-	journal,
-	engine,
-	now,
-	allocation,
-	request,
-	collector,
-	alert,
-	replay,
-	audit,
-}) {
+export function createAutonomousRuntime(ports) {
 	const plan = simulationPlan("DAY");
-	const first = journal.guard();
+	const first = ports.journal.guard();
+	const { state } = first;
+	check(
+		state.simulated && state.hash === digest(plan) && state.run === plan.run,
+		"INVALID_CONFIG",
+	);
+	return runtime(ports, plan, first);
+}
+
+// Internal economic loop, never an admission endpoint. The signed coordinator
+// owns the consumed grant and the authenticated journal. Check the acquired
+// journal and its confirmed first row again before using any transport.
+export function createSignedRuntime(ports, binding, waitUntil) {
+	check(isSignedJournal(ports.journal, binding), "INVALID_CONFIG");
+	const { manifest } = binding.event;
+	const first = ports.journal.guard();
+	const { state } = first;
+	const { row } = ports.journal.confirmedRow(1);
+	check(
+		!state.simulated &&
+			state.mode === "DAY" &&
+			state.run === manifest.run &&
+			state.hash === manifest.hash &&
+			state.startAt === manifest.startAt &&
+			same(row.event, binding.event) &&
+			same(row.payload, binding.payload) &&
+			same(ports.allocation, binding.payload.allocation) &&
+			!ports.collector &&
+			typeof waitUntil === "function" &&
+			typeof ports.request === "function" &&
+			ports.audit,
+		"INVALID_CONFIG",
+	);
+	return runtime(
+		ports,
+		{ startAt: manifest.startAt, delayMs: STOP_DAY.wakeDelayMs },
+		first,
+		waitUntil,
+	);
+}
+
+function runtime(
+	{
+		storage,
+		journal,
+		engine,
+		now,
+		allocation,
+		request,
+		collector,
+		alert,
+		replay,
+		audit,
+	},
+	plan,
+	first,
+	waitUntil,
+) {
 	const { owner } = first;
 	check(same(allocation, journal.allocation), "BUDGET");
 	check(
-		first.state.simulated &&
-			first.state.hash === digest(plan) &&
-			first.state.run === plan.run &&
-			(replay
-				? replay.control.bookHash === first.state.bookHash &&
+		replay
+			? same(replay.control, first.state) &&
 					replay.engine === engine &&
 					replay.head === first.root
-				: first.seq === 1),
+			: first.seq === 1,
 		"INVALID_CONFIG",
 	);
 	const ctx = replay ?? {
@@ -293,19 +337,36 @@ export function createAutonomousRuntime({
 	// Drive exactly one due group plus every L2 obligation while the group or
 	// calculation is outstanding. Sleep only until a confirmed change or the
 	// absolute next deadline. Yield the next safe point to a durable alarm.
+	// A signed slice starts early. Supervision is driven by a separate port;
+	// never spend a 500 ms dispatch window waiting for an alert receipt.
+	const leadMs = 1000;
 	async function work({ signal, guard, deadline }) {
-		guard();
-		check(
-			["WAITING", "HEALTHY"].includes(await supervisor.pulse()),
-			"WATCH_LOST",
-		);
+		const { state: initial } = guard();
+		if (!waitUntil) {
+			check(
+				["WAITING", "HEALTHY"].includes(await supervisor.pulse()),
+				"WATCH_LOST",
+			);
+		} else if (initial.dueAt > now() && initial.dueAt <= now() + leadMs) {
+			check(
+				initial.dueAt < deadline,
+				initial.dueAt === initial.watchUntil ? "WATCH_LOST" : "UNCERTAIN",
+			);
+			await waitUntil(initial.dueAt, signal);
+			guard();
+			check(now() >= initial.dueAt, "INVALID_TIME");
+		}
 		await serial(dispatch);
 		for (;;) {
 			await queue;
 			const s = guard().state;
 			if (!s.inFlight.length && ["waiting", "watching"].includes(s.status)) {
 				if (s.revision === STOP_DAY.count) return finish(signal, guard);
-				if (s.dueAt > now()) return Math.min(s.dueAt, now() + 60000);
+				const at = now();
+				if (s.dueAt > at) {
+					const wake = waitUntil ? Math.max(at + 1, s.dueAt - leadMs) : s.dueAt;
+					return Math.min(wake, at + 60000);
+				}
 			}
 			if (s.nextAt !== null && s.nextAt <= now()) {
 				await serial(dispatch);
@@ -330,7 +391,6 @@ export function createAutonomousRuntime({
 		control,
 		firstSlice: () => control.slice(1, work),
 		alarm: () => control.alarm(work),
-		tick: () => serial(dispatch),
-		drain,
+		...(waitUntil ? {} : { tick: () => serial(dispatch), drain }),
 	});
 }
