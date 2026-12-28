@@ -24,3 +24,7 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation 
 ## Revue de l’amendement du 2026-12-28 — P2.1z7
 
 Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**. La [revue du profil partagé](paper-stop-autonomous-shared.review.md) impose une preuve positive distincte et une observation indépendante. Tester les substitutions dans les deux sens et les preuves hybrides ; aucune inférence à partir d’un échec du profil fixe. La validation de la pièce signée ne remplace ni les autres pièces ni la permission d’exploitation.
+
+## Revue de l’amendement du 2026-12-28 — P2.1z10a
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine. La [revue EARLY](paper-stop-autonomous-early.review.md) exige de figer taille et liaisons avant qualification. Refuser toute promotion d’une preuve `standard-2` ou ARM, tout redimensionnement en cours et tout second moteur simultané. Le prix du conteneur ne prouve pas le coût total ; les validations de publication et de marché restent distinctes. Pas de modification des profils existants.

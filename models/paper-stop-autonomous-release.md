@@ -65,3 +65,7 @@ Proposition soumise à validation humaine, limitée à l’inspection privée et
 ## Amendement 2026-12-28 — P2.1z7, sortie Worker partagée
 
 Pour `INSPECT` du DAY, autoriser aussi le contrat [CLOUDFLARE_SHARED_V1](paper-stop-autonomous-shared.md), uniquement sur concordance de la pièce signée et de l’observation indépendante de ce même profil. L’inconnue sur le trafic tiers est explicite et ne s’applique qu’à ce profil. Le contrôle fixe reste inchangé. Le journal et le transport appliquent le budget interne même si l’IP varie ; le résultat d’une sonde n’est pas une preuve de capacité. Ni nouvelle voie d’armement ni autorisation de déploiement implicite.
+
+## Amendement 2026-12-28 — P2.1z10a, exception de taille proposée pour EARLY
+
+Sous réserve de validation humaine, uniquement pour [P2.1z10a](paper-stop-autonomous-early.md), remplacer le plafond `standard-2` par une unique `standard-4` x64 sans Internet ni SSH. Même profil épinglé pendant l’essai et l’exploitation ; identité, coût total borné et contrôles V5–V7 propres à cette paire. Maintenir les dix émetteurs, les six pièces et l’accord d’exploitation distinct. Aucun changement de DAY, du continu, des bancs, de la version en veille ou des publications historiques. Ni déploiement ni création de ressource autorisés par cette proposition.
