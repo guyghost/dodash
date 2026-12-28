@@ -31,3 +31,7 @@ Le [protocole A0](paper-optimization-campaign.md) qualifie de descriptive l’ar
 ## Amendement 2026-12-19 — P1.6a, déclenchement facultatif
 
 Sous réserve d’approbation humaine du [planificateur local](paper-holdout-schedule.md), permettre aussi le déclenchement automatique du collecteur dédié après clôture et sa relecture hors ligne. Cette exception concerne uniquement le déclenchement de la capture : aucune installation implicite, aucun changement de fenêtre, de preuve, de comparaison ou de règle de verdict. Le rejeu reste manuel.
+
+## Amendement 2026-12-28 — P2.1z10, journée anticipée
+
+Sous réserve de validation humaine, accepter la coïncidence temporelle des seules lectures publiques du [pilote opérationnel EARLY](paper-stop-autonomous-early.md) avec cette fenêtre. Il ne participe pas à la comparaison. Les deux bras, la capture et les seuils restent figés. Ni lecture ou complément de l’archive, ni restitution économique avant gel du verdict, ni réutilisation pour la recherche. Un écart bloque EARLY, pas le collecteur.

@@ -10,3 +10,7 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** (revue technique du [protoco
 ## Revue de l’amendement du 2026-12-19 — P1.6a
 
 Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve d’accord humain. La [revue de planification](paper-holdout-schedule.review.md) limite l’exception à la capture après clôture et à la vérification de son intégrité. Conserver les commandes manuelles et leurs tests. Ni la comparaison ni le lancement d’une campagne ne deviennent automatiques.
+
+## Revue de l’amendement du 2026-12-28 — P2.1z10
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine de la [journée anticipée](paper-stop-autonomous-early.review.md). La coïncidence des prix doit être acceptée en connaissance de cause. Vérifier l’absence de troisième bras, d’accès à la capture ou de signal économique visible avant le gel. Aucun déplacement de la collecte.

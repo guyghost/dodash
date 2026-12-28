@@ -42,3 +42,7 @@ Statut : normatif pour le profil partagé et la sonde décrits ci-dessus. Après
 **Vérification requise.** V1 : parité réducteur/acteur, extrêmes et ±1 ms, décalage constaté de 49 s depuis W, ancien déclencheur refusé, changement d’heure UTC. V2 : refus tracé sans RPC, attente depuis le temps réellement écoulé, doublons, perte de confirmation et retard à S. V3 : configuration compilée conforme au modèle, HTTP fermé, huit requêtes interceptées sur les mêmes bougies, contrôle du repli et régression. V4 uniquement après nouvel accord explicite : une fenêtre privée distincte, au plus huit lectures sans relance, sur l’offre existante et avec les mêmes contrôles et retour en veille que précédemment. Aucun pilotage DAY ni retrait d’instance.
 
 **Validation du 2026-12-28.** Amendement approuvé après revue pour V1–V4. L’accord spécifique a été consommé : huit lectures validées, double export identique, retour en veille v7. Voir le [résultat du réveil anticipé](../docs/operations/paper-stop-autonomous-shared-2026-12-28.md#réveil-anticipé). Aucun nouveau créneau autorisé.
+
+## Amendement 2026-12-28 — P2.1z10, journée anticipée
+
+Permettre au seul [pilote EARLY](paper-stop-autonomous-early.md) de reprendre le profil partagé sur preuve propre à son identité. Même coût borné, concurrence externe inconnue, débit durable, veto sur 429 et interdiction de repli. Aucun élargissement de la sonde, du profil fixe ou des droits de DAY.

@@ -48,3 +48,7 @@ Statut : normatif (2026-12-26), sous réserve de validation humaine. Implémenta
 ## Amendement 2026-12-28 — P2.1z7, budget interne sur IP partagée
 
 Pour le DAY paper uniquement, le [profil partagé](paper-stop-autonomous-shared.md) peut remplacer l’exigence de maîtrise du trafic tiers du point 5 par l’acceptation explicite et signée de son caractère inconnu. Ne jamais prétendre réserver de capacité externe. Les plafonds internes, la persistance, la fraîcheur, le veto, les autres preuves et l’accord de lancement restent obligatoires. Aucun repli depuis le profil fixe et aucune modification du continu. La sonde hors session ne peut ni produire une attestation ni déclencher `ARM`.
+
+## Amendement 2026-12-28 — P2.1z10, journée anticipée
+
+Le [pilote EARLY](paper-stop-autonomous-early.md) propose une identité et une admission distinctes avec embargo et exception explicite pour P1.1b uniquement. Réutiliser la grille relative et toute l’économie, sans déroger au calendrier de DAY ni qualifier CONTINUOUS. Aucun basculement automatique, même sur refus ou expiration.

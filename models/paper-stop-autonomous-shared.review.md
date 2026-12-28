@@ -14,3 +14,7 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**. Le nouveau créneau distant
 - Le réveil avancé préserve la clôture, le prix observé, les fenêtres de fraîcheur et le dernier instant de réservation. À +49 s dans la minute précédente il reste 71 s avant S. L’ancien déclencheur à D ne devient pas admissible. Tester le passage de 17:59 à 18:00 et les bornes UTC.
 - Dériver le calendrier dans le cœur pur et contrôler la configuration autonome compilée contre ce calendrier. La machine ne calcule aucun délai. L’attente peut durer jusqu’à 120 s ; une interruption après réservation ne permet pas de reprise. Le coût et la durée du réveil ne sont pas ceux d’un pilote.
 - Distinguer une trace de refus précoce d’une confirmation SQLite. Aucun corps, prix, secret ni donnée libre dans la trace. Nouvelle identité pour ne pas recycler une autorisation ou une réservation historique. Les profils de budget, l’admission DAY, le conteneur et la veille restent inchangés.
+
+## Revue de l’amendement du 2026-12-28 — P2.1z10
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine de la [journée anticipée](paper-stop-autonomous-early.review.md). Réutiliser les contrôles de budget, sans convertir une preuve DAY ni les huit réponses de la sonde en allocation EARLY. Tester le 429 durable et le refus des profils hybrides.

@@ -20,3 +20,7 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** avec V1–V4, sous réserve 
 ## Revue de l’amendement du 2026-12-28 — P2.1z7
 
 Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**. La [revue du profil partagé](paper-stop-autonomous-shared.review.md) accepte un risque d’interruption pour le DAY paper et non une suppression du budget interne, de la surveillance ou du veto. La sonde reste étrangère à l’économie et à `ARM`.
+
+## Revue de l’amendement du 2026-12-28 — P2.1z10
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine de la [journée anticipée](paper-stop-autonomous-early.review.md). Réutiliser le moteur, pas le droit de lancement. Tester les deux sens de substitution et le refus du calendrier historique, y compris après perte du propriétaire. La publication comme l’exploitation nécessitent un accord distinct.

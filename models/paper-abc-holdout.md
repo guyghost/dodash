@@ -36,3 +36,7 @@ Porte des candidats : net positif, profit factor > 1,15 sur clôtures nettes, Sh
 ## Amendement 2026-12-19 — P1.6a, déclenchement facultatif
 
 Sous réserve d’approbation humaine du [planificateur local](paper-holdout-schedule.md), permettre aussi le déclenchement automatique du collecteur dédié après clôture et sa relecture hors ligne. Cette exception concerne uniquement le déclenchement de la capture : aucune installation implicite, aucun changement de fenêtre, de preuve, de comparaison ou de règle de verdict. Le rejeu reste manuel.
+
+## Amendement 2026-12-28 — P2.1z10, journée anticipée
+
+La réservation de P1.1b reste exclusive à ses deux bras pour toute recherche. La seule exception opérationnelle proposée est le [pilote EARLY sous embargo](paper-stop-autonomous-early.md), sans chevauchement avec P1.6, y compris son échauffement. Aucun accès anticipé, partage de données, résultat ou changement de protocole de P1.6.

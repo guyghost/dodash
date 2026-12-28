@@ -11,3 +11,7 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation 
 ## Revue de l’amendement du 2026-12-19 — P1.6a
 
 Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve d’accord humain. La [revue de planification](paper-holdout-schedule.review.md) limite l’exception à la capture après clôture et à la vérification de son intégrité. Conserver les commandes manuelles et leurs tests. Ni la comparaison ni le lancement d’une campagne ne deviennent automatiques.
+
+## Revue de l’amendement du 2026-12-28 — P2.1z10
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine de la [journée anticipée](paper-stop-autonomous-early.review.md). La période P1.6 et son historique restent entièrement exclus. Le refus du 4 janvier protège aussi la collecte antérieure. Les verdicts et les trois configurations ne consomment aucune donnée du pilote.
