@@ -34,7 +34,7 @@ Il n’existe pas de trou de 200 + 288 bougies avant le 31 janvier. Pour démarr
 
 ## Amendement 2026-12-28 — P2.1z10a, qualifier la version qui pourra démarrer
 
-**Proposition, non approuvée.** L’accord du 28 décembre couvrait V1–V3 et, sous conditions, un essai synthétique privé V4. Il ne couvre ni le nouveau profil ci-dessous, ni de nouvelles ressources, ni un démarrage. Aucune des cinq dates n’est réservée.
+**Décision du 28 décembre : implémentation locale V5–V6 validée.** L’accord initial couvrait V1–V3 et, sous conditions, un essai synthétique privé V4. L’accord complémentaire couvre la paire locale, le profil à quatre CPU et R2 simulé ; ni publication V7, ni ressource distante, ni démarrage. Aucune des cinq dates n’est réservée.
 
 **Constat.** Le [service verrouillé](../apps/agent/test/stop-autonomous/early-worker.mjs) n’accepte que `qualify`, `observe`, `pulse` et `stop`. Le [vérificateur](../apps/agent/test/stop-autonomous/early-admission.mjs) ne reçoit de dossier que dans les tests. Un déploiement intermédiaire pour le raccorder invaliderait `DEPLOYED`. L’image x64 émulée sur ARM à un CPU a dépassé le délai natif ; même sans plafond CPU, 20 étapes ont demandé 292,733 s avant l’essai de perte. Ce n’est pas une mesure sur Cloudflare.
 

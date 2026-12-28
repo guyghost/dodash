@@ -11,7 +11,7 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation 
 
 ## Revue de l’amendement du 2026-12-28 — P2.1z10a
 
-Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de décision humaine. Proposition seulement ; aucun droit de publication, de création R2, de modification de taille sur cible ou d’exploitation.
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**. Accord humain du 28 décembre pour V5–V6 uniquement ; aucun droit de publication, de création R2, de modification de taille sur cible ou d’exploitation.
 
 - **Cause du blocage.** Dépenser l’essai sur un Worker sans entrée d’exploitation ne servirait pas à lancer le pilote. Inversement, embarquer le transport de marché rend insuffisant le contrôle statique actuel d’absence de `fetch`. Il faudra isoler le seul adaptateur autorisé, vérifier son graphe et intercepter toutes les sorties de la paire réelle, y compris les refus et les réveils rejoués. Maintenir le test d’absence totale pour les profils historiques.
 - **Autorité.** Le compartiment est un transport non fiable. Aucun paquet ne désigne sa clé de confiance, son observation, son heure de qualification ou son propre approbateur. Le défi doit être disponible pour les émetteurs avant la courte fenêtre de veille initiale, sans laisser l’autorisation ouverte. Prévoir un canal STOP indépendant de la signature et du producteur ; en cas d’indisponibilité, expiration et veto plutôt qu’une relance. Vérifier la réactivation technique sans redéploiement et l’absence de déclencheur après chaque phase.
