@@ -50,6 +50,59 @@ export function readAck(db, seq) {
 	check(a);
 	return { ack: { seq, root: a.root, time: a.time }, seal: a.seal };
 }
+// Per signed owner, a single FINISH may be checked and spent once. Preserve
+// only the five expected scalars and live signal, not the full DAY snapshot.
+export function signedFinishProof(current) {
+	let started = false,
+		permit;
+	function live(expected, signal) {
+		check(signal instanceof AbortSignal && !signal.aborted, "UNCERTAIN");
+		check(same(current(), expected), "MISMATCH");
+		check(!signal.aborted, "UNCERTAIN");
+	}
+	async function verify(copy, signal, verifyCopy, rescan) {
+		check(!started, "UNCERTAIN");
+		started = true;
+		const { head, acks, ackRoot, rows } = copy;
+		check(
+			head.state.status === "verifying" &&
+				rows.at(-1)?.event.type === "FINISH" &&
+				acks.length === head.seq,
+			"UNCERTAIN",
+		);
+		const expected = {
+			seq: head.seq,
+			head: head.root,
+			bookHash: head.state.bookHash,
+			ackAt: acks.at(-1).time,
+			ackRoot,
+		};
+		live(expected, signal);
+		const result = await verifyCopy(copy);
+		check(same(result, expected), "MISMATCH");
+		live(expected, signal);
+		rescan(copy);
+		live(expected, signal);
+		permit = { expected, signal };
+		return result;
+	}
+	function spend(event, payload) {
+		const proof = permit;
+		permit = null;
+		check(proof, "UNCERTAIN");
+		const { expected, signal } = proof;
+		const { ackRoot, ...receipt } = expected;
+		check(
+			event.verified === true &&
+				event.hash === receipt.bookHash &&
+				same(payload, { early: receipt, cold: receipt, ackRoot, closed: true }),
+			"MISMATCH",
+		);
+		live(expected, signal);
+		return signal;
+	}
+	return { verify, spend };
+}
 export function readTip(db) {
 	const saved = db.read();
 	const tip = saved ?? initialTip();

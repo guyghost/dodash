@@ -1,9 +1,14 @@
 import { resolvePaperStopAutonomous, STOP_DAY } from "@dodash/models";
 import { expect, it, onTestFinished } from "vitest";
-import { validateAutonomousSnapshot } from "../../scripts/paper-stop-autonomous-store-proof.mjs";
+import {
+	digest,
+	genesis,
+	validateAutonomousSnapshot,
+} from "../../scripts/paper-stop-autonomous-store-proof.mjs";
 import { createReleaseControl } from "./control.mjs";
 import { createAutonomousJournal, openEconomicJournal } from "./journal.mjs";
 import { createJournalStorage } from "./journal-node.mjs";
+import { signedFinishProof } from "./journal-proof.mjs";
 import { consumeSignedDayGrant } from "./signed-admission.mjs";
 import { recoverSignedRuntime } from "./signed-cold.mjs";
 import { signedDossier } from "./signed-dossier.mjs";
@@ -270,3 +275,142 @@ it.each([1, 2])(
 		).rejects.toThrow();
 	},
 );
+
+it("V6: an independent follower can compare each stored ACK seal, including a corrupted prefix", async () => {
+	const { j, sql, set } = fixture();
+	const first = await j.arm();
+	set(start + 1);
+	await j.renew(first, start + 300001);
+	const prefix = j.confirmedRow(1),
+		last = j.confirmedRow(2);
+	const link = (prior, { ack }) => digest([prior, ack.seq, ack.root, ack.time]);
+	expect(prefix.seal).toBe(link(genesis().root, prefix));
+	expect(last.seal).toBe(link(prefix.seal, last));
+	expect(last.seal).toBe(j.snapshot().ackRoot);
+	sql("UPDATE aj_ack SET seal='forged' WHERE seq=1");
+	expect(j.confirmedRow(1).seal).not.toBe(prefix.seal);
+	expect(() => j.snapshot()).toThrow("INVALID_JOURNAL");
+});
+// Exercise the private proof latch without fabricating a production verifier or
+// replaying an entire native DAY. Real owner and STOP fences come from SQLite.
+async function finishFixture() {
+	const { j, sql, storage } = fixture();
+	const armed = await j.arm();
+	const controller = new AbortController();
+	const { signal } = controller;
+	const head = { ...armed, state: { ...armed.state, status: "verifying" } };
+	const { acks, ackRoot } = j.snapshot();
+	const copy = { head, rows: [{ event: { type: "FINISH" } }], acks, ackRoot };
+	const expected = {
+		seq: head.seq,
+		head: head.root,
+		bookHash: head.state.bookHash,
+		ackAt: acks[0].time,
+	};
+	const result = { ...expected, ackRoot };
+	const payload = {
+		early: { ...expected },
+		cold: { ...expected },
+		ackRoot,
+		closed: true,
+	};
+	const event = { type: "RECONCILED", verified: true, hash: expected.bookHash };
+	const current = { ...result };
+	const latch = signedFinishProof(() => {
+		j.guard();
+		return current;
+	});
+	const spend = () => latch.spend(event, payload);
+	const verify = (replay = async () => result, rescan = () => {}) =>
+		latch.verify(copy, signal, replay, rescan);
+	function interrupt(reason) {
+		if (reason === "abort") controller.abort();
+		if (reason === "veto")
+			sql(`INSERT INTO release_veto VALUES(1,'STOP',${start})`);
+		if (reason === "owner") {
+			const tip = JSON.parse(sql("SELECT body FROM aj_head")[0].body);
+			tip.head.owner = tip.head.state.owner = "new-owner";
+			const body = JSON.stringify(tip);
+			storage.sql.exec("UPDATE aj_head SET body=?,stamp=?", body, digest(body));
+		}
+	}
+	return {
+		verify,
+		spend,
+		interrupt,
+		result,
+		payload,
+		signal,
+		withoutSignal: () =>
+			latch.verify(
+				copy,
+				undefined,
+				async () => result,
+				() => {},
+			),
+	};
+}
+it("V6: only one signed FINISH receipt may be spent and a second verification cannot mint another", async () => {
+	const f = await finishFixture();
+	await f.verify();
+	expect(f.spend()).toBe(f.signal);
+	expect(f.spend).toThrow("UNCERTAIN");
+	await expect(f.verify()).rejects.toThrow("UNCERTAIN");
+});
+it.each(["seq", "head", "bookHash", "ackAt", "ackRoot"])(
+	"V6: a different final %s cannot issue or be substituted into a one-use proof",
+	async (key) => {
+		const bad = await finishFixture();
+		await expect(
+			bad.verify(async () => ({ ...bad.result, [key]: null })),
+		).rejects.toThrow("MISMATCH");
+		expect(bad.spend).toThrow("UNCERTAIN");
+		const f = await finishFixture();
+		await f.verify();
+		const target = key === "ackRoot" ? f.payload : f.payload.cold;
+		const original = target[key];
+		target[key] = null;
+		expect(f.spend).toThrow("MISMATCH");
+		target[key] = original;
+		expect(f.spend).toThrow("UNCERTAIN");
+	},
+);
+for (const reason of ["abort", "veto", "owner"])
+	it.each(["before", "reader", "rescan", "after"])(
+		`V6: ${reason} at %s blocks signed closure`,
+		async (when) => {
+			const f = await finishFixture();
+			const stop = (point) => {
+				if (when === point) f.interrupt(reason);
+			};
+			stop("before");
+			const verified = f.verify(
+				async () => {
+					stop("reader");
+					return f.result;
+				},
+				() => stop("rescan"),
+			);
+			if (when === "after") {
+				await verified;
+				stop("after");
+			} else await expect(verified).rejects.toThrow();
+			expect(f.spend).toThrow();
+			expect(f.spend).toThrow("UNCERTAIN");
+		},
+	);
+
+it("V6: no signed FINISH verification without a live cancellation signal", async () => {
+	const f = await finishFixture();
+	await expect(f.withoutSignal()).rejects.toThrow("UNCERTAIN");
+	expect(f.spend).toThrow("UNCERTAIN");
+});
+it("V6: even a non-JSON first witness burns the proof", async () => {
+	const f = await finishFixture();
+	await f.verify();
+	const original = f.payload.early.seq;
+	f.payload.early.seq = 1n;
+	expect(f.spend).toThrow("MISMATCH");
+	f.payload.early.seq = original;
+	expect(f.spend).toThrow("UNCERTAIN");
+});

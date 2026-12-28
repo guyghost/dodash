@@ -9,6 +9,7 @@ import {
 	terminal,
 } from "../../scripts/paper-stop-autonomous-store-proof.mjs";
 import { signedJournalFence, transferWaitingSlice } from "./control.mjs";
+import { withinRelease } from "./control-limit.mjs";
 import { tail, verifyDebit, verifyGroup } from "./journal-budget.mjs";
 import {
 	acknowledge,
@@ -18,6 +19,7 @@ import {
 	readTip,
 	receipt,
 	rowAt,
+	signedFinishProof,
 } from "./journal-proof.mjs";
 import { journalSql } from "./journal-sql.mjs";
 
@@ -77,6 +79,26 @@ export function openEconomicJournal(
 		check(confirmed(current), "UNCERTAIN");
 		return current.head;
 	}
+	const finish =
+		policy &&
+		signedFinishProof(() => {
+			const { seq, root, state } = guard();
+			const { row, ack, seal } = confirmedRow(seq);
+			check(
+				row.event.type === "FINISH" &&
+					state.status === "verifying" &&
+					same(row.state, state) &&
+					ack.root === root,
+				"UNCERTAIN",
+			);
+			return {
+				seq,
+				head: root,
+				bookHash: state.bookHash,
+				ackAt: ack.time,
+				ackRoot: seal,
+			};
+		});
 	function verify(tip, records) {
 		const actual = read();
 		check(same(actual, tip), "CONFLICT");
@@ -97,6 +119,7 @@ export function openEconomicJournal(
 			waiting,
 			group = null,
 			expected = null,
+			finishSignal,
 		} = {},
 	) {
 		const records = [];
@@ -105,6 +128,7 @@ export function openEconomicJournal(
 		let lastAt = input[0].event.now;
 		function active() {
 			if (!fence || independent) return;
+			if (finishSignal) check(withinRelease(finishSignal), "EXPIRED");
 			fence.active();
 			if (arming || recovery || watching) {
 				const at = now();
@@ -244,16 +268,24 @@ export function openEconomicJournal(
 		return commit([clone(first)], { arming: true });
 	}
 	async function append(event, payload = null) {
+		const type = event.type;
+		// Consume before serializing: even an unencodable receipt burns the proof.
+		const finishSignal =
+			type === "RECONCILED" && finish
+				? finish.spend(event, payload)
+				: undefined;
 		check(
 			!reserving(event) &&
-				(!policy || event.type !== "SIMULATE") &&
-				!["RECOVER", "WATCH", "ARM", "RESET"].includes(event.type),
+				(!policy || type !== "SIMULATE") &&
+				!["RECOVER", "WATCH", "ARM", "RESET"].includes(type),
 		);
-		if (event.type === "RECONCILED") {
+		if (!policy && type === "RECONCILED") {
 			check(replayRoot && replayRoot === guard().root, "UNCERTAIN");
 			replayRoot = null;
 		}
-		return commit([clone({ event, payload })]);
+		const input = clone({ event, payload });
+		if (policy) check(input.event.type === type);
+		return commit([input], { finishSignal });
 	}
 	async function veto(event) {
 		check(isVeto(event));
@@ -331,11 +363,25 @@ export function openEconomicJournal(
 	}
 	// Rescan every row, debit and ACK after the offline verifier has returned.
 	// Never use a partial replay as permission to close a later revision.
-	async function verifyReplay(verify) {
+	async function verifyReplay(verify, signal) {
 		policy?.assertVerifier(verify, "verifyReplay");
+		if (policy) check(!signal?.aborted, "UNCERTAIN");
 		const copy = snapshot();
+		const rescan = (proof) =>
+			inspectJournal(db, proof, allocation, policy?.reduce);
+		if (finish && copy.head.state.status === "verifying") {
+			check(signal && withinRelease(signal), "EXPIRED");
+			return finish.verify(copy, signal, verify, (proof) => {
+				rescan(proof);
+				check(withinRelease(signal), "EXPIRED");
+			});
+		}
 		const result = await verify(copy);
-		inspectJournal(db, copy, allocation, policy?.reduce);
+		rescan(copy);
+		if (policy) {
+			check(!signal?.aborted, "UNCERTAIN");
+			return result;
+		}
 		if (copy.head.state.status === "verifying") {
 			sameHead(copy.head, guard());
 			check(
@@ -351,9 +397,9 @@ export function openEconomicJournal(
 	function confirmedRow(seq) {
 		check(Number.isSafeInteger(seq) && seq > 0 && seq <= read().ackSeq);
 		const row = rowAt(db, seq);
-		const { ack } = readAck(db, seq);
+		const { ack, seal } = readAck(db, seq);
 		check(same(ack, receipt(row)), "UNCERTAIN");
-		return { row, ack };
+		return { row, ack, seal };
 	}
 	function page(after, limit = 1) {
 		check(
