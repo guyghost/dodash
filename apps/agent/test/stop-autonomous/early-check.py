@@ -1,9 +1,10 @@
 """Offline P2.1z10 synthetic qualification only: early-check.py A.sqlite B.sqlite.
 
-Read two closed, independent exports. Compare all economic rows, not SQLite
-page placement or CF/owner bookkeeping. Check the virtual clock and accounts,
-not native indicators, real alarms, wall time, cloud authority or admission.
-Only a technical verdict may leave the verifier.
+Two files for a standalone journal, four for workerd (owner A/B, control A/B).
+Compare logical rows, not SQLite page placement. Check the virtual clock and
+accounts, plus the two STOP records and cleared alarms when present. Cannot
+establish export provenance, physical image, native indicators, cloud authority
+or admission. Only a technical verdict may leave the verifier.
 """
 from contextlib import ExitStack, closing
 from hashlib import sha256
@@ -55,7 +56,16 @@ def snapshot(path):
     return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
 
 
-def inspect(db):
+ALARM = {'_cf_METADATA': ('key value', 1)}
+OWNER = TABLES | ALARM | {
+    'early_owner': ('id version image probe started stamp phase due pulse steps finished', 1),
+}
+CONTROL = ALARM | {'early_control': ('id phase started stamp due version', 1)}
+IMAGE_BINDING = 'sha256:a2a156bb77548a31d6c016cca581602c14330a61deaf6a22718cc59d726ae10f'
+UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
+
+
+def inspect(db, tables):
     # Bound SQL values before Python materializes them, including on malformed
     # inputs. The writer uses 64 KiB chunks and no larger single-column value.
     db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 131072)
@@ -68,23 +78,45 @@ def inspect(db):
     check(db.execute('pragma foreign_key_check').fetchone() is None)
     found = set()
     for name, kind, sql in db.execute('select name,type,sql from sqlite_schema'):
-        if name.startswith(('sqlite_', '_cf_')) or name == 'early_owner':
+        if name.startswith('sqlite_'):
             continue
-        check(name in TABLES and kind == 'table' and sql.upper().startswith('CREATE TABLE '))
-        names, width = TABLES[name]
+        check(name in tables and kind == 'table' and sql.upper().startswith('CREATE TABLE '))
+        names, width = tables[name]
         fields = names.split()
         columns = db.execute(f'pragma table_xinfo({name})').fetchmany(len(fields) + 1)
         check([c[1] for c in columns] == fields and not any(c[6] for c in columns))
         check([c[5] for c in columns] == [i + 1 if i < width else 0 for i in range(len(fields))])
         found.add(name)
-    check(found == TABLES.keys())
+    check(found == tables.keys())
+    if '_cf_METADATA' in found:
+        check(db.execute('select key,value from _cf_METADATA where key=1').fetchmany(2) == [(1, None)])
+    if 'early_control' in found:
+        return
     for table in ('early_wake', 'release_veto'):
         check(db.execute(f'select 1 from {table}').fetchone() is None)
     check(2308 <= db.execute('select count(*) from aj_log').fetchone()[0] <= 4096)
 
 
-def compare(left, right):
-    for name, (names, width) in TABLES.items():
+def stopped(owner, control):
+    # The supervisor starts first; it can record success only after the owner's
+    # STOP reply and a fresh observation. The binding is not proof of the image.
+    row, = owner.execute('select * from early_owner').fetchmany(2)
+    i, version, image, probe, start, stamp, phase, due, pulse, steps, finish = row
+    state, = control.execute('select * from early_control').fetchmany(2)
+    j, status, opened, closed, wake, supervisor = state
+    check(all(type(x) is int for x in (i, j, probe, start, stamp, due, steps, finish, opened, closed, wake)))
+    check(i == j == 1 and due == wake == 0 and steps == 288 and status == phase == 'STOPPED')
+    check(image == IMAGE_BINDING and len({version, supervisor, pulse}) == 3)
+    check(all(re.fullmatch(UUID, v) for v in (version, supervisor, pulse)))
+    last = 1798927200000  # 2027-01-02T22:00:00Z
+    check(1798495200000 <= probe <= last - 1800000 and probe % 60000 == 0)
+    check(probe <= opened <= start < probe + 60000)
+    check(start <= stamp <= finish < stamp + 60000)
+    check(finish <= closed < min(opened + 1800000, last))
+
+
+def compare(left, right, tables):
+    for name, (names, width) in tables.items():
         order = ','.join(names.split()[:width])
         query = f'select * from {name} order by {order}'
         for a, b in zip(left.execute(query), right.execute(query), strict=True):
@@ -346,24 +378,28 @@ class Replay:
         self.finish()
 
 
-def verify(first, second):
-    paths = [Path(p).resolve(strict=True) for p in (first, second)]
+def verify(first, second, *controls):
+    check(len(controls) in (0, 2))
+    paths = [Path(p).resolve(strict=True) for p in (first, second, *controls)]
     before = [snapshot(p) for p in paths]
-    check(before[0][:2] != before[1][:2])
+    check(len({s[:2] for s in before}) == len(paths))
     with ExitStack() as stack:
         databases = []
-        for path in paths:
+        for index, path in enumerate(paths):
             db = stack.enter_context(closing(sqlite3.connect(path.as_uri() + '?mode=ro&immutable=1', uri=True)))
-            inspect(db)
+            inspect(db, (OWNER if index < 2 else CONTROL) if controls else TABLES)
             databases.append(db)
-        compare(*databases)
+        if controls:
+            compare(*databases[2:], CONTROL)
+            stopped(databases[0], databases[2])
+        compare(*databases[:2], OWNER if controls else TABLES)
         Replay(databases[0]).run()
     check([snapshot(p) for p in paths] == before)
 
 
 def main():
     try:
-        check(len(sys.argv) == 3)
+        check(len(sys.argv) in (3, 5))
         verify(*sys.argv[1:])
         verdict = 'MATCH'
     except Exception:
