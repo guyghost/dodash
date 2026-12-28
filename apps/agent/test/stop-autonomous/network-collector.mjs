@@ -270,6 +270,7 @@ export function createNetworkCollector({
 				sentAt: sentAt + skewMs,
 				raw: decodeAutonomousMarketBytes(bytes),
 			});
+			check(store.confirm(attempt, event) === true, "UNCERTAIN");
 			const { earliestAt, latestAt, receivedAt } = transition(
 				actor,
 				event,

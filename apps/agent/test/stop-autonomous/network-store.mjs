@@ -3,7 +3,9 @@ import { isDeepStrictEqual as same } from "node:util";
 import {
 	autonomousEgressWeight,
 	autonomousPolicy,
+	initialAutonomousNetwork,
 	resolveAutonomousEgressBudget,
+	resolveAutonomousNetwork,
 	STOP_DAY,
 	verifyAutonomousNetworkDeparture,
 } from "@dodash/models";
@@ -136,6 +138,7 @@ function vector(group) {
 		return attempt(p.value);
 	});
 }
+const slotKey = (a) => `${a.slotAt}:${a.family}:${a.productId}`;
 function initial(identity) {
 	return {
 		seq: 0,
@@ -143,7 +146,8 @@ function initial(identity) {
 		at: 0,
 		prior: [],
 		group: [],
-		used: [],
+		run: identity.run,
+		claims: new Map(),
 		reserved: 0,
 		claimed: 0,
 		units: 0,
@@ -180,11 +184,22 @@ function advance(head, event, allocation) {
 		check(group[0].reservedAt >= allocation.validFrom, "BUDGET");
 		check(at <= slot + autonomousPolicy.sendMs, "EXPIRED");
 		check(!head.group.length || slot > head.group[0].slotAt, "BUDGET");
-		// A claim is not a departure receipt. Keep every debit through the
-		// latest possible handoff, even after a crash or a missing response.
-		const prior = [...head.prior, ...head.group].filter(
-			(a) => a.slotAt + autonomousPolicy.sendMs > at - 60000,
-		);
+		// Only a validated RESULT narrows the uncertainty interval. Keep the
+		// original vector intact for identity and replay, including delayed candles.
+		const claims = new Map(),
+			prior = [];
+		for (const a of [...head.prior, ...head.group]) {
+			const key = slotKey(a),
+				state = head.claims.get(key);
+			if (
+				(state?.debitUntil ?? a.slotAt + autonomousPolicy.sendMs + 60000) <= at
+			)
+				continue;
+			if (state) claims.set(key, state);
+			prior.push(
+				state?.phase === "ended" ? { ...a, sentAt: state.latestAt } : a,
+			);
+		}
 		budget(prior, group, allocation, at);
 		const reserved = head.reserved + group.length;
 		check(reserved <= STOP_DAY.maxCandlePosts + STOP_DAY.maxL2Reads, "BUDGET");
@@ -192,27 +207,49 @@ function advance(head, event, allocation) {
 			head.units + group.reduce((n, a) => n + autonomousEgressWeight(a), 0);
 		return {
 			key: `reserve:${slot}`,
-			patch: { prior, group, used: [], reserved, units },
+			patch: { prior, group, claims, reserved, units },
 		};
 	}
-	check(type === "CLAIM");
-	const a = attempt(event.attempt);
-	const i = head.group.findIndex(
-		(b) =>
-			a.family === b.family &&
-			a.productId === b.productId &&
-			a.slotAt === b.slotAt,
-	);
-	check(i >= 0);
-	check(same(head.group[i], a), "MISMATCH");
-	check(!head.used.includes(i));
+	const a = attempt(event.attempt),
+		key = slotKey(a),
+		claims = new Map(head.claims);
+	if (type === "RESULT") {
+		const pending = claims.get(key);
+		check(pending?.phase === "pending" && same(pending.attempt, a));
+		check(event.result?.type === "RESULT" && event.result.now === at);
+		const confirmed = resolveAutonomousNetwork(pending, event.result);
+		check(confirmed.phase === "ended", confirmed.code);
+		claims.set(key, confirmed);
+		return { key: `result:${key}`, patch: { claims } };
+	}
+	check(type === "CLAIM" && !claims.has(key));
+	const entry = head.group.find((b) => slotKey(b) === key);
+	check(entry);
+	check(same(entry, a), "MISMATCH");
 	check(at <= a.slotAt + autonomousPolicy.sendMs, "EXPIRED");
 	// Recheck the whole group against the preceding tail, not against itself.
 	budget(head.prior, head.group, allocation, at);
-	return {
-		key: `claim:${a.slotAt}:${a.family}:${a.productId}`,
-		patch: { used: [...head.used, i], claimed: head.claimed + 1 },
-	};
+	// Replay the same pure guards with the stronger lower bound of the
+	// collector claim. The earlier owner handoff is never a departure receipt.
+	const run = head.run,
+		routeHash = allocation.egress,
+		keyHash = stamp([run, routeHash, a]);
+	const reserved = resolveAutonomousNetwork(initialAutonomousNetwork(), {
+		type: "OPEN",
+		now: at,
+		attempt: a,
+		run,
+		routeHash,
+		keyHash,
+	});
+	const pending = resolveAutonomousNetwork(reserved, {
+		type: "DISPATCH",
+		now: at,
+		keyHash,
+	});
+	check(pending.phase === "pending", pending.code);
+	claims.set(key, pending);
+	return { key: `claim:${key}`, patch: { claims, claimed: head.claimed + 1 } };
 }
 function step(head, event, allocation) {
 	const { key, patch } = advance(head, event, allocation);
@@ -349,6 +386,20 @@ function connect(db, options) {
 		claim(a, now) {
 			return closed(() => {
 				append({ type: "CLAIM", at: now, attempt: attempt(a) });
+				return true;
+			});
+		},
+		confirm(a, receipt) {
+			return closed(() => {
+				const result = record(receipt, [
+					"type",
+					"now",
+					"routeHash",
+					"keyHash",
+					"sentAt",
+					"skewMs",
+				]);
+				append({ type: "RESULT", at: result.now, attempt: attempt(a), result });
 				return true;
 			});
 		},

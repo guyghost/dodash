@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { STOP_DAY as grid } from "@dodash/models";
 import { expect, it, onTestFinished } from "vitest";
+import { digest } from "../../scripts/paper-stop-autonomous-proof.mjs";
 import { createNetworkStore } from "./network-store.mjs";
 
 const run = "PAPER-C-20270131-v1",
@@ -144,6 +145,41 @@ it("keeps all 48 recent L2 debits through the latest possible dispatch across a 
 	});
 	expect(again.reserve(mixed, next + 500)).toEqual(mixed);
 	expect(again.claim(mixed[7], next + 500)).toBe(true);
+});
+it("replays only bound receipts and retains their upper bound through +249 ms, not +250", () => {
+	const { db, open, store } = fixture(true);
+	for (let t = next - 60000; t < next; t += 5000) {
+		const group = vector(t, "L2");
+		store.reserve(group, t);
+		for (const a of group) store.claim(a, t);
+		for (const a of group) {
+			const receipt = {
+				type: "RESULT",
+				now: t + 300,
+				routeHash,
+				keyHash: digest([run, routeHash, a]),
+				sentAt: t + 200,
+				skewMs: 50,
+			};
+			expect(() =>
+				store.confirm(a, { ...receipt, routeHash: parentHash }),
+			).toThrow("MISMATCH");
+			expect(() =>
+				store.confirm(a, { ...receipt, keyHash: parentHash }),
+			).toThrow("MISMATCH");
+			expect(store.confirm(a, receipt)).toBe(true);
+			expect(() => store.confirm(a, receipt)).toThrow("INVALID_JOURNAL");
+		}
+	}
+	db.close();
+	const again = createNetworkStore(open(), options);
+	expect(() => again.reserve(mixed, next + 249)).toThrow("BUDGET");
+	expect(again.reserve(mixed, next + 250)).toEqual(mixed);
+	expect(again.inspect()).toMatchObject({
+		reserved: 56,
+		claimed: 48,
+		units: 188,
+	});
 });
 it("binds a claim to every field, including generation and parent, and checks monotonic time and the inclusive dispatch bound", () => {
 	const { store } = fixture();

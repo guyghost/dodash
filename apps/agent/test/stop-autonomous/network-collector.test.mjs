@@ -242,6 +242,33 @@ it.each([
 	},
 );
 
+it("V3: four books every 5 s keep moving at the minute boundary after confirmed receipts and reopen", async () => {
+	const f = fixture();
+	let collector = f.collector;
+	const { signal } = new AbortController();
+	for (let i = 0; i <= 12; i++) {
+		const slotAt = slot + i * 5000;
+		f.set(slotAt);
+		if (i === 12) collector = f.open();
+		const entries = grid.products.map((productId) => ({
+			...book,
+			slotAt,
+			reservedAt: slotAt,
+			productId,
+			revision: 2,
+		}));
+		collector.reserve(entries);
+		await Promise.all(entries.map((a) => collector.read(a, signal)));
+	}
+	expect(f.request).toHaveBeenCalledTimes(52);
+	expect(f.open().inspect()).toEqual({
+		reserved: 52,
+		claimed: 52,
+		units: 104,
+		code: null,
+		stopped: false,
+	});
+});
 it("V3: a queued command cannot backdate departure to before its SQLite claim", async () => {
 	const f = fixture({
 		collectorNow: () => slot + 10,
