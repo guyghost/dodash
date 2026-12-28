@@ -1,0 +1,117 @@
+{
+	"scope": "P2.1z7b",
+	"code": "5c18f97",
+	"dateUtc": "2026-12-28",
+	"wakeAt": 1798485240000,
+	"probeAt": 1798485300000,
+	"slotAt": 1798485360000,
+	"cronOffsetFromWakeMs": 45000,
+	"claimOffsetMs": -14467,
+	"units": 92,
+	"supervisor": {
+		"stage": "OWNER",
+		"supervisor": "RECORDED",
+		"accepted": 8,
+		"scheduledTime": 1798485285000,
+		"reportedAt": 1798485360234,
+		"duration": 74979
+	},
+	"replay": {
+		"code": "RECORDED",
+		"phase": "ended",
+		"accepted": 8
+	},
+	"results": [
+		{
+			"family": "L2",
+			"product": "BTC-USD",
+			"sentOffsetMs": 0,
+			"latencyMs": 113,
+			"receivedOffsetMs": 113,
+			"ageMs": 794
+		},
+		{
+			"family": "L2",
+			"product": "ETH-USD",
+			"sentOffsetMs": 0,
+			"latencyMs": 126,
+			"receivedOffsetMs": 126,
+			"ageMs": 807
+		},
+		{
+			"family": "L2",
+			"product": "XRP-USD",
+			"sentOffsetMs": 0,
+			"latencyMs": 130,
+			"receivedOffsetMs": 130,
+			"ageMs": 811
+		},
+		{
+			"family": "L2",
+			"product": "SOL-USD",
+			"sentOffsetMs": 0,
+			"latencyMs": 133,
+			"receivedOffsetMs": 133,
+			"ageMs": 814
+		},
+		{
+			"family": "CANDLE",
+			"product": "BTC-USD",
+			"sentOffsetMs": 0,
+			"latencyMs": 176,
+			"receivedOffsetMs": 176,
+			"ageMs": null
+		},
+		{
+			"family": "CANDLE",
+			"product": "ETH-USD",
+			"sentOffsetMs": 0,
+			"latencyMs": 195,
+			"receivedOffsetMs": 195,
+			"ageMs": null
+		},
+		{
+			"family": "CANDLE",
+			"product": "SOL-USD",
+			"sentOffsetMs": 113,
+			"latencyMs": 92,
+			"receivedOffsetMs": 205,
+			"ageMs": null
+		},
+		{
+			"family": "CANDLE",
+			"product": "XRP-USD",
+			"sentOffsetMs": 126,
+			"latencyMs": 89,
+			"receivedOffsetMs": 215,
+			"ageMs": null
+		}
+	],
+	"reportOffsetMs": 215,
+	"temporary": {
+		"version": 6,
+		"confirmedAt": 1798483664726,
+		"schedule": "14 19 28 12 *",
+		"moduleSha256": "f1609e03760e401a8926dc740428a0fca17d1c968f54dfb702ca9a2a6bd1e19a",
+		"moduleBytes": 157155,
+		"publicUrls": 0
+	},
+	"evidence": {
+		"traceSha256": "98a8c03b64b2d3355c4e9b3e6a9a92c4dc17b881b774d7459afa911c912c1f78",
+		"exports": ["name", "rpcObjectId"],
+		"sqliteSha256": "24f350ef08684652ce035c9abf9289f4a71142315ab1a77173b6683986e14285",
+		"sqliteBytes": 12288,
+		"identical": true
+	},
+	"restoration": {
+		"version": 7,
+		"moduleIdenticalToVersion": 5,
+		"moduleSha256": "11568259d4e721064c6924969012822e21a8e98840b3896fc2741363f6f3949c",
+		"confirmedAt": 1798485384372,
+		"recheckedAt": [1798485406989, 1798485454732],
+		"deployedTargets": 0,
+		"publicUrls": 0,
+		"instancesActive": 0,
+		"instancesStarting": 0
+	}
+}

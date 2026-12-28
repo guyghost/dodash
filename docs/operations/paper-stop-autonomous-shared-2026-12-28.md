@@ -2,7 +2,7 @@
 
 28 décembre 2026 UTC · P2.1z7 · code `6e7f448` · [Modèle](../../models/paper-stop-autonomous-shared.md) · [Revue](../../models/paper-stop-autonomous-shared.review.md) · [Architecture](paper-stop-autonomous-link-2026-12-28.md#cible-cloudflare)
 
-**IP partagée implémentée, connectivité non mesurée.** Le Cron de Cloudflare indiquait 18:00:49 UTC, après la limite de 18:00:45. Le Worker a donc refusé l’essai avant l’accès au marché. Version 5 privée en veille. [Mesures expurgées](evidence-paper-stop-autonomous-shared-2026-12-28.json).
+**Connexion directe sur IP partagée vérifiée sur un lot : 8/8 lectures à 19:16 UTC, retour en veille v7.** Voir le [réveil anticipé](#réveil-anticipé). Le premier créneau, à 18:00 UTC, avait été refusé avant tout accès au marché : Cron à +49 s pour une limite de +45 s, puis retour en veille v5. [Mesures du premier créneau](evidence-paper-stop-autonomous-shared-2026-12-28.json).
 
 ## Décision
 
@@ -38,9 +38,36 @@ Pour accepter `TICK`, il faut `scheduledTime ≤ at ≤ D + 45 000`. Aucun `at` 
 
 Le contrôle de propriété a précédé le repli automatique. Veille v5 vérifiée à 18:02:03,500 UTC, puis à 18:02:24,020 et 18:03:35,518. Module identique à v3, déploiement à 100 %, aucune cible annoncée, configuration sans Cron, aucun gestionnaire planifié ni alarme dans le module, observabilité temporaire retirée, URL et prévisualisations désactivées. `cf` 1.1.0 n’offre pas de liste indépendante des Cron. Aucune instance active ou en démarrage ; seule l’ancienne instance arrêtée demeure. L’inventaire SQLite reste limité à l’objet historique. L’export en lecture seule du nom de la sonde a renvoyé **HTTP 500 côté Cloudflare**, sans fichier ; il ne prouve ni l’existence ni l’absence d’une base. Pas de preuve SQLite à revendiquer.
 
-**Suite proposée, non autorisée :** réveiller le Worker une minute avant D, réserver une seule fois et attendre S, conserver les limites du marché et tracer aussi les refus avant RPC. La [qualification précédente](paper-stop-autonomous-qualification-2026-12-27.md) avait observé +38 s : le décalage n’est pas constant. Cette modification du calendrier nécessite une nouvelle revue et un accord distinct. Aucun pilote de 24 h, aucune migration D1/R2 ni [suppression des historiques](paper-stop-autonomous-retirement-2026-12-27.md).
+La [qualification précédente](paper-stop-autonomous-qualification-2026-12-27.md) avait observé +38 s : le décalage n’est pas constant. Le premier créneau n’a pas été relancé. L’essai ci-dessous relève d’une nouvelle revue et d’un accord distinct.
 
-## Reproduction hors ligne
+## Réveil anticipé
+
+28 décembre 2026 UTC · P2.1z7b · code `5c18f97` · [Amendement](../../models/paper-stop-autonomous-shared.md#amendement-2026-12-28--p21z7b-réveil-anticipé) · [Mesures expurgées](evidence-paper-stop-autonomous-shared-early-2026-12-28.json)
+
+**V4 : `RECORDED`, huit lectures sur huit, sans 429 ni renvoi.** La version privée v6 a été vérifiée à 18:47:44,726, plus de 26 minutes avant l’unique Cron `14 19 28 12 *`. Même image, même namespace, nouveau propriétaire. Le réveil à 19:14 UTC ne déplace ni la clôture D = 19:15 ni les lectures à S = 19:16. `scheduledTime` à 19:14:45,000 puis `TICK` du propriétaire à 19:14:45,533. Réservation unique des 92 unités. Envoi à partir de S, dernière réponse à S + 215 ms, confirmation du superviseur à S + 234 ms.
+
+| Actif | Carnet : délai | Âge du carnet à réception | Bougies : départ après S | Bougies : délai |
+|---|---:|---:|---:|---:|
+| BTC | 113 ms | 794 ms | 0 ms | 176 ms |
+| ETH | 126 ms | 807 ms | 0 ms | 195 ms |
+| SOL | 133 ms | 814 ms | 113 ms | 92 ms |
+| XRP | 130 ms | 811 ms | 126 ms | 89 ms |
+
+Le délai est celui mesuré du départ logique à la réception du corps décodé par le Worker, pas une mesure de paquet IP. Les quatre carnets partent à S. Les deux dernières requêtes de bougies attendent une connexion, sans dépasser les 500 ms. Chaque paire couvre 19:05 à 19:15, fin exclue. Les horodatages des carnets ne sont pas les temps de départ. Le maximum de 814 ms respecte la limite de 2 s.
+
+**Vérification indépendante.** Une seule invocation planifiée et deux RPC réussis (`probe`, `projection`) sur le même objet. Après retour en veille, export par nom, puis par namespace et identifiant des RPC : deux bases identiques de 12 288 octets. SQLite en lecture seule : intégrité, seule table `shared_probe`, une seule réservation, `DISPATCH`, huit `RESULT` distincts puis `SEAL`. Recalcul indépendant des identités, poids et délais ; [rejeu du bilan](../../apps/agent/test/stop-autonomous/shared-worker.mjs) conforme au superviseur. Pas de prix archivés ni de rejeu économique. La liste des objets ne montrait encore que l’objet historique à 19:19:21 ; ne pas en déduire une absence de données, les deux exports attestent leur présence.
+
+**Fermeture.** v7 privée à 100 % vérifiée à 19:16:24,372 puis de nouveau à 19:16:46,989, 19:17:34,732 et 19:19:21,622. Module identique à v5, aucune cible annoncée, configuration sans Cron, aucun gestionnaire planifié ni alarme dans la version de veille. Même limite de lecture des Cron dans `cf` 1.1.0 que précédemment. Aucun conteneur actif ou en démarrage. Aucun achat, pilote de 24 h, transfert D1/R2 ni [retrait d’instance](paper-stop-autonomous-retirement-2026-12-27.md). Le résultat ne mesure pas la capacité sur une journée et ne signe pas les pièces d’admission DAY.
+
+### Vérifications locales du réveil anticipé
+
+- V1 — [Calendrier](../../models/paper-stop-autonomous-shared.test.ts) `wakes in the previous UTC hour…`, `only the previous Cron minute…` ; [acteur](../../models/paper-stop-autonomous-shared.machine.test.ts) `accepts second 49…`. Seul `scheduledTime` dans la minute précédant D est recevable, avec une réception causale au plus tard à D + 45 s.
+- V2 — [Worker](../../apps/agent/test/stop-autonomous/shared-worker.test.mjs) `waits only until S…`, `logs early refusal…`, `lost sync…`, `late timer…`. L’ancien déclencheur donne `REFUSED` sans RPC ; le même décalage de +49 s dans la minute précédente laisse 71 s avant S. L’attente tient compte du temps déjà écoulé.
+- V3 — [Configuration](../../apps/agent/test/stop-autonomous/shared-config.test.mjs) `preserved namespace and native image…` ; [workerd](../../apps/agent/test/stop-autonomous/shared-workerd.test.mjs) `intercepted workerd fetch…`. Deux compilations identiques, passage de 17:59 à 18:00 vérifié, repli précompilé identique à v5. Répétition locale en temps réel à 18:41 UTC avec sortie interceptée : 8/8, départs de +68 à +282 ms. Ce sont des mesures locales.
+
+Reproduction ciblée : `pnpm --filter @dodash/models exec vitest run paper-stop-autonomous-shared` (11 tests) et `pnpm --filter @dodash/agent exec vitest run test/stop-autonomous/{shared-config,shared-worker,shared-workerd}.test.mjs --maxWorkers=2` (24 tests), après compilation des modèles. `pnpm check` et régression globale : 20/20 tâches, 1 902 tests modèles, 2 253 agent réussis et 27 ignorés, 319 backtest réussis. Lint : deux avertissements CSS antérieurs. Aucun nouvel essai distant autorisé.
+
+## Reproduction hors ligne du premier créneau (`6e7f448`)
 
 Depuis la racine, avec les dépendances du dépôt installées, en Bash ou Zsh :
 
