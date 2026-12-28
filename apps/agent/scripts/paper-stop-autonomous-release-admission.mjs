@@ -87,10 +87,10 @@ function pinObservation(value) {
 }
 
 function verifiedBudget(report, manifest, configHash, observed, now) {
-	if (!observed || report.length > budgetBytes) return false;
+	if (!observed || report.length > budgetBytes) return null;
 	try {
 		const proof = JSON.parse(report.toString("utf8"));
-		if (!report.equals(Buffer.from(canonical(proof)))) return false;
+		if (!report.equals(Buffer.from(canonical(proof)))) return null;
 		const { run, hash, workerVersion, leaseUntil, costLimit } = manifest;
 		const target = {
 			run,
@@ -102,24 +102,22 @@ function verifiedBudget(report, manifest, configHash, observed, now) {
 		};
 		// Only the independent pin selects the policy. Never retry a rejected
 		// fixed dossier under shared-egress rules (or vice versa).
-		if (proof?.profile !== observed.profile) return false;
+		if (proof?.profile !== observed.profile) return null;
+		let result;
 		switch (observed.profile) {
 			case "FIXED_COLLECTOR_V1":
-				return (
-					inspectAutonomousNetwork(proof, target, observed, now).code ===
-					"VERIFIED"
-				);
+				result = inspectAutonomousNetwork(proof, target, observed, now);
+				break;
 			case "CLOUDFLARE_SHARED_V1":
-				return (
-					inspectAutonomousSharedNetwork(proof, target, observed, now).code ===
-					"VERIFIED"
-				);
+				result = inspectAutonomousSharedNetwork(proof, target, observed, now);
+				break;
 			default:
-				return false;
+				return null;
 		}
+		return result.code === "VERIFIED" ? result.allocation : null;
 	} catch {
 		// An opaque or malformed report leaves only BUDGET unjustified.
-		return false;
+		return null;
 	}
 }
 
@@ -134,6 +132,21 @@ function immutable(value) {
 // A successful verification consumes the original verifier's one-use challenge.
 // This adapter emits only a model input for INSPECT, never an execution command.
 export function createAutonomousReleaseAdmission(trust, observed) {
+	const { challenge, inspect } = createAutonomousReleaseInspection(
+		trust,
+		observed,
+	);
+	return Object.freeze({
+		challenge,
+		inspect(input) {
+			return inspect(input)?.dossier ?? null;
+		},
+	});
+}
+
+// Private inspection retains only the allocation from this exact BUDGET check.
+// Neither the diagnostic dossier nor the release actor carries that allocation.
+export function createAutonomousReleaseInspection(trust, observed) {
 	const network = pinObservation(observed);
 	const verifier = createAutonomousAdmission(trust);
 	const { challenge } = verifier;
@@ -199,6 +212,7 @@ export function createAutonomousReleaseAdmission(trust, observed) {
 			)
 				return null;
 			const justifications = {};
+			let allocation = null;
 			for (const receipt of receipts) {
 				const gate = receipt.gate;
 				if (!Object.hasOwn(proofs, gate)) continue;
@@ -208,11 +222,16 @@ export function createAutonomousReleaseAdmission(trust, observed) {
 					workerVersion,
 				});
 				if (!report) continue;
-				if (
-					gate === "BUDGET" &&
-					!verifiedBudget(report, manifest, configHash, network, now)
-				)
-					continue;
+				if (gate === "BUDGET") {
+					allocation = verifiedBudget(
+						report,
+						manifest,
+						configHash,
+						network,
+						now,
+					);
+					if (!allocation) continue;
+				}
 				justifications[gate] = receipt.digest;
 			}
 			// READY describes the ten-role signed dossier only. The release model also
@@ -227,12 +246,15 @@ export function createAutonomousReleaseAdmission(trust, observed) {
 				receipts: receipts.map((r) => ({ ...r, origin: "PRIVATE_VERIFIED" })),
 			};
 			return immutable({
-				verdict,
-				challenge,
-				configHash,
-				manifest,
-				evidence,
-				justifications,
+				allocation,
+				dossier: {
+					verdict,
+					challenge,
+					configHash,
+					manifest,
+					evidence,
+					justifications,
+				},
 			});
 		} catch {
 			return null;
