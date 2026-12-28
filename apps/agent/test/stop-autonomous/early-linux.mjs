@@ -2,13 +2,47 @@
 // container, no host port, credentials, mounts, or shell inside the image.
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
+import { arch, availableParallelism, machine, platform } from "node:os";
 import { createInterface } from "node:readline";
 import { promisify } from "node:util";
 import { earlyEndpoint } from "./early-engine-wire.mjs";
 
 const exec = promisify(execFile);
+const local = "--host=unix:///var/run/docker.sock";
 const docker = async (...args) =>
-	(await exec("docker", args, { timeout: 30000 })).stdout.trim();
+	(await exec("docker", [local, ...args], { timeout: 30000 })).stdout.trim();
+const pinned =
+	"sha256:a2a156bb77548a31d6c016cca581602c14330a61deaf6a22718cc59d726ae10f";
+
+// --platform alone can silently select emulation. Require the host, local
+// daemon and immutable image to agree before each launch (including recovery).
+async function preflight() {
+	const info = await docker(
+		"info",
+		"--format",
+		"{{.OSType}}/{{.Architecture}} {{.NCPU}} {{.MemTotal}}",
+	);
+	const [system, cpus, bytes] = info.split(" ");
+	assert.ok(
+		/^linux\/(?:x86_64|amd64)$/.test(system) &&
+			Number.isSafeInteger(Number(cpus)) &&
+			Number(cpus) >= 4 &&
+			Number.isSafeInteger(Number(bytes)) &&
+			Number(bytes) >= 12 * 2 ** 30,
+		"INVALID_DAEMON",
+	);
+	assert.equal(
+		await docker(
+			"image",
+			"inspect",
+			"--format",
+			"{{.Os}}/{{.Architecture}} {{.Id}}",
+			pinned,
+		),
+		`linux/amd64 ${pinned}`,
+		"INVALID_IMAGE",
+	);
+}
 const client = `const http=require('node:http');
 require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
  const [id,method,body]=JSON.parse(line);
@@ -17,16 +51,18 @@ require('node:readline').createInterface({input:process.stdin}).on('line',line=>
  res.on('end',()=>console.log(JSON.stringify([id,res.statusCode,data])));
  });req.on('error',()=>console.log(JSON.stringify([id,0,''])));req.end(body);
 });`;
-// Emulating AMD64 on ARM may need several physical cores. The uncapped
-// functional check is not a measurement of standard-2 capacity.
-export function earlyLinux(
-	image,
-	{ emulated = false, diagnosticArm = false } = {},
-) {
-	assert.ok(!(diagnosticArm && emulated));
-	assert.ok(!emulated || process.arch === "arm64");
-	assert.match(image, /^sha256:[a-f0-9]{64}$/);
+export function earlyLinux(image, ...overrides) {
+	assert.equal(overrides.length, 0, "INVALID_PROFILE");
+	assert.equal(image, pinned, "INVALID_IMAGE");
+	assert.ok(
+		platform() === "linux" &&
+			arch() === "x64" &&
+			machine() === "x86_64" &&
+			availableParallelism() >= 4,
+		"NATIVE_LINUX_X64_REQUIRED",
+	);
 	let container,
+		opening,
 		removal,
 		processHandle,
 		serial = 0,
@@ -34,28 +70,41 @@ export function earlyLinux(
 		requests = 0;
 	const pending = new Map();
 	async function start() {
-		assert.ok(!container);
+		assert.ok(!container && !opening);
+		removal = undefined;
+		opening = launch();
+		try {
+			await opening;
+			assert.ok(!removal, "STOP");
+		} finally {
+			opening = undefined;
+		}
+	}
+	async function launch() {
+		await preflight();
+		if (removal) return;
 		container = await docker(
 			"run",
 			"--pull=never",
 			"--platform",
-			diagnosticArm ? "linux/arm64" : "linux/amd64",
+			"linux/amd64",
 			"-d",
 			"--network=none",
 			"--read-only",
 			"--cap-drop=ALL",
 			"--security-opt=no-new-privileges",
 			"--pids-limit=128",
-			"--memory=6g",
-			...(emulated ? [] : ["--cpus=1"]),
+			"--memory=12g",
+			"--cpus=4",
 			image,
 		);
 		assert.match(container, /^[a-f0-9]{64}$/);
-		removal = undefined;
 		starts++;
+		if (removal) return;
 		const child = spawn(
 			"docker",
 			[
+				local,
 				"exec",
 				"-i",
 				container,
@@ -99,15 +148,17 @@ export function earlyLinux(
 		pending.clear();
 		child.stdin.end();
 	}
-	async function remove(id) {
+	async function remove() {
+		if (opening) await opening;
+		if (!container) return;
 		disconnect(processHandle);
-		assert.equal(await docker("rm", "-f", id), id);
+		assert.equal(await docker("rm", "-f", container), container);
 		container = undefined;
 	}
 	function destroy() {
-		// The service STOP and the harness finally can overlap. Keep even a
-		// rejected removal until a new container is positively identified.
-		if (container) removal ??= remove(container);
+		// STOP may race preflight, Docker startup, or the harness finally.
+		// Never confirm closure until any in-flight launch has settled.
+		if (opening || container) removal ??= remove();
 		return removal ?? Promise.resolve();
 	}
 	async function request(url, { body, method }) {
@@ -151,13 +202,9 @@ export function earlyLinux(
 		summary: () => ({
 			starts,
 			requests,
-			stopped: !container,
+			stopped: !opening && !container,
 			image,
-			profile: diagnosticArm
-				? "ARM_DIAGNOSTIC"
-				: emulated
-					? "AMD64_EMULATED"
-					: "AMD64_1CPU",
+			profile: "AMD64_4CPU",
 		}),
 	};
 }

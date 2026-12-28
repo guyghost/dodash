@@ -28,7 +28,7 @@ export function earlyContainer(container, beforeCall) {
 					beforeCall();
 					container.start({
 						image: container.images.base,
-						instance: "standard-2",
+						instance: "standard-4",
 						enableInternet: false,
 					});
 					await container.setInactivityTimeout(660000);

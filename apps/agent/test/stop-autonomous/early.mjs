@@ -1,7 +1,7 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
-import { earlyOwner } from "./early-worker.mjs";
+import { earlyDispatch } from "./early-dispatch.mjs";
 
-const { AutonomousOwner, EarlyService } = earlyOwner(
+const { AutonomousOwner, EarlyService } = earlyDispatch(
 	DurableObject,
 	WorkerEntrypoint,
 	Date.now,

@@ -2,11 +2,11 @@
 // run in workerd. Only container orchestration is bridged to a host service.
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { earlyContainer } from "./early-container.mjs";
+import { earlyDispatch } from "./early-dispatch.mjs";
 import { earlyEndpoint } from "./early-engine-wire.mjs";
-import { earlyOwner } from "./early-worker.mjs";
 import { check } from "./wire.mjs";
 
-function ports(ctx, env, beforeCall) {
+export function ports(ctx, env, beforeCall) {
 	const action = async (path) => {
 		const res = await env.COMPUTE.fetch(`http://local/${path}`, {
 			method: "POST",
@@ -21,7 +21,8 @@ function ports(ctx, env, beforeCall) {
 				!this.running &&
 					options.image === env.IMAGE &&
 					options.enableInternet === false &&
-					options.instance === "standard-2",
+					options.instance === "standard-4" &&
+					Object.keys(options).length === 3,
 			);
 			this.running = true;
 		},
@@ -46,11 +47,11 @@ function ports(ctx, env, beforeCall) {
 	};
 	return { storage: ctx.storage, box: earlyContainer(container, beforeCall) };
 }
-const { AutonomousOwner: Base, EarlyService } = earlyOwner(
+const { AutonomousOwner: Base, EarlyService } = earlyDispatch(
 	DurableObject,
 	WorkerEntrypoint,
 	Date.now,
-	ports,
+	{ qualificationPorts: ports },
 );
 
 export { EarlyService };
