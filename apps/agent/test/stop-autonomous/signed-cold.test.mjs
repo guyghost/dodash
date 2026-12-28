@@ -10,11 +10,13 @@ import {
 } from "../../scripts/paper-stop-autonomous-proof.mjs";
 import { genesis } from "../../scripts/paper-stop-autonomous-store-proof.mjs";
 import { createReleaseControl } from "./control.mjs";
+import { boundedRelease, withinRelease } from "./control-limit.mjs";
 import { createJournalStorage } from "./journal-node.mjs";
 import { consumeSignedDayGrant } from "./signed-admission.mjs";
 import {
 	coldSignedReplay,
 	createSignedAudit,
+	createSignedDayAudit,
 	isSignedVerifier,
 	recoverSignedRuntime,
 } from "./signed-cold.mjs";
@@ -23,6 +25,7 @@ import {
 	createSignedJournal,
 	validateSignedSnapshot,
 } from "./signed-journal.mjs";
+import { matchSignedPrefix } from "./signed-replay.mjs";
 
 function grant(now) {
 	const { admission, input, actor } = signedDossier(now);
@@ -58,6 +61,76 @@ function follow(journal, binding) {
 	onTestFinished(audit.close);
 	return audit;
 }
+
+it("V6: an earlier snapshot must match the final scan at its exact head and ACK seal", async () => {
+	const { journal, first, advance, now } = await open();
+	const { ackRoot } = journal.snapshot();
+	const prefix = {
+		head: first,
+		ackSeq: first.seq,
+		ackRoot,
+		time: first.state.lastAt,
+	};
+	advance(now() + 1);
+	await journal.renew(first, now() + 300000);
+	const copy = journal.snapshot();
+	matchSignedPrefix(copy, prefix);
+	for (const mutate of [
+		(x) => x.head.state.generation++,
+		(x) => x.ackSeq++,
+		(x) => x.time++,
+		(x) => (x.ackRoot = copy.ackRoot),
+		(x) => (x.head.root = copy.head.root),
+	]) {
+		const changed = structuredClone(prefix);
+		mutate(changed);
+		expect(() => matchSignedPrefix(copy, changed)).toThrow("MISMATCH");
+	}
+	copy.acks[0].time++;
+	expect(() => matchSignedPrefix(copy, prefix)).toThrow();
+});
+
+it("V6: a diagnostic FINISH or an unready or discarded queue cannot issue a proof", async () => {
+	const { journal, binding, now } = await open();
+	const copy = journal.snapshot();
+	copy.head.state.status = "verifying";
+	await expect(
+		coldSignedReplay(
+			{ allocation: journal.allocation, verifyReplay: (fn) => fn(copy) },
+			binding,
+		),
+	).rejects.toThrow("INCOMPLETE");
+	const fail = vi.fn();
+	const audit = createSignedDayAudit(journal, binding, now, fail);
+	await expect(audit.cold(new AbortController().signal)).rejects.toThrow(
+		"INCOMPLETE",
+	);
+	expect(fail).toHaveBeenCalledWith("INCOMPLETE");
+	await audit.close();
+	await expect(audit.checkpoint(journal.guard())).rejects.toThrow();
+	expect(() => createSignedDayAudit(journal, binding, now, fail)).toThrow(
+		"INVALID_CONFIG",
+	);
+});
+
+it("V6: expiry during synchronous validation and late completion cannot extend a release", async () => {
+	let late;
+	const clock = vi.spyOn(performance, "now").mockReturnValue(10);
+	try {
+		await boundedRelease(120000, async (signal) => {
+			late = signal;
+			expect(withinRelease(signal)).toBe(true);
+			clock.mockReturnValue(120010);
+			expect(signal.aborted).toBe(false);
+			expect(withinRelease(signal)).toBe(false);
+		});
+		clock.mockReturnValue(11);
+		expect(withinRelease(late)).toBe(false);
+		expect(withinRelease(new AbortController().signal)).toBe(false);
+	} finally {
+		clock.mockRestore();
+	}
+});
 
 it("V2: independently pinned ARM, ACK chain, no simulation crossover or second grant", async () => {
 	const { binding, journal, first, now } = await open();
