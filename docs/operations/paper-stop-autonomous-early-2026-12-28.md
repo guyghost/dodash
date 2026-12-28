@@ -2,6 +2,8 @@
 
 **Bloqué avant publication.** Pas de qualification Cloudflare, pas de créneau choisi, pas de démarrage. Aucun accès marché, ordre, achat, changement de service, de planning ou d’archive. Le [protocole EARLY](../../models/paper-stop-autonomous-early.md) a reçu l’accord pour l’exception de chevauchement avec P1.1b, l’implémentation et une qualification synthétique privée conditionnelle. L’essai distant n’a pas été consommé. Les [mesures](evidence-paper-stop-autonomous-early-2026-12-28.json) ne sont pas un dossier d’exploitation.
 
+> **Historique P2.1z10.** Les constats et la commande à un CPU ci-dessous décrivent la version initiale. La [suite P2.1z10a](paper-stop-autonomous-handoff-2026-12-28.md) documente la remise signée et la procédure actuelle à quatre CPU. Elle ne requalifie pas l’essai ARM.
+
 ## Pourquoi ne pas déployer cette version ?
 
 1. Le [Worker propriétaire](../../apps/agent/test/stop-autonomous/early-worker.mjs) n’accepte que la qualification fixe, l’observation, la veille et l’arrêt. Le [contrôle](../../apps/agent/test/stop-autonomous/early-control-worker.mjs) ne remet aucun dossier. L’[admission](../../apps/agent/test/stop-autonomous/early-admission.mjs) et la [session](../../apps/agent/test/stop-autonomous/early-session.mjs) existent, mais le seul appel de session hors tests unitaires passe par la [qualification synthétique](../../apps/agent/test/stop-autonomous/early-qualification.mjs). Ajouter la commande et le lecteur de marché après coup changerait les octets qualifiés. Aucun émetteur opérationnel ni circuit de remise indépendant n’a été établi.
