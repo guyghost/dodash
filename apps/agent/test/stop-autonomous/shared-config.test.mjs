@@ -44,7 +44,7 @@ it("V3 offline staging preserves native context and reproducibly bundles only th
 		);
 		const bundle = await readFile(join(cwd, "shared.mjs"), "utf8");
 		expect(bundle).toBe(await sharedBundle());
-		expect(bundle).toContain("SHARED-P2.1z7-v1");
+		expect(bundle).toContain("SHARED-P2.1z7-v2");
 		expect(bundle).toContain("https://api.hyperliquid.xyz/info");
 	} finally {
 		await rm(dir, { recursive: true, force: true });
@@ -52,9 +52,10 @@ it("V3 offline staging preserves native context and reproducibly bundles only th
 }, 30000);
 afterEach(() => vi.unstubAllEnvs());
 it.each([
-	[first, "10 0 28 12 *"],
-	[Date.UTC(2026, 11, 29, 12, 35), "35 12 29 12 *"],
-	[Date.UTC(2026, 11, 30, 23, 55), "55 23 30 12 *"],
+	[first, "9 0 28 12 *"],
+	[Date.UTC(2026, 11, 28, 18), "59 17 28 12 *"],
+	[Date.UTC(2026, 11, 29, 12, 35), "34 12 29 12 *"],
+	[Date.UTC(2026, 11, 30, 23, 55), "54 23 30 12 *"],
 ])(
 	"V3 shared only: preserved namespace and native image, one dated close %i",
 	(at, schedule) => {

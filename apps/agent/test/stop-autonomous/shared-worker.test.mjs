@@ -11,19 +11,22 @@ import { sharedProbeReport, sharedProbeWorker } from "./shared-worker.mjs";
 const start = Date.UTC(2026, 11, 28),
 	probeAt = start + 600000,
 	slot = probeAt + 60000,
-	scheduledTime = probeAt + 38000;
+	scheduledTime = probeAt - 60000 + 49000;
 const version = randomUUID();
 const expected = { probeAt, scheduledTime, version };
-function fixture({ fault, delay = 0 } = {}) {
+function fixture({ fault, delay = 0, receivedAt = scheduledTime } = {}) {
 	const storage = createJournalStorage();
 	onTestFinished(() => storage.close());
-	let at = scheduledTime;
+	let at = receivedAt;
 	const now = () => at;
 	const fake = autonomousRequest(start, now, () => ({
 		quantity: 2,
 		stop: 120,
 	}));
 	const request = vi.fn(fault ?? fake);
+	const wait = vi.fn(async (ms) => {
+		at += ms + delay;
+	});
 	class Base {
 		constructor(ctx, env) {
 			Object.assign(this, { ctx, env });
@@ -32,9 +35,7 @@ function fixture({ fault, delay = 0 } = {}) {
 	const { AutonomousOwner, worker } = sharedProbeWorker(Base, {
 		now,
 		request,
-		wait: async (ms) => {
-			at += ms + delay;
-		},
+		wait,
 	});
 	const id = { equals: (s) => s === owner },
 		ctx = { id, storage, container: { running: false } };
@@ -46,7 +47,7 @@ function fixture({ fault, delay = 0 } = {}) {
 	};
 	const open = () => new AutonomousOwner(ctx, env);
 	let object = open();
-	const controller = { cron: "10 0 28 12 *", scheduledTime, noRetry: vi.fn() };
+	const controller = { cron: "9 0 28 12 *", scheduledTime, noRetry: vi.fn() };
 	const run = () => worker.scheduled(controller, env);
 	const log = vi.spyOn(console, "log").mockImplementation(() => {});
 	onTestFinished(() => log.mockRestore());
@@ -59,6 +60,7 @@ function fixture({ fault, delay = 0 } = {}) {
 		worker,
 		run,
 		request,
+		wait,
 		report,
 		controller,
 		storage,
@@ -69,6 +71,49 @@ function fixture({ fault, delay = 0 } = {}) {
 		},
 	};
 }
+it.each([scheduledTime + 1255, probeAt + 45000])(
+	"V2: waits only until S after receipt at %i, not two minutes from admission",
+	async (receivedAt) => {
+		const x = fixture({ receivedAt });
+		expect(await x.run()).toBe("RECORDED");
+		expect(x.wait).toHaveBeenCalledExactlyOnceWith(slot - receivedAt);
+		expect(x.report().results.map((r) => r.sentAt)).toEqual(
+			Array(8).fill(slot),
+		);
+		expect(JSON.parse(x.log.mock.calls[0][0])).toEqual({
+			event: "P2.1z7b",
+			stage: "OWNER",
+			code: "RECORDED",
+			accepted: 8,
+		});
+	},
+);
+it.each([
+	[scheduledTime, "10 0 28 12 *", scheduledTime, "INVALID_CRON"],
+	[probeAt + 49000, "10 0 28 12 *", probeAt + 50255, "INVALID_TIME"],
+	[scheduledTime, "9 0 28 12 *", probeAt + 45001, "EXPIRED"],
+])(
+	"V2: logs early refusal without owner lookup at %i (%s, %i)",
+	async (scheduledTime, cron, receivedAt, reason) => {
+		const x = fixture({ receivedAt });
+		const get = vi.spyOn(x.env.OWNER, "get");
+		expect(
+			await x.worker.scheduled({ ...x.controller, scheduledTime, cron }, x.env),
+		).toBe("REFUSED");
+		expect(x.controller.noRetry).toHaveBeenCalledOnce();
+		expect(x.log).toHaveBeenCalledOnce();
+		expect(JSON.parse(x.log.mock.calls[0][0])).toEqual({
+			event: "P2.1z7b",
+			stage: "ENTRY",
+			code: "REFUSED",
+			reason,
+			accepted: 0,
+		});
+		expect(get).not.toHaveBeenCalled();
+		expect(x.request).not.toHaveBeenCalled();
+		expect(x.wait).not.toHaveBeenCalled();
+	},
+);
 it("V2: one concurrent claim, eight direct reads, independent replay and no redispatch even after reopening", async () => {
 	const x = fixture();
 	expect((await Promise.all([x.run(), x.run()])).sort()).toEqual([

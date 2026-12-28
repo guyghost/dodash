@@ -22,10 +22,9 @@ export default defineConfig(({ mode }) => {
 	)
 		throw Error("INVALID_IMAGE");
 	const raw = process.env.PAPER_AUTONOMOUS_PROBE_AT;
-	const at = Number(raw),
-		date = new Date(at);
-	// D is a completed five-minute close, not dispatch time D + 60 s. The
-	// previous closed candle must belong to this same UTC day (revision >= 2).
+	const at = Number(raw);
+	// PROBE_AT remains the five-minute close D, not the wake or dispatch.
+	// This isolated config is checked against sharedProbeSchedule after compilation.
 	if (
 		!raw ||
 		!/^\d{13}$/.test(raw) ||
@@ -35,7 +34,8 @@ export default defineConfig(({ mode }) => {
 		at % 86400000 < 600000
 	)
 		throw Error("INVALID_PROBE_TIME");
-	const schedule = `${date.getUTCMinutes()} ${date.getUTCHours()} ${date.getUTCDate()} 12 *`;
+	const wake = new Date(at - 60000);
+	const schedule = `${wake.getUTCMinutes()} ${wake.getUTCHours()} ${wake.getUTCDate()} 12 *`;
 	const application = defineContainer({
 		name,
 		schedulingPolicy: "durable-object",

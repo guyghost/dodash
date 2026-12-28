@@ -8,6 +8,7 @@ import {
 	autonomousSharedProbeOwner as owner,
 	resolveAutonomousSharedProbe,
 	STOP_DAY,
+	sharedProbeSchedule,
 } from "@dodash/models";
 import { createAutonomousMarket } from "../../scripts/paper-stop-autonomous-market.mjs";
 
@@ -26,16 +27,20 @@ function tick(env, scheduledTime, at) {
 		scheduledTime,
 		at,
 	};
-	return env.IMAGE === autonomousQualificationImage &&
-		resolveAutonomousSharedProbe(initialAutonomousSharedProbe(), event)
-			.phase === "reserved"
-		? event
-		: null;
+	if (env.IMAGE !== autonomousQualificationImage)
+		return { reason: "INVALID_CONFIG" };
+	const state = resolveAutonomousSharedProbe(
+		initialAutonomousSharedProbe(),
+		event,
+	);
+	return state.phase === "reserved" ? { event } : { reason: state.code };
 }
 function plan(event) {
 	const { probeAt } = event,
-		startAt = probeAt - (probeAt % 86400000),
-		slotAt = probeAt + 60000;
+		schedule = sharedProbeSchedule(probeAt);
+	check(schedule);
+	const startAt = probeAt - (probeAt % 86400000),
+		{ slotAt } = schedule;
 	const revision = (probeAt - startAt) / STOP_DAY.intervalMs,
 		parentHash = digest(event);
 	const group = ["L2", "CANDLE"].flatMap((family) =>
@@ -208,7 +213,7 @@ export function sharedProbeWorker(DurableObject, ports) {
 			return journal(this.ctx.storage).read();
 		}
 		async probe(scheduledTime, version) {
-			const event = tick(this.env, scheduledTime, now());
+			const { event } = tick(this.env, scheduledTime, now());
 			if (
 				!event ||
 				event.version !== version ||
@@ -232,14 +237,22 @@ export function sharedProbeWorker(DurableObject, ports) {
 		fetch: deny,
 		async scheduled(controller, env) {
 			controller.noRetry();
-			const event = tick(env, controller.scheduledTime, now());
-			if (!event) return "REFUSED";
-			const d = new Date(event.probeAt);
+			const { event, reason } = tick(env, controller.scheduledTime, now());
 			if (
-				controller.cron !==
-				`${d.getUTCMinutes()} ${d.getUTCHours()} ${d.getUTCDate()} 12 *`
-			)
+				!event ||
+				controller.cron !== sharedProbeSchedule(event.probeAt).cron
+			) {
+				console.log(
+					JSON.stringify({
+						event: "P2.1z7b",
+						stage: "ENTRY",
+						code: "REFUSED",
+						reason: reason ?? "INVALID_CRON",
+						accepted: 0,
+					}),
+				);
 				return "REFUSED";
+			}
 			let code = "UNCERTAIN",
 				accepted = 0;
 			try {
@@ -257,7 +270,9 @@ export function sharedProbeWorker(DurableObject, ports) {
 			} catch {
 				code = "UNCERTAIN";
 			}
-			console.log(JSON.stringify({ event: "P2.1z7", code, accepted }));
+			console.log(
+				JSON.stringify({ event: "P2.1z7b", stage: "OWNER", code, accepted }),
+			);
 			return code;
 		},
 	};

@@ -71,7 +71,7 @@ it("V3: deployed entry bundle denies HTTP and an unrelated Cron without creating
 				).toBe(403);
 			await (await mf.getWorker()).scheduled({
 				scheduledTime: probeAt - 86400000,
-				cron: "10 1 29 12 *",
+				cron: "9 1 29 12 *",
 			});
 			expect(await mf.listDurableObjectIds("AutonomousOwner")).toEqual([]);
 		},
@@ -124,7 +124,7 @@ it.each(["RECORDED", "RATE_LIMIT", "INVALID_SOURCE", "INCOMPLETE"])(
 				const obj = ns.get(ns.idFromName(autonomousSharedProbeOwner));
 				const report = sharedProbeReport(await obj.projection(), {
 					probeAt,
-					scheduledTime: probeAt + 38000,
+					scheduledTime: probeAt - 11000,
 					version,
 				});
 				expect(report.code).toBe(code);

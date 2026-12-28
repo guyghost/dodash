@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import {
 	autonomousQualificationImage as image,
-	validSharedProbeAt,
+	sharedProbeSchedule,
 } from "@dodash/models";
 import { digest } from "../../scripts/paper-stop-autonomous-proof.mjs";
 import { createAutonomousImage } from "./image.mjs";
@@ -122,8 +122,7 @@ async function stage(cwd, probeAt, reference) {
 	});
 	const { code, worker, container, mainModule } =
 		await compileAutonomousProfile(cwd, "shared", reference, probeAt);
-	const date = new Date(probeAt),
-		schedule = `${date.getUTCMinutes()} ${date.getUTCHours()} ${date.getUTCDate()} 12 *`;
+	const { cron: schedule } = sharedProbeSchedule(probeAt);
 	assert.deepEqual(container, {
 		name,
 		schedulingPolicy: "durable-object",
@@ -189,7 +188,7 @@ async function stage(cwd, probeAt, reference) {
 	};
 }
 export async function buildSharedStage(parent, probeAt, pinned) {
-	if (!validSharedProbeAt(probeAt)) throw Error("INVALID_PROBE_TIME");
+	if (!sharedProbeSchedule(probeAt)) throw Error("INVALID_PROBE_TIME");
 	const reference = autonomousImageReference(image, pinned);
 	await mkdir(parent, { mode: 0o700 });
 	// Refuse any native drift from the P2.1z2 release, even a new unused

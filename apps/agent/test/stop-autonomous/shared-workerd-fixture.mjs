@@ -4,7 +4,8 @@ import { DurableObject } from "cloudflare:workers";
 import { sharedProbeWorker } from "./shared-worker.mjs";
 
 const at = Date.UTC(2026, 11, 29, 1, 10);
-let now = at + 38000;
+const scheduledTime = at - 60000 + 49000;
+let now = scheduledTime + 1255;
 const { AutonomousOwner, worker } = sharedProbeWorker(DurableObject, {
 	now: () => now,
 	wait: async (ms) => {
@@ -16,9 +17,9 @@ const { AutonomousOwner, worker } = sharedProbeWorker(DurableObject, {
 export { AutonomousOwner };
 export default {
 	async fetch(_req, env) {
-		now = at + 38000;
+		now = scheduledTime + 1255;
 		const code = await worker.scheduled(
-			{ scheduledTime: now, cron: "10 1 29 12 *", noRetry() {} },
+			{ scheduledTime, cron: "9 1 29 12 *", noRetry() {} },
 			env,
 		);
 		return Response.json({ code });
