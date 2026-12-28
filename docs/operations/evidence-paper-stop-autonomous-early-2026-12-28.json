@@ -1,0 +1,75 @@
+{
+  "protocol": "P2.1z10-v1",
+  "dateUtc": "2026-12-28",
+  "environment": "OFFLINE",
+  "authorization": "NOT_AUTHORIZED",
+  "remoteQualificationAttempted": false,
+  "qualifiedAt": null,
+  "slot": null,
+  "marketCalls": 0,
+  "cloudflareReadOnly": {
+    "checkedMinuteUtc": "2026-12-28T23:06Z",
+    "version": 7,
+    "module": "dormant.js",
+    "percentage": 100,
+    "urls": 0,
+    "active": 0,
+    "starting": 0,
+    "historicalFailed": 1
+  },
+  "offlineBuild": {
+    "image": "sha256:a2a156bb77548a31d6c016cca581602c14330a61deaf6a22718cc59d726ae10f",
+    "platform": "linux/amd64",
+    "bytes": 328034498,
+    "contextHash": "8bb3cd0a746059730f4387624d6d2a71967663a890ea7d954643d29b973bfc4f",
+    "dummyProbeAt": 1798506120000,
+    "codeHash": "7d83659e38ad1d65a4a7f9ef08f59484650c1587df2befb6f77202954ed77576",
+    "configHash": "ed0a60fcaf9debd34fefbf3fdeff3a6d995da0eadf850494ce9c1de354ed9ed3"
+  },
+  "standaloneNode": {
+    "verdict": "MATCH",
+    "rows": 2797,
+    "acks": 2796,
+    "publications": 288,
+    "decisions": 1152,
+    "sales": 6
+  },
+  "emulatedAmd64": {
+    "singleCpuFirstCalculation": "EXPIRED",
+    "uncappedLossExercise": {
+      "steps": 20,
+      "elapsedAtStep20Ms": 292733,
+      "starts": 2,
+      "requests": 135,
+      "revision": 21,
+      "owner": "FAILED",
+      "control": "FAILED",
+      "veto": "UNCERTAIN",
+      "alarmsCleared": true,
+      "prefixEqualsNodeThroughPublish20": true,
+      "prefixPayloadSha256": "97156f2b4de658e126fdbcab76d3f25e3ca37f31c8a6df9ac40813623f0aae18"
+    }
+  },
+  "arm64DiagnosticBeforeHarnessFix": {
+    "physicalImage": "sha256:e90a3fcc4a49627d9869f9aade892b33659937936ccbc09a420e00c60b943f33",
+    "constantCpuLimit": false,
+    "lastSampleMs": 1318073,
+    "steps": 288,
+    "starts": 3,
+    "requests": 1750,
+    "economicState": "COMPLETE",
+    "economicPayloadsEqualNode": true,
+    "orderedPayloadSha256": "ecbd243abc8b4f2837edd1438cadf91fca38a207172ec1be8ff80f77537d4ff0",
+    "owner": "FAILED",
+    "control": "STOPPING",
+    "alarmsCleared": true,
+    "exitCode": 1,
+    "pairedAudit": "INVALID_JOURNAL",
+    "containersAfterCleanup": 0
+  },
+  "afterHarnessFix": {
+    "earlyTestsPassed": 72,
+    "dockerConcurrentCleanupGenerations": 3,
+    "nativeAmd64FullRehearsal": false
+  }
+}
