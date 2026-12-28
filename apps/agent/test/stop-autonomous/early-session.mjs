@@ -10,7 +10,7 @@ import { check } from "./wire.mjs";
 
 // Only the independently observed staging/qualification records are accepted.
 // The signed packet does not choose those records or the watch/market ports.
-function coordinator(records, binding, now) {
+function coordinator(records, binding, now, restoring) {
 	const actor = createAutonomousEarlyActor();
 	function advance(type, phase, fields = {}) {
 		actor.send({ type, generation: 1, now: now(), ...fields });
@@ -40,6 +40,7 @@ function coordinator(records, binding, now) {
 				s.plan.qualifiedAt === m.qualifiedAt,
 		);
 		advance("INSPECTED", "pending", {
+			...(restoring ? { now: binding.event.now } : {}),
 			workerVersion,
 			image,
 			qualificationHash,
@@ -69,17 +70,18 @@ function coordinator(records, binding, now) {
 	});
 	let finishRoot;
 	return {
-		armed(head) {
+		armed(head, at = now()) {
 			check(head.state.code === "ARMED");
 			advance("CONFIRMED", "running", {
 				...ref(head),
+				now: at,
 				seq: head.seq,
 				armed: true,
 				simulated: head.state.simulated,
 			});
 		},
-		recovered(head, previousOwner) {
-			advance("RECOVERED", "running", { ...ref(head), previousOwner });
+		recovered(head, previousOwner, at = now()) {
+			advance("RECOVERED", "running", { ...ref(head), previousOwner, now: at });
 		},
 		finishing(head) {
 			const { publications, decisions } = head.state.summary;
@@ -137,13 +139,14 @@ export function createEarlySession({
 	alert,
 	openEngines,
 	stopped,
+	restoring = false,
 }) {
 	const { event, payload } = binding;
 	const manifest = event.manifest ?? event;
 	const life = new AbortController();
 	const fence = signedJournalFence(storage);
 	const actor =
-		event.type === "ARM" ? coordinator(records, binding, now) : null;
+		event.type === "ARM" ? coordinator(records, binding, now, restoring) : null;
 	let journal,
 		runtime,
 		engines,
@@ -267,7 +270,7 @@ export function createEarlySession({
 		return result;
 	}
 	async function start() {
-		if (journal || busy || life.signal.aborted) return "REFUSED";
+		if (restoring || journal || busy || life.signal.aborted) return "REFUSED";
 		busy = true;
 		try {
 			journal = createEarlyJournal(storage, {
@@ -298,13 +301,45 @@ export function createEarlySession({
 			busy = false;
 		}
 	}
+	// On eviction the authenticated ARM and each prior ownership transition are
+	// replayed at their original timestamps. This rebuilds coordinator state only;
+	// only recoverEarlyRuntime's full verification can acquire the writer.
+	function restoreCoordinator(head) {
+		check(
+			actor &&
+				head.seq > 0 &&
+				head.seq <= 2048 &&
+				head.state.mode === "EARLY" &&
+				!head.state.simulated &&
+				!head.state.inFlight.length &&
+				["waiting", "watching"].includes(head.state.status),
+			"UNCERTAIN",
+		);
+		let owner = manifest.owner;
+		for (let i = 1; i <= head.seq; i++) {
+			const { row, ack } = journal.confirmedRow(i);
+			if (i === 1) {
+				check(row.event.type === "ARM" && row.state.code === "ARMED");
+				actor.armed({ ...row, owner }, ack.time);
+			} else if (row.event.type === "RECOVER") {
+				check(row.state.code === "RECOVERED");
+				actor.recovered({ ...row, owner: row.state.owner }, owner, ack.time);
+				generation++;
+				owner = row.state.owner;
+			}
+		}
+		check(head.owner === owner);
+	}
 	async function recover() {
-		if (!runtime || busy || closed || life.signal.aborted) return "REFUSED";
+		const cold = restoring && !journal;
+		if ((!runtime && !cold) || busy || closed || life.signal.aborted)
+			return "REFUSED";
 		busy = true;
 		try {
-			const head = journal.guard();
-			fence.waiting(head);
 			const owner = crypto.randomUUID();
+			if (cold) journal = createEarlyJournal(storage, { binding, now, owner });
+			const head = cold ? journal.head() : journal.guard();
+			fence.waiting(head);
 			await boundedRelease(
 				Math.min(
 					120000,
@@ -312,15 +347,24 @@ export function createEarlySession({
 					head.state.watchUntil - now(),
 				),
 				async (signal) => {
-					await audit.flush();
-					await audit.close();
-					await engines.close();
+					if (cold) {
+						check(
+							journal.projection().confirmed &&
+								(await storage.getAlarm()) === fence.waiting(head).at,
+						);
+						restoreCoordinator(head);
+					} else {
+						await audit.flush();
+						await audit.close();
+						await engines.close();
+					}
 					check(stopped() && withinRelease(signal), "UNCERTAIN");
 					fence.waiting(head);
 					generation++;
 					await open(owner);
 					check(withinRelease(signal), "EXPIRED");
-					journal = createEarlyJournal(storage, { binding, now, owner });
+					if (!cold)
+						journal = createEarlyJournal(storage, { binding, now, owner });
 					const replay = await recoverEarlyRuntime(
 						journal,
 						binding,
