@@ -28,3 +28,7 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE**. La [revue du profil partag�
 ## Revue de l’amendement du 2026-12-28 — P2.1z10a
 
 Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** avec accord humain le 28 décembre. La [revue EARLY](paper-stop-autonomous-early.review.md) exige de figer taille et liaisons avant qualification. Refuser toute promotion d’une preuve `standard-2` ou ARM, tout redimensionnement en cours et tout second moteur simultané. Le prix du conteneur ne prouve pas le coût total ; les validations de publication et de marché restent distinctes. Pas de modification des profils existants.
+
+## Revue de l’amendement du 2026-12-29 — P2.1z10b
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine. L’exception [V6-CF](paper-stop-autonomous-early.review.md) est limitée à deux nouveaux Workers de test, une application et une image épinglée. Aucun droit de modifier la paire candidate ou les autres services. Vérifier avant publication la possibilité de rendre inertes les deux Workers sans retirer leurs namespaces. En cas d’effet incertain : aucune relance, conserver l’état et contrôler la fermeture. Le régime d’admission et la preuve de qualification du pilote restent inchangés.

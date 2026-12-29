@@ -69,3 +69,7 @@ Pour `INSPECT` du DAY, autoriser aussi le contrat [CLOUDFLARE_SHARED_V1](paper-s
 ## Amendement 2026-12-28 — P2.1z10a, exception de taille proposée pour EARLY
 
 Accord humain du 28 décembre pour l’implémentation locale uniquement : pour [P2.1z10a](paper-stop-autonomous-early.md), remplacer le plafond `standard-2` par une unique `standard-4` x64 sans Internet ni SSH. Même profil épinglé pendant l’essai et l’exploitation ; identité, coût total borné et contrôles V5–V7 propres à cette paire. Maintenir les dix émetteurs, les six pièces et l’accord d’exploitation distinct. Aucun changement de DAY, du continu, des bancs, de la version en veille ou des publications historiques. Ni déploiement ni création de ressource autorisés par cette proposition.
+
+## Amendement 2026-12-29 — P2.1z10b, banc natif distinct de la publication
+
+Sous réserve de validation humaine, la [répétition V6-CF](paper-stop-autonomous-early.md) peut remplacer l’hôte local par une seule `standard-4` simultanée dans une nouvelle application privée isolée, sans toucher à la version en veille. Reprendre les contrôles de registre, d’inventaire et de repli de P2.1z3 pour les deux Workers de test ; l’unique Cron est temporaire et strictement borné. Aucun résultat de ce banc ne constitue un déploiement candidat, une pièce opérationnelle ou une permission de démarrage. V6-CF1 et V6-CF2 s’appliquent en plus des garde-fous existants.
