@@ -4,6 +4,7 @@ import { boundedRelease, withinRelease } from "./control-limit.mjs";
 import { earlyAlarmCommit } from "./early-alarm.mjs";
 import { earlyContainer } from "./early-container.mjs";
 import { earlySimulation } from "./early-journal.mjs";
+import { pulseFrame, pulseProgress, pulseWindow } from "./early-pulse.mjs";
 import { earlyQualification } from "./early-qualification.mjs";
 import { check } from "./wire.mjs";
 
@@ -59,6 +60,8 @@ export function createQualificationOwner(
 		#commit;
 		#refuse;
 		#session;
+		#challenge;
+		#prepared = new Set();
 		#turn;
 		#closing;
 		#ending = false;
@@ -224,62 +227,100 @@ export function createQualificationOwner(
 				: failed();
 		}
 		async pulse(message) {
-			let reason = "PULSE_ACK";
+			let reason = "PULSE_FORMAT";
+			const reject = (code) => {
+				reason = code;
+				throw Error("UNCERTAIN");
+			};
 			try {
-				// A heartbeat received during compute is never a deferred work credit.
-				const busy = this.#read()?.phase === "BUSY";
-				return await this.#commit(async ({ schedule, active }) => {
-					const r = this.#read(),
-						at = now();
+				if (pulseFrame(message, "PREPARE")) {
+					const { id } = message;
+					if (this.#prepared.has(id) || this.#prepared.size >= 1800)
+						reject("PULSE_IDENTITY");
+					if (this.#challenge) reject("PULSE_CHALLENGE");
+					const before = this.#read();
+					reason = "PULSE_CHALLENGE";
 					check(
-						this.#live(r) &&
-							["WAIT", "QUEUED", "BUSY", "STOP_READY"].includes(r.phase),
+						before &&
+							["WAIT", "QUEUED", "BUSY", "STOP_READY"].includes(before.phase),
 					);
-					check(
-						uuid(message?.id) &&
-							Object.keys(message).length === 2 &&
-							message.id !== r.pulse &&
-							Number.isSafeInteger(message.at) &&
-							message.at >= r.stamp &&
-							message.at <= at &&
-							at - message.at < 2000,
+					const window = pulseWindow(
+						now,
+						before.stamp,
+						deadline(before),
+						reject,
 					);
-					const queue = !busy && r.phase === "WAIT";
+					const pending = { id, before, window, session: this.#session };
+					this.#prepared.add(id);
+					this.#challenge = pending;
+					// Sample eligibility at ingress, then wait for any pending alarm
+					// confirmation. Never hold the gate while awaiting the peer.
+					await this.#commit(() => this.#validateChallenge(pending), window);
+					window.read();
+					this.#validateChallenge(pending);
+					pending.nonce = crypto.randomUUID();
+					return { type: "CHALLENGE", id, nonce: pending.nonce };
+				}
+				check(pulseFrame(message, "CONFIRM"));
+				const pending = this.#challenge;
+				if (!pending || pending.consumed || pending.nonce !== message.nonce)
+					reject("PULSE_CHALLENGE");
+				if (message.id !== pending.id) reject("PULSE_IDENTITY");
+				pending.consumed = true;
+				const { id, nonce, before, window } = pending;
+				// The window outlives PREPARE: direct its errors to this invocation.
+				window.onReject = reject;
+				window.read();
+				reason = "PULSE_CHALLENGE";
+				await this.#commit(async ({ schedule, active }) => {
+					const r = this.#validateChallenge(pending);
+					const at = window.read();
+					const queue = before.phase === "WAIT";
 					const phase = queue ? "QUEUED" : r.phase;
 					const due = queue ? at + 1 : r.due;
 					reason = "ALARM_COMMIT";
 					if (queue) {
-						this.#write(
-							"phase='QUEUED',pulse=?,stamp=?,due=?",
-							message.id,
-							at,
-							due,
-						);
+						this.#write("phase='QUEUED',pulse=?,stamp=?,due=?", id, at, due);
 						await schedule(due);
 					} else {
-						// A late heartbeat cannot extend the STOP watchdog.
-						if (r.phase === "STOP_READY") this.#write("pulse=?", message.id);
-						else this.#write("pulse=?,stamp=?", message.id, at);
+						if (phase === "STOP_READY") this.#write("pulse=?", id);
+						else this.#write("pulse=?,stamp=?", id, at);
 						await this.#storage.sync();
 						active();
 						const installed = await this.#storage.getAlarm();
 						active();
 						check(installed === due);
 					}
+					reason = "PULSE_CONFIRM";
 					const next = this.#confirmed(phase, due, r.steps);
-					reason = "PULSE_ACK";
-					const ackAt = now();
 					check(
-						next.pulse === message.id &&
+						next.pulse === id &&
 							next.stamp === (phase === "STOP_READY" ? r.stamp : at) &&
-							ackAt >= at &&
-							ackAt - message.at < 2000,
+							next.started === before.started,
 					);
-					return { id: message.id, ackAt };
-				});
+				}, window);
+				window.read();
+				this.#life.signal.throwIfAborted();
+				this.#challenge = undefined;
+				return { type: "ACK", id, nonce };
 			} catch {
 				return this.#halt(false, reason);
 			}
+		}
+		#validateChallenge(pending) {
+			const r = this.#read(),
+				{ before } = pending;
+			check(
+				this.#challenge === pending &&
+					this.#live(r) &&
+					pending.session === this.#session &&
+					r.started === before.started &&
+					r.version === before.version &&
+					r.pulse === before.pulse &&
+					r.stamp === before.stamp &&
+					pulseProgress(before, r),
+			);
+			return r;
 		}
 		async alarm() {
 			if (this.#life.signal.aborted || this.#turn) return;
@@ -376,6 +417,7 @@ export function createQualificationOwner(
 				this.#scenario &&
 				!this.#box.stopped();
 			this.#life.abort();
+			this.#challenge = undefined;
 			if (!scenario) this.#refuse?.(reason);
 			if (!r)
 				this.#storage.sql.exec(

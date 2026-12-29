@@ -6,8 +6,8 @@ import { boundedRelease, withinRelease } from "./control-limit.mjs";
 // A failed commit poisons the queue: only the independent STOP path may write.
 export function earlyAlarmCommit(ctx, storage, life) {
 	let tail = Promise.resolve();
-	return (transition) => {
-		const expires = performance.now() + 2000;
+	return (transition, window) => {
+		const expires = window?.expires ?? performance.now() + 2000;
 		async function commit() {
 			// Don't throw out of blockConcurrencyWhile: workerd would reset the
 			// object instead of letting the caller persist the veto and clean up.
@@ -17,6 +17,7 @@ export function earlyAlarmCommit(ctx, storage, life) {
 					remaining,
 					async (signal) => {
 						function active() {
+							window?.read();
 							if (
 								life.aborted ||
 								!withinRelease(signal) ||

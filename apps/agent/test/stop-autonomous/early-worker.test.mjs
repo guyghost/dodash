@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
+import { sendEarlyPulse } from "./early-pulse-client-fixture.mjs";
 import { earlyOwner } from "./early-worker.mjs";
 import {
 	assertEarlyRehearsal,
@@ -88,10 +89,7 @@ function fixture(open) {
 	);
 	const load = () => new AutonomousOwner(ctx, env);
 	const owner = load();
-	const pulse = async () => {
-		const id = randomUUID();
-		expect(await owner.pulse({ id, at })).toEqual({ id, ackAt: at });
-	};
+	const pulse = () => sendEarlyPulse(owner);
 	return {
 		ctx,
 		env,

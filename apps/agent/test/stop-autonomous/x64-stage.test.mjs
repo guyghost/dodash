@@ -39,6 +39,9 @@ it.each(["x64", "x64-control"])(
 			code.replace(name, `P2.1z10d-x64-${other}`),
 			code.replace(name, `${name}-copy`),
 			code.replace("INVALID_IDENTITY", "removed"),
+			...["PREPARE", "CHALLENGE", "CONFIRM", "ACK"].map((type) =>
+				code.replaceAll(`"${type}"`, '"removed"'),
+			),
 			`${code}\n// P2.1z10-v1-${role}`,
 			`${code}\n// ${name}`,
 		])
@@ -110,7 +113,12 @@ it("V6-R2: the bench records only the first closed refusal, never arbitrary valu
 	const log = vi.spyOn(console, "log").mockImplementation(() => {});
 	for (const reason of [
 		"ALARM_COMMIT",
-		"PULSE_ACK",
+		"PULSE_FORMAT",
+		"PULSE_IDENTITY",
+		"PULSE_CHALLENGE",
+		"PULSE_CLOCK",
+		"PULSE_EXPIRED",
+		"PULSE_CONFIRM",
 		"WATCH_LOST",
 		"STEP",
 		"STOP",
@@ -124,7 +132,12 @@ it("V6-R2: the bench records only the first closed refusal, never arbitrary valu
 	expect(log.mock.calls).toEqual(
 		[
 			"ALARM_COMMIT",
-			"PULSE_ACK",
+			"PULSE_FORMAT",
+			"PULSE_IDENTITY",
+			"PULSE_CHALLENGE",
+			"PULSE_CLOCK",
+			"PULSE_EXPIRED",
+			"PULSE_CONFIRM",
 			"WATCH_LOST",
 			"STEP",
 			"STOP",

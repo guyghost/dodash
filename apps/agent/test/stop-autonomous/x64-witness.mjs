@@ -7,7 +7,12 @@ export function x64Refusal() {
 		reported = true;
 		const code = [
 			"ALARM_COMMIT",
-			"PULSE_ACK",
+			"PULSE_FORMAT",
+			"PULSE_IDENTITY",
+			"PULSE_CHALLENGE",
+			"PULSE_CLOCK",
+			"PULSE_EXPIRED",
+			"PULSE_CONFIRM",
 			"WATCH_LOST",
 			"STEP",
 			"STOP",

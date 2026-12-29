@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { setImmediate as flush } from "node:timers/promises";
 import { expect, it, onTestFinished, vi } from "vitest";
+import {
+	prepareEarlyPulse,
+	prepareMessage,
+	sendEarlyPulse,
+} from "./early-pulse-client-fixture.mjs";
 import { earlyQualification } from "./early-qualification.mjs";
 import { earlyOwner } from "./early-worker.mjs";
 import { createJournalStorage } from "./journal-node.mjs";
@@ -70,7 +75,6 @@ function fixture(gated = false) {
 	);
 	const load = () => new AutonomousOwner(ctx, env),
 		owner = load();
-	const message = () => ({ id: randomUUID(), at });
 	const readbacks = [];
 	const original = storage.getAlarm;
 	storage.getAlarm = async () => {
@@ -98,8 +102,7 @@ function fixture(gated = false) {
 			storage.sql.exec("UPDATE early_owner SET steps=287");
 			step.mockResolvedValue("SEALED");
 		}
-		const m = message();
-		expect(await owner.pulse(m)).toEqual({ id: m.id, ackAt: at });
+		await sendEarlyPulse(owner);
 		at++;
 	}
 	async function veto(code, count = 0) {
@@ -108,7 +111,7 @@ function fixture(gated = false) {
 		expect(await owner.observe()).toEqual(failed);
 		expect(await load().qualify()).toEqual(failed);
 		await owner.alarm();
-		expect(await owner.pulse(message())).toEqual(failed);
+		expect(await owner.pulse(prepareMessage())).toEqual(failed);
 		expect(await original()).toBeNull();
 		expect(step).toHaveBeenCalledTimes(count);
 		expect(destroy).toHaveBeenCalledOnce();
@@ -120,7 +123,6 @@ function fixture(gated = false) {
 		ctx,
 		load,
 		row,
-		message,
 		readbacks,
 		pause,
 		queue,
@@ -136,6 +138,187 @@ function fixture(gated = false) {
 	};
 }
 
+it.each(["QUEUED", "BUSY", "final BUSY"])(
+	"V6-E1: a challenge from %s cannot credit another step after completion",
+	async (phase) => {
+		const f = fixture(),
+			last = phase === "final BUSY";
+		await f.queue(last);
+		const started = Promise.withResolvers(),
+			release = Promise.withResolvers();
+		f.step.mockImplementationOnce(() => {
+			started.resolve();
+			return release.promise;
+		});
+		const queued = phase === "QUEUED";
+		const work = queued ? null : f.owner.alarm();
+		if (work) await started.promise;
+		f.set(30);
+		const before = f.row(),
+			alarm = await f.storage.getAlarm();
+		expect(before.phase).toBe(queued ? "QUEUED" : "BUSY");
+		const confirm = await prepareEarlyPulse(f.owner);
+		expect(f.row()).toEqual(before);
+		expect(await f.storage.getAlarm()).toBe(alarm);
+		const progress = work ?? f.owner.alarm();
+		await started.promise;
+		release.resolve(last ? "SEALED" : "RUNNING");
+		await progress;
+		f.set(100);
+		expect(await f.owner.pulse(confirm)).toStrictEqual({
+			...confirm,
+			type: "ACK",
+		});
+		expect(f.row()).toMatchObject({
+			phase: last ? "STOP_READY" : "WAIT",
+			steps: last ? 288 : 1,
+			pulse: confirm.id,
+		});
+		if (last) {
+			expect(f.row()).toMatchObject({ stamp: probe, due: probe + 60000 });
+			expect(await f.storage.getAlarm()).toBe(probe + 60000);
+		}
+		await f.owner.alarm();
+		expect(f.step).toHaveBeenCalledOnce();
+		expect(f.refuse).not.toHaveBeenCalled();
+	},
+);
+
+it.each([1999, 2000, -1])(
+	"V6-E1: local challenge age %i ms before CONFIRM; PREPARE alone grants no time or work",
+	async (age) => {
+		const f = fixture();
+		await f.owner.qualify();
+		f.set(100);
+		const before = f.row();
+		const confirm = await prepareEarlyPulse(f.owner);
+		expect(f.row()).toEqual(before);
+		expect(await f.storage.getAlarm()).toBe(probe + 60000);
+		f.set(100 + age);
+		const response = await f.owner.pulse(confirm);
+		if (age === 1999) {
+			expect(response).toStrictEqual({ ...confirm, type: "ACK" });
+			expect(f.row()).toMatchObject({
+				phase: "QUEUED",
+				stamp: probe + 2099,
+				due: probe + 2100,
+			});
+		} else {
+			expect(response).toEqual(failed);
+			await f.veto(age === 2000 ? "PULSE_EXPIRED" : "PULSE_CLOCK");
+		}
+	},
+);
+
+it.each([
+	"legacy",
+	"extra",
+	"uuid",
+	"nonce-format",
+	"id",
+	"nonce",
+	"overlap",
+	"eviction",
+	"stop",
+	"lost-ack",
+])("V6-E1: %s cannot establish or restore a reservation", async (kind) => {
+	const f = fixture();
+	await f.owner.qualify();
+	const invalid = {
+		legacy: { id: randomUUID(), at: probe },
+		extra: { ...prepareMessage(), at: probe },
+		uuid: { ...prepareMessage(), id: "f51668ea-595c-53c6-bf86-d06f00000001" },
+	};
+	if (Object.hasOwn(invalid, kind)) {
+		expect(await f.owner.pulse(invalid[kind])).toEqual(failed);
+		await f.veto("PULSE_FORMAT");
+		return;
+	}
+	const confirm = await prepareEarlyPulse(f.owner);
+	if (kind === "stop") expect(await f.owner.stop()).toEqual(failed);
+	if (kind === "lost-ack") {
+		await f.owner.pulse(confirm);
+		expect(f.row()).toMatchObject({ phase: "QUEUED", pulse: confirm.id });
+	}
+	if (kind === "nonce-format") confirm.nonce = "invalid";
+	if (kind === "id" || kind === "nonce") confirm[kind] = randomUUID();
+	const target = kind === "eviction" ? f.load() : f.owner;
+	expect(
+		await target.pulse(kind === "overlap" ? prepareMessage() : confirm),
+	).toEqual(failed);
+	const reasons = {
+		stop: "STOP",
+		"nonce-format": "PULSE_FORMAT",
+		id: "PULSE_IDENTITY",
+	};
+	await f.veto(reasons[kind] ?? "PULSE_CHALLENGE");
+});
+
+it("V6-E1: STOP preempts PREPARE queued behind an unconfirmed alarm", async () => {
+	const f = fixture();
+	const gate = f.pause("sync", "WAIT");
+	const work = f.owner.qualify();
+	await gate.entered;
+	const challenge = f.owner.pulse(prepareMessage());
+	expect(await f.owner.stop()).toEqual(failed);
+	gate.resume();
+	expect(await work).toEqual(failed);
+	expect(await challenge).toEqual(failed);
+	await f.veto("STOP");
+});
+
+it("V6-E1: a duplicate CONFIRM during sync revokes both calls", async () => {
+	const f = fixture();
+	await f.owner.qualify();
+	const confirm = await prepareEarlyPulse(f.owner);
+	const gate = f.pause("sync", "QUEUED");
+	const first = f.owner.pulse(confirm);
+	await gate.entered;
+	const second = f.owner.pulse({ ...confirm });
+	await flush();
+	gate.resume();
+	expect(await Promise.all([first, second])).toEqual([failed, failed]);
+	await f.veto("PULSE_CHALLENGE");
+});
+
+it("V6-E1: no extension past the prior watchdog even with a fresh challenge", async () => {
+	const f = fixture();
+	await f.owner.qualify();
+	f.set(59999);
+	const confirm = await prepareEarlyPulse(f.owner);
+	f.set(60000);
+	expect(await f.owner.pulse(confirm)).toEqual(failed);
+	await f.veto("PULSE_EXPIRED");
+});
+
+it("V6-E1: 1800 prepared ids is a hard limit, never an eviction policy", async () => {
+	const f = fixture();
+	await f.owner.qualify();
+	for (let i = 0; i < 1800; i++) await sendEarlyPulse(f.owner);
+	expect(f.row().phase).toBe("QUEUED");
+	expect(await f.owner.pulse(prepareMessage())).toEqual(failed);
+	await f.veto("PULSE_IDENTITY");
+});
+
+it("V6-E1: reject a prepared id after later challenges and complete steps", async () => {
+	const f = fixture();
+	await f.owner.qualify();
+	const seen = new Set();
+	let first;
+	for (let n = 0; n < 5; n++) {
+		f.set(n * 100);
+		const ack = await sendEarlyPulse(f.owner);
+		first ??= ack.id;
+		seen.add(ack.nonce);
+		f.set(n * 100 + 1);
+		await f.owner.alarm();
+	}
+	expect(seen.size).toBe(5);
+	expect(f.row().steps).toBe(5);
+	expect(await f.owner.pulse({ type: "PREPARE", id: first })).toEqual(failed);
+	await f.veto("PULSE_IDENTITY", 5);
+});
+
 it.each(["pulse first", "alarm first"])(
 	"V6-R1: +3ms, release sync gates %s; only a confirmed QUEUED can become BUSY",
 	async (order) => {
@@ -143,7 +326,7 @@ it.each(["pulse first", "alarm first"])(
 		expect(await f.owner.qualify()).toEqual(running);
 		const busy = f.pause("sync", "BUSY"),
 			queued = f.pause("sync", "QUEUED");
-		const m = f.message(),
+		const m = await prepareEarlyPulse(f.owner),
 			pulse = f.owner.pulse(m);
 		await queued.entered;
 		f.set(3);
@@ -153,7 +336,7 @@ it.each(["pulse first", "alarm first"])(
 		expect(f.row().phase).toBe("QUEUED");
 		expect(f.step).not.toHaveBeenCalled();
 		queued.resume();
-		expect(await pulse).toEqual({ id: m.id, ackAt: probe + 3 });
+		expect(await pulse).toEqual({ ...m, type: "ACK" });
 		await busy.entered;
 		if (order === "pulse first") {
 			expect(f.step).not.toHaveBeenCalled();
@@ -177,13 +360,12 @@ it("V6-R1: initial WAIT fences a pulse, early and duplicate alarms cannot consum
 	const gate = f.pause("getAlarm", "WAIT");
 	const start = f.owner.qualify();
 	await gate.entered;
-	const m = f.message(),
-		pulse = f.owner.pulse(m);
+	const pulse = sendEarlyPulse(f.owner);
 	await flush();
 	expect(f.row().phase).toBe("WAIT");
 	gate.resume();
 	expect(await start).toEqual(running);
-	expect(await pulse).toEqual({ id: m.id, ackAt: probe });
+	await pulse;
 	await f.owner.alarm();
 	expect(f.step).not.toHaveBeenCalled();
 	expect(await f.storage.getAlarm()).toBe(probe + 1);
@@ -199,17 +381,15 @@ it.each([1999, 2000])(
 		const f = fixture();
 		await f.owner.qualify();
 		const gate = f.pause("getAlarm", "QUEUED");
-		const m = f.message(),
+		const m = await prepareEarlyPulse(f.owner),
 			pulse = f.owner.pulse(m);
 		await gate.entered;
 		f.set(ms);
 		const alarm = f.owner.alarm();
 		gate.resume();
-		expect(await pulse).toEqual(
-			ms === 1999 ? { id: m.id, ackAt: probe + ms } : failed,
-		);
+		expect(await pulse).toEqual(ms === 1999 ? { ...m, type: "ACK" } : failed);
 		await alarm;
-		if (ms === 2000) await f.veto("PULSE_ACK");
+		if (ms === 2000) await f.veto("PULSE_EXPIRED");
 		else expect(f.step).toHaveBeenCalledOnce();
 	},
 );
@@ -220,7 +400,7 @@ it.each(["missing", "replaced", "identity", "phase", "pulse", "stamp"])(
 		const f = fixture();
 		await f.owner.qualify();
 		const gate = f.pause("sync", "QUEUED");
-		const pulse = f.owner.pulse(f.message());
+		const pulse = f.owner.pulse(await prepareEarlyPulse(f.owner));
 		await gate.entered;
 		f.set(3);
 		const alarm = f.owner.alarm();
@@ -237,7 +417,7 @@ it.each(["missing", "replaced", "identity", "phase", "pulse", "stamp"])(
 		expect(await pulse).toEqual(failed);
 		await alarm;
 		await f.veto(
-			["pulse", "stamp"].includes(kind) ? "PULSE_ACK" : "ALARM_COMMIT",
+			["missing", "replaced"].includes(kind) ? "ALARM_COMMIT" : "PULSE_CONFIRM",
 		);
 	},
 );
@@ -248,7 +428,9 @@ it.each(["setAlarm", "sync", "getAlarm"])(
 		const f = fixture();
 		await f.owner.qualify();
 		vi.spyOn(f.storage, method).mockRejectedValueOnce(Error("private detail"));
-		expect(await f.owner.pulse(f.message())).toEqual(failed);
+		expect(await f.owner.pulse(await prepareEarlyPulse(f.owner))).toEqual(
+			failed,
+		);
 		await f.veto("ALARM_COMMIT");
 	},
 );
@@ -265,7 +447,7 @@ for (const phase of ["initial", "QUEUED", "BUSY", "WAIT", "STOP_READY"]) {
 				phase === "initial"
 					? f.owner.qualify()
 					: phase === "QUEUED"
-						? f.owner.pulse(f.message())
+						? f.owner.pulse(await prepareEarlyPulse(f.owner))
 						: f.owner.alarm();
 			await gate.entered;
 			const stop = f.owner.stop();
@@ -296,9 +478,8 @@ it.each(["initial", "WAIT", "STOP_READY"])(
 			f.owner.observe().then(report),
 			f.owner.qualify().then(report),
 		]);
-		const m = f.message(),
-			ack = vi.fn(),
-			pulse = f.owner.pulse(m).then(ack);
+		const ack = vi.fn(),
+			pulse = sendEarlyPulse(f.owner).then(ack);
 		await flush();
 		expect(report).not.toHaveBeenCalled();
 		expect(ack).not.toHaveBeenCalled();
@@ -307,7 +488,7 @@ it.each(["initial", "WAIT", "STOP_READY"])(
 		await Promise.all([observations, work, pulse]);
 		const status = last ? { status: "STOP_READY", confirmed: true } : running;
 		expect(report.mock.calls).toEqual([[status], [status]]);
-		expect(ack).toHaveBeenCalledWith({ id: m.id, ackAt: m.at });
+		expect(ack).toHaveBeenCalledOnce();
 		expect(f.ctx.blockConcurrencyWhile).toHaveBeenCalled();
 		expect(f.outside).not.toContain(true);
 		if (last) {
@@ -339,9 +520,8 @@ it.each(["finish", "stop"])(
 		const work = f.owner.alarm();
 		await started.promise;
 		f.set(30);
-		const m = f.message();
 		await f.owner.alarm();
-		expect(await f.owner.pulse(m)).toEqual({ id: m.id, ackAt: m.at });
+		await sendEarlyPulse(f.owner);
 		expect(await f.storage.getAlarm()).toBe(probe + 120001);
 		if (end === "stop") expect(await f.owner.stop()).toEqual(failed);
 		release.resolve("RUNNING");
@@ -364,7 +544,7 @@ it("V6-R1: a reloaded terminal owner rejects a pulse even when its queue fails",
 	await f.queue();
 	expect(await f.owner.stop()).toEqual(failed);
 	const fresh = f.load();
-	expect(await fresh.pulse(f.message())).toEqual(failed);
+	expect(await fresh.pulse(prepareMessage())).toEqual(failed);
 	expect(await fresh.observe()).toEqual(failed);
 	await f.veto("STOP");
 });
@@ -375,7 +555,7 @@ it("V6-R1: a stalled commit expires, revokes its queued alarm and cleans the lat
 	const f = fixture();
 	await f.owner.qualify();
 	const gate = f.pause("setAlarm", "QUEUED");
-	const pulse = f.owner.pulse(f.message());
+	const pulse = f.owner.pulse(await prepareEarlyPulse(f.owner));
 	await gate.entered;
 	f.set(3);
 	const alarm = f.owner.alarm();

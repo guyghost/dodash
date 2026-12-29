@@ -1,5 +1,6 @@
-import { boundedRelease } from "./control-limit.mjs";
+import { boundedRelease, withinRelease } from "./control-limit.mjs";
 import { earlyAlarmCommit } from "./early-alarm.mjs";
+import { pulseFrame, pulseWindow } from "./early-pulse.mjs";
 
 const last = Date.UTC(2027, 0, 2, 22);
 const deny = () => new Response(null, { status: 403 });
@@ -158,7 +159,7 @@ export function createQualificationControl(
 				at < this.#deadline(row)
 			);
 		}
-		#check(row) {
+		#check(row, at = now()) {
 			this.#life.signal.throwIfAborted();
 			const current = this.#read();
 			check(
@@ -167,15 +168,15 @@ export function createQualificationControl(
 					current.due === row.due &&
 					current.started === row.started &&
 					current.version === row.version &&
-					this.#live(current, now()),
+					this.#live(current, at),
 			);
 		}
 		// Only expose RUNNING after the input gate itself confirmed the turn.
-		async #confirm(transition) {
+		async #confirm(transition, window) {
 			const result = await this.#commit((port) => {
 				this.#confirming = transition;
 				return transition(port);
-			});
+			}, window);
 			if (this.#confirming === transition) this.#confirming = null;
 			return result;
 		}
@@ -278,34 +279,55 @@ export function createQualificationControl(
 					return this.#halt(true);
 				}
 				confirmed(report, "RUNNING");
-				code = "PULSE_ACK";
-				const id = crypto.randomUUID(),
-					at = now();
-				const ack = await boundedRelease(
-					Math.min(2000, row.due - at),
-					() => owner.pulse({ id, at }),
+				const reject = (reason) => {
+					code = reason;
+					throw Error("UNCERTAIN");
+				};
+				const window = pulseWindow(now, row.stamp, row.due, reject);
+				const id = crypto.randomUUID();
+				code = "PULSE_EXPIRED";
+				await boundedRelease(
+					window.limit,
+					async (signal) => {
+						const live = () => {
+							if (!withinRelease(signal)) reject("PULSE_EXPIRED");
+							const at = window.read();
+							this.#check(row, at);
+							return at;
+						};
+						const exchange = async (message, type) => {
+							live();
+							let reply;
+							try {
+								reply = await owner.pulse(message);
+							} catch {
+								reject("PULSE_CONFIRM");
+							}
+							live();
+							if (!pulseFrame(reply, type)) reject("PULSE_FORMAT");
+							if (reply.id !== id) reject("PULSE_IDENTITY");
+							return reply.nonce;
+						};
+						const nonce = await exchange({ type: "PREPARE", id }, "CHALLENGE");
+						const echo = await exchange({ type: "CONFIRM", id, nonce }, "ACK");
+						if (echo !== nonce) reject("PULSE_CHALLENGE");
+						const received = live();
+						const due = Math.min(received + 1000, row.started + 1800000, last);
+						code = "ALARM_COMMIT";
+						await this.#confirm(async ({ schedule, active }) => {
+							live();
+							this.#phase("WAIT", received, due);
+							await schedule(due);
+							active();
+							this.#check(
+								{ ...row, phase: "WAIT", stamp: received, due },
+								window.read(),
+							);
+						}, window);
+						window.read();
+					},
 					this.#life.signal,
 				);
-				const received = now();
-				this.#check(row);
-				check(
-					ack?.id === id &&
-						Object.keys(ack).length === 2 &&
-						Number.isSafeInteger(ack.ackAt) &&
-						at <= ack.ackAt &&
-						ack.ackAt <= received &&
-						received - at < 2000,
-				);
-				const due = Math.min(received + 1000, row.started + 1800000, last);
-				code = "ALARM_COMMIT";
-				await this.#confirm(async ({ schedule, active }) => {
-					this.#check(row);
-					check(now() >= received);
-					this.#phase("WAIT", received, due);
-					await schedule(due);
-					active();
-					this.#check({ ...row, phase: "WAIT", stamp: received, due });
-				});
 				return this.inspect();
 			} catch {
 				if (this.#life.signal.aborted) return failed();

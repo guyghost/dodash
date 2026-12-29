@@ -102,6 +102,7 @@ async function buildOwner(entry, fixture) {
 		]);
 		for (const required of [
 			"early-worker.mjs",
+			"early-pulse.mjs",
 			"early-qualification.mjs",
 			"early-container.mjs",
 			"x64-witness.mjs",

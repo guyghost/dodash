@@ -37,6 +37,8 @@ function safe(code, control) {
 		code.includes(control ? "P2.1z10-v1-control" : "P2.1z10-v1-qualification"),
 	);
 	assert.match(code, /blockConcurrencyWhile\(/);
+	for (const type of ["PREPARE", "CHALLENGE", "CONFIRM", "ACK"])
+		assert.ok(code.includes(`"${type}"`), type);
 	// Exclude only the exact denial handlers and private engine calls. The sole
 	// remaining fetch is the fixed anonymous port of the operational owner.
 	const handlers = code.replace(
@@ -114,6 +116,7 @@ export async function earlyControlBundle() {
 		"early-control-worker.mjs",
 		"early-control.mjs",
 		"early-mailbox.mjs",
+		"early-pulse.mjs",
 		"early-supervisor.mjs",
 	]);
 	assert.deepEqual(

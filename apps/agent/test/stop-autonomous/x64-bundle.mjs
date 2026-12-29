@@ -54,6 +54,8 @@ export function validateX64Code(mode, code) {
 		assert.match(code, /INVALID_IDENTITY/);
 		assert.match(code, /blockConcurrencyWhile\(/);
 		assert.match(code, /event: "X64_REFUSAL"/);
+		for (const type of ["PREPARE", "CHALLENGE", "CONFIRM", "ACK"])
+			assert.ok(code.includes(`"${type}"`), type);
 	} else assert.doesNotMatch(code, /X64_REFUSAL|blockConcurrencyWhile/);
 	if (owner) {
 		for (const term of [
@@ -117,6 +119,7 @@ export async function x64Bundle(mode) {
 						"control-limit.mjs",
 						"early-alarm.mjs",
 						"early-control-worker.mjs",
+						"early-pulse.mjs",
 						entry,
 						"x64-witness.mjs",
 					]

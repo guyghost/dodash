@@ -93,6 +93,7 @@ it.each([false, true])(
 			expect(await control.stats()).toEqual({
 				launches: 1,
 				pulses: 1,
+				confirms: 1,
 				stops: 1,
 				alarm: null,
 			});
@@ -120,6 +121,7 @@ it("V3: workerd stays alive during delayed STOP; only fresh closure counts", asy
 		expect(await control.stats()).toEqual({
 			launches: 1,
 			pulses: 1,
+			confirms: 1,
 			stops: 1,
 			alarm: null,
 		});
@@ -132,6 +134,7 @@ it("V3: STOP before the launch minute is durable and blocks the next trigger", a
 		expect(await control.stats()).toEqual({
 			launches: 0,
 			pulses: 0,
+			confirms: 0,
 			stops: 1,
 			alarm: null,
 		});
@@ -154,6 +157,7 @@ it("V3: one Cron, 288 independent alarms, distinct STOP and confirmed closure wi
 			expect(await control.stats()).toEqual({
 				launches: 1,
 				pulses: 1,
+				confirms: 1,
 				stops: 0,
 				alarm: probe + 1000,
 			});
@@ -172,6 +176,7 @@ it("V3: one Cron, 288 independent alarms, distinct STOP and confirmed closure wi
 			expect(await control.stats()).toEqual({
 				launches: 1,
 				pulses: 288,
+				confirms: 288,
 				stops: 1,
 				alarm: null,
 			});
@@ -180,9 +185,11 @@ it("V3: one Cron, 288 independent alarms, distinct STOP and confirmed closure wi
 	);
 }, 30000);
 it.each([
-	"MISMATCH",
-	"PAST",
-	"FUTURE",
+	"OLD",
+	"CHALLENGE_ID",
+	"ACK_ID",
+	"ACK_NONCE",
+	"ACK_LOST",
 	"TIMEOUT",
 	"UNCONFIRMED",
 	"STOP_LOST",
@@ -200,6 +207,7 @@ it.each([
 			expect(await control.stats()).toEqual({
 				launches: 1,
 				pulses: 1,
+				confirms: ["OLD", "CHALLENGE_ID"].includes(mode) ? 0 : 1,
 				stops: 1,
 				alarm: null,
 			});
@@ -207,27 +215,37 @@ it.each([
 	},
 	10000,
 );
-it("V3: independent STOP interrupts an in-flight pulse; late completion cannot renew", async () => {
-	await local(
-		"BUSY",
-		async ({ tick, worker, control }) => {
-			await tick();
-			const pending = control.wake(1000);
-			await expect
-				.poll(async () => (await control.stats()).pulses, { timeout: 800 })
-				.toBe(2);
-			expect(await worker.stop()).toEqual(failure);
-			expect(await pending).toEqual(failure);
-			expect(await control.stats()).toEqual({
-				launches: 1,
-				pulses: 2,
-				stops: 1,
-				alarm: null,
-			});
-		},
-		288,
-	);
-});
+it.each(["BUSY_PREPARE", "BUSY_CONFIRM"])(
+	"V6-E2: independent STOP interrupts an in-flight %s; late completion cannot renew",
+	async (mode) => {
+		await local(
+			mode,
+			async ({ tick, worker, control }) => {
+				await tick();
+				const pending = control.wake(1000);
+				await expect
+					.poll(
+						async () =>
+							(await control.stats())[
+								mode === "BUSY_PREPARE" ? "pulses" : "confirms"
+							],
+						{ timeout: 800 },
+					)
+					.toBe(2);
+				expect(await worker.stop()).toEqual(failure);
+				expect(await pending).toEqual(failure);
+				expect(await control.stats()).toEqual({
+					launches: 1,
+					pulses: 2,
+					confirms: mode === "BUSY_PREPARE" ? 1 : 2,
+					stops: 1,
+					alarm: null,
+				});
+			},
+			288,
+		);
+	},
+);
 
 it("V3: a late but live pulse cannot extend the 30-minute absolute deadline", async () => {
 	await local(
@@ -241,6 +259,7 @@ it("V3: a late but live pulse cannot extend the 30-minute absolute deadline", as
 			expect(await control.stats()).toEqual({
 				launches: 1,
 				pulses: 31,
+				confirms: 31,
 				stops: 1,
 				alarm: null,
 			});
