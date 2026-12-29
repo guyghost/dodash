@@ -6,12 +6,29 @@ import { expect, it } from "vitest";
 import { earlyBundle } from "./early-bundle.mjs";
 import { earlySyntheticServices } from "./early-egress-fixture.mjs";
 import { earlyEndpoint } from "./early-engine-wire.mjs";
+import { assertRaceRest } from "./early-race-workerd-rest.mjs";
 import { localEarlyPair } from "./early-workerd.mjs";
 
-it.each(["TRANSFER", "REFUSAL"])(
-	"V6-R2: real workerd alarms and independent STOP: %s",
-	async (mode) => {
-		const transfer = mode === "TRANSFER";
+const race = "V6-R2: real workerd alarms and independent STOP";
+for (const { title, skew, expected } of [
+	{ title: `${race}: TRANSFER`, skew: 0, expected: "STOP" },
+	{ title: `${race}: REFUSAL`, skew: 0, expected: "STEP" },
+	{
+		title: "V6-E2: owner behind, fifth exchange in BUSY, C1 transfer and rest",
+		skew: -10000,
+		expected: "STOP",
+	},
+	{
+		title:
+			"V6-E2: owner ahead, fifth challenge substituted in BUSY, veto and rest",
+		skew: 10000,
+		expected: "PULSE_CHALLENGE",
+	},
+])
+	it(title, async () => {
+		const transfer = expected === "STOP";
+		const substitute = expected === "PULSE_CHALLENGE";
+		const fifth = Promise.withResolvers();
 		const script = await earlyBundle("race");
 		const path = await mkdtemp(join(tmpdir(), "early-race-"));
 		const box = earlySyntheticServices({ startAt: Date.UTC(2026, 11, 30) });
@@ -21,20 +38,36 @@ it.each(["TRANSFER", "REFUSAL"])(
 				return box.service(req);
 			const { epoch, lane, kind, revision } = await req.clone().json();
 			if (revision === 1) frames.push(`${epoch}:${lane}:${kind}`);
-			if (!transfer)
+			if (expected === "STEP")
 				return new Response("private engine rejection", { status: 500 });
-			return box.service(req);
+			// Hold only the first native reply. The control object must keep waking
+			// independently, and no synthetic second step can finish before pulse 5.
+			const first = skew !== 0 && frames.length === 1;
+			const response = await box.service(req);
+			if (first) await fifth.promise;
+			return response;
 		}
 		try {
 			await localEarlyPair(
 				path,
-				{ owner: script, control: script, probe: Date.now(), service },
+				{
+					owner: script,
+					control: script,
+					probe: Date.now() - 20000,
+					service,
+					pins: { skew, substitute },
+				},
 				async ({ stub, control }) => {
 					// Only the control RPC initiates work. Never invoke alarm() by RPC.
 					expect((await control.start()).status).toBe("RUNNING");
 					const deadline = Date.now() + 100000;
 					for (;;) {
 						const { phase, steps, alarm, reason } = await stub.stats();
+						if (
+							skew &&
+							((await stub.exchanges()).acknowledged >= 5 || phase === "FAILED")
+						)
+							fifth.resolve();
 						if (
 							!transfer &&
 							phase === "FAILED" &&
@@ -82,8 +115,18 @@ it.each(["TRANSFER", "REFUSAL"])(
 						phase: "FAILED",
 						steps: transfer ? 1 : 0,
 						alarm: null,
-						reason: transfer ? "STOP" : "STEP",
+						reason: expected,
 					});
+					if (skew) {
+						const observed = await stub.exchanges();
+						expect(observed.skew).toBe(skew);
+						expect(observed.fifthBusy).toBe(true);
+						expect(observed.retained).toBe(true);
+						if (substitute) {
+							expect(observed.prepared).toBe(5);
+							expect(observed.acknowledged).toBe(4);
+						} else expect(observed.acknowledged).toBeGreaterThanOrEqual(5);
+					}
 					const report = await stub.observe();
 					expect({
 						status: report.status,
@@ -92,10 +135,10 @@ it.each(["TRANSFER", "REFUSAL"])(
 					expect(box.summary()).toEqual(summary);
 				},
 			);
+			if (skew) await assertRaceRest(path, transfer ? 1 : 0);
 		} finally {
+			fifth.resolve();
 			await box.close();
 			await rm(path, { recursive: true, force: true });
 		}
-	},
-	125000,
-);
+	}, 125000);

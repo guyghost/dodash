@@ -7,7 +7,9 @@ import { ports } from "./early-workerd-fixture.mjs";
 import { x64Refusal } from "./x64-witness.mjs";
 
 const probe = Date.UTC(2026, 11, 29, 1, 2);
-const shift = () => env.PROBE_AT - probe;
+// Only the owner has this fixture binding. Its local clock and its mapping
+// to the real alarm must move together, without changing the UTC slot.
+const shift = () => env.PROBE_AT - probe - (env.TRUST?.skew ?? 0);
 const now = () => Date.now() - shift();
 function clockStorage(storage) {
 	return {
@@ -54,6 +56,43 @@ const { AutonomousOwner: Base, EarlyService } = earlyOwner(
 	},
 );
 export class AutonomousOwner extends Base {
+	#prepared = 0;
+	#acknowledged = 0;
+	#fifthBusy = false;
+	#lastAck;
+	async pulse(message) {
+		if (message.type === "PREPARE" && ++this.#prepared === 5) {
+			this.#fifthBusy =
+				this.ctx.storage.sql
+					.exec("SELECT phase FROM early_owner WHERE id=1")
+					.one().phase === "BUSY";
+		}
+		if (
+			message.type === "CONFIRM" &&
+			this.#prepared === 5 &&
+			env.TRUST?.substitute
+		) {
+			message = { ...message, nonce: crypto.randomUUID() };
+		}
+		const result = await super.pulse(message);
+		if (result.type === "ACK") {
+			this.#acknowledged++;
+			this.#lastAck = result.id;
+		}
+		return result;
+	}
+	async exchanges() {
+		const { pulse } = this.ctx.storage.sql
+			.exec("SELECT pulse FROM early_owner WHERE id=1")
+			.one();
+		return {
+			prepared: this.#prepared,
+			acknowledged: this.#acknowledged,
+			fifthBusy: this.#fifthBusy,
+			retained: pulse === this.#lastAck,
+			skew: env.TRUST?.skew ?? 0,
+		};
+	}
 	async stats() {
 		const { phase, steps } = this.ctx.storage.sql
 			.exec("SELECT phase,steps FROM early_owner WHERE id=1")
