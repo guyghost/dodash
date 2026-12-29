@@ -42,9 +42,12 @@ export async function compileAutonomousProfile(
 	probeAt,
 	earlyTrust,
 ) {
-	const control = ["early-control", "x64-control", "x64-control-rest"].includes(
-		mode,
-	);
+	const control = [
+		"early-control",
+		"early-control-rest",
+		"x64-control",
+		"x64-control-rest",
+	].includes(mode);
 	const application =
 		mode === "x64" || mode === "x64-rest" ? "dodash-paper-early-x64" : name;
 	const modules = join(cwd, "node_modules");
