@@ -58,9 +58,14 @@ def snapshot(path):
 
 ALARM = {'_cf_METADATA': ('key value', 1)}
 OWNER = TABLES | ALARM | {
-    'early_owner': ('id version image probe started stamp phase due pulse steps finished', 1),
+    'early_owner': ('id version image probe started stamp phase due pulse steps finished '
+                    'opening controller closing', 1),
 }
-CONTROL = ALARM | {'early_control': ('id phase started stamp due version', 1)}
+CONTROL = ALARM | {
+    'early_control': ('id phase started stamp due version probe opening owner pulse closing finished', 1),
+}
+INTEGER_FIELDS = {'id', 'probe', 'started', 'stamp', 'due', 'steps', 'finished'}
+UUID4 = r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
 IMAGE_BINDING = 'sha256:a2a156bb77548a31d6c016cca581602c14330a61deaf6a22718cc59d726ae10f'
 UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
 
@@ -86,6 +91,8 @@ def inspect(db, tables):
         columns = db.execute(f'pragma table_xinfo({name})').fetchmany(len(fields) + 1)
         check([c[1] for c in columns] == fields and not any(c[6] for c in columns))
         check([c[5] for c in columns] == [i + 1 if i < width else 0 for i in range(len(fields))])
+        if name in ('early_owner', 'early_control'):
+            check(all(c[2] == ('INTEGER' if c[1] in INTEGER_FIELDS else 'TEXT') for c in columns))
         found.add(name)
     check(found == tables.keys())
     if '_cf_METADATA' in found:
@@ -97,22 +104,35 @@ def inspect(db, tables):
     check(2308 <= db.execute('select count(*) from aj_log').fetchone()[0] <= 4096)
 
 
-def stopped(owner, control):
-    # The supervisor starts first; it can record success only after the owner's
-    # STOP reply and a fresh observation. The binding is not proof of the image.
-    row, = owner.execute('select * from early_owner').fetchmany(2)
-    i, version, image, probe, start, stamp, phase, due, pulse, steps, finish = row
-    state, = control.execute('select * from early_control').fetchmany(2)
-    j, status, opened, closed, wake, supervisor = state
-    check(all(type(x) is int for x in (i, j, probe, start, stamp, due, steps, finish, opened, closed, wake)))
-    check(i == j == 1 and due == wake == 0 and steps == 288 and status == phase == 'STOPPED')
-    check(image == IMAGE_BINDING and len({version, supervisor, pulse}) == 3)
-    check(all(re.fullmatch(UUID, v) for v in (version, supervisor, pulse)))
+def terminal(db, name, schema):
+    cursor = db.execute(f'select * from {name}')
+    fields = schema[name][0].split()
+    check([c[0] for c in cursor.description] == fields)
+    row, = cursor.fetchmany(2)
+    record = dict(zip(fields, row, strict=True))
+    check(all(type(v) is (int if k in INTEGER_FIELDS else str) for k, v in record.items()))
+    check(record['id'] == 1 and record['phase'] == 'STOPPED' and record['due'] == 0)
+    probe, start, stamp, finish = (record[k] for k in ('probe', 'started', 'stamp', 'finished'))
     last = 1798927200000  # 2027-01-02T22:00:00Z
     check(1798495200000 <= probe <= last - 1800000 and probe % 60000 == 0)
-    check(probe <= opened <= start < probe + 60000)
-    check(start <= stamp <= finish < stamp + 60000)
-    check(finish <= closed < min(opened + 1800000, last))
+    check(probe <= start < probe + 60000)
+    check(start <= stamp <= finish < min(stamp + 60000, start + 1800000, last))
+    return record
+
+
+def stopped(owner, control):
+    # Only receipts link the two clocks. Never order one machine's timestamps
+    # against the other's. Export provenance and actual image remain external.
+    o = terminal(owner, 'early_owner', OWNER)
+    c = terminal(control, 'early_control', CONTROL)
+    check(o['steps'] == 288 and o['image'] == IMAGE_BINDING)
+    check(o['version'] == c['owner'] and c['version'] == o['controller'])
+    check(all(o[k] == c[k] for k in ('probe', 'opening', 'pulse', 'closing')))
+    versions = (o['version'], c['version'])
+    tickets = (o['opening'], o['pulse'], o['closing'])
+    check(len(set(versions + tickets)) == 5)
+    check(all(re.fullmatch(UUID, v) for v in versions))
+    check(all(re.fullmatch(UUID4, v) for v in tickets))
 
 
 def compare(left, right, tables):
