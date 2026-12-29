@@ -43,18 +43,28 @@ export function validateX64Code(mode, code) {
 	assert.match(code, /status: 403/);
 	assert.doesNotMatch(code, /P2\.1z10-v1-(?:qualification|control)/);
 	assert.deepEqual(
-		code.match(/P2\.1z10d-x64-[\w-]+/g) ?? [],
+		code.match(/P2\.1z10\w*-x64-[\w-]+/g) ?? [],
 		owner
-			? ["P2.1z10d-x64-qualification"]
+			? ["P2.1z10g-x64-qualification"]
 			: control
-				? ["P2.1z10d-x64-control"]
+				? ["P2.1z10g-x64-control"]
 				: [],
 	);
 	if (owner || control) {
 		assert.match(code, /INVALID_IDENTITY/);
+		assert.match(code, /validOpening\(/);
+		assert.match(code, /validClosure\(/);
 		assert.match(code, /blockConcurrencyWhile\(/);
 		assert.match(code, /event: "X64_REFUSAL"/);
-		for (const type of ["PREPARE", "CHALLENGE", "CONFIRM", "ACK"])
+		for (const type of [
+			"PREPARE",
+			"CHALLENGE",
+			"CONFIRM",
+			"ACK",
+			"STOP_READY",
+			"STOPPED",
+			"closing",
+		])
 			assert.ok(code.includes(`"${type}"`), type);
 	} else assert.doesNotMatch(code, /X64_REFUSAL|blockConcurrencyWhile/);
 	if (owner) {

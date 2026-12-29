@@ -5,7 +5,7 @@ import { createQualificationOwner } from "./early-worker.mjs";
 import { x64Refusal, x64Witness } from "./x64-witness.mjs";
 
 const { AutonomousOwner, EarlyService } = createQualificationOwner(
-	"P2.1z10d-x64-qualification",
+	"P2.1z10g-x64-qualification",
 	DurableObject,
 	WorkerEntrypoint,
 	Date.now,

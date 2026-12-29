@@ -22,8 +22,8 @@ function pair(offset, lose = false) {
 		storage.sql.databaseSize = 4096;
 		return { id, storage, blockConcurrencyWhile: (fn) => fn() };
 	};
-	const a = context("P2.1z10d-x64-qualification"),
-		b = context("P2.1z10d-x64-control");
+	const a = context("P2.1z10g-x64-qualification"),
+		b = context("P2.1z10g-x64-control");
 	let sender = slot + 13000,
 		receiver = sender + offset;
 	const opened = Promise.withResolvers(),

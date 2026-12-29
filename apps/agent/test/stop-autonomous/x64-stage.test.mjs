@@ -27,21 +27,31 @@ it("V6-CF1: invalid image, minute and operational profiles fail before staging",
 		await expect(x64Bundle(mode)).rejects.toThrow("INVALID_PROFILE");
 });
 it.each(["x64", "x64-control"])(
-	"V6-D1: %s binds exactly one fresh identity and rejects other roles, v1, and missing guards",
+	"V6-G1 / V6-D1: %s binds exactly one fresh identity and rejects other roles, v1, d and missing guards",
 	async (mode) => {
 		const code = await x64Bundle(mode);
 		const role = mode === "x64" ? "qualification" : "control";
-		const name = `P2.1z10d-x64-${role}`;
+		const name = `P2.1z10g-x64-${role}`;
 		const other = mode === "x64" ? "control" : "qualification";
 		expect(code.split(name)).toHaveLength(2);
 		for (const altered of [
 			code.replace(name, `P2.1z10-v1-${role}`),
-			code.replace(name, `P2.1z10d-x64-${other}`),
+			code.replace(name, `P2.1z10d-x64-${role}`),
+			code.replace(name, ""),
+			code.replaceAll("validClosure(", "removed("),
+			code.replaceAll("validOpening(", "removed("),
+			code.replace(name, `P2.1z10g-x64-${other}`),
 			code.replace(name, `${name}-copy`),
 			code.replace("INVALID_IDENTITY", "removed"),
-			...["PREPARE", "CHALLENGE", "CONFIRM", "ACK"].map((type) =>
-				code.replaceAll(`"${type}"`, '"removed"'),
-			),
+			...[
+				"PREPARE",
+				"CHALLENGE",
+				"CONFIRM",
+				"ACK",
+				"STOP_READY",
+				"STOPPED",
+				"closing",
+			].map((type) => code.replaceAll(`"${type}"`, '"removed"')),
 			`${code}\n// P2.1z10-v1-${role}`,
 			`${code}\n// ${name}`,
 		])
@@ -83,6 +93,10 @@ it.each(["x64", "x64-control", "x64-rest", "x64-control-rest"])(
 		for (const extra of [
 			"globalThis.fetch('x')",
 			"const f = fetch;",
+			"// P2.1z10d-x64-control",
+			"// P2.1z10g-x64-qualification",
+			"// P2.1z10x-x64-other",
+			"// P2.1z10-v1-control",
 			"function seedClosed(){}",
 			"pilot.arm(bytes)",
 			"scheduled(){}",

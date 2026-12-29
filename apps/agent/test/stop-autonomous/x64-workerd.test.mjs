@@ -15,10 +15,10 @@ const ownerName = "dodash-paper-early-x64",
 	controlName = `${ownerName}-control`;
 const image =
 	"sha256:a2a156bb77548a31d6c016cca581602c14330a61deaf6a22718cc59d726ae10f";
-const ownerId = "P2.1z10d-x64-qualification",
-	controlId = "P2.1z10d-x64-control";
-const legacyOwner = "P2.1z10-v1-qualification",
-	legacyControl = "P2.1z10-v1-control";
+const ownerId = "P2.1z10g-x64-qualification",
+	controlId = "P2.1z10g-x64-control";
+const historicalControls = ["P2.1z10-v1-control", "P2.1z10d-x64-control"],
+	historicalOwners = ["P2.1z10-v1-qualification", "P2.1z10d-x64-qualification"];
 const failed = { status: "FAILED", alive: false, stop: true };
 const denied = { status: "FAILED", confirmed: false };
 const first = Date.UTC(2026, 11, 29),
@@ -118,11 +118,15 @@ async function pair(path, scripts, probe, run) {
 }
 // Inspect only after workerd has detached. The public DO SQL API hides the
 // alarm metadata. No control alarm was ever installed outside the valid slot.
-function controlAlarm(path, id, installed) {
-	const db = new DatabaseSync(
-		join(path, "do", `${controlName}-EarlyControl`, `${id}.sqlite`),
-		{ readOnly: true },
-	);
+function checkAlarm(
+	path,
+	id,
+	installed,
+	namespace = `${controlName}-EarlyControl`,
+) {
+	const db = new DatabaseSync(join(path, "do", namespace, `${id}.sqlite`), {
+		readOnly: true,
+	});
 	try {
 		const metadata = db
 			.prepare("SELECT name FROM sqlite_schema WHERE name='_cf_METADATA'")
@@ -190,6 +194,8 @@ it("V6-CF1: real private pair denies HTTP and stale Cron, fails closed once with
 							finished: 0,
 						}),
 					]);
+					expect(before.control[0].closing).toBe("");
+					expect(before.owner[0].closing).toBe("");
 					await tick();
 					expect(await state()).toEqual(before);
 				} else {
@@ -214,7 +220,7 @@ it("V6-CF1: real private pair denies HTTP and stale Cron, fails closed once with
 				expect(await state()).toEqual(evidence);
 			},
 		);
-		controlAlarm(path, objects[0][0], minute === probe);
+		checkAlarm(path, objects[0][0], minute === probe);
 		await pair(
 			join(path, "stop-first"),
 			[control, owner],
@@ -266,29 +272,42 @@ it("V6-CF1: real private pair denies HTTP and stale Cron, fails closed once with
 				expect(await ids()).toEqual(objects);
 			},
 		);
-		controlAlarm(path, objects[0][0], minute === probe);
+		checkAlarm(path, objects[0][0], minute === probe);
 	} finally {
 		await rm(path, { recursive: true, force: true });
 	}
 }, 30000);
 
-// A v1-only schema makes even an accidental CREATE TABLE IF NOT EXISTS by
-// an active constructor observable. Compare the detached databases bytewise.
-async function historicalHashes(path, [control, owner]) {
+// Distinct historical sentinels expose swaps and even CREATE TABLE IF NOT
+// EXISTS by a constructor. Check alarm metadata only after workerd detaches.
+function inventory(controls, owners, active = false) {
+	return [
+		[controls, historicalControls, controlId, controlName, "EarlyControl"],
+		[owners, historicalOwners, ownerId, ownerName, "AutonomousOwner"],
+	].map(([ns, names, current, worker, role]) =>
+		(active ? [...names, current] : names).map((name) => ({
+			worker,
+			role,
+			name,
+			id: ns.idFromName(name).toString(),
+		})),
+	);
+}
+async function assertInventory(ids, expected) {
+	expect((await ids()).map((list) => list.sort())).toEqual(
+		expected.map((group) => group.map((row) => row.id).sort()),
+	);
+}
+async function historicalHashes(path, previous) {
 	return Promise.all(
-		[
-			`${controlName}-EarlyControl/${control}.sqlite`,
-			`${ownerName}-AutonomousOwner/${owner}.sqlite`,
-		].map(async (file, i) => {
-			const source = join(path, "do", file);
+		previous.flat().map(async ({ worker, role, name, id }) => {
+			const namespace = `${worker}-${role}`;
+			const source = join(path, "do", namespace, `${id}.sqlite`);
 			// Miniflare can leave committed pages in the WAL when detaching.
 			const db = new DatabaseSync(source);
 			try {
-				expect(db.prepare("SELECT * FROM v1").all()).toEqual([
-					{
-						phase: "FAILED",
-						role: i === 0 ? "EarlyControl" : "AutonomousOwner",
-					},
+				expect(db.prepare("SELECT * FROM historical").all()).toEqual([
+					{ phase: "FAILED", name },
 				]);
 				expect(db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get().busy).toBe(
 					0,
@@ -300,7 +319,11 @@ async function historicalHashes(path, [control, owner]) {
 		}),
 	);
 }
-it("V6-D1: active profiles reject both v1 identities before writes; duplicate STOP and rest preserve all four objects without egress", async () => {
+function checkAlarms(path, objects) {
+	for (const { worker, role, id } of objects.flat())
+		checkAlarm(path, id, false, `${worker}-${role}`);
+}
+it("V6-G1 / V6-D1: active profiles reject both v1 identities before writes and both P2.1z10d identities; duplicate STOP and rest preserve six objects without egress", async () => {
 	const [control, owner, idleControl, idleOwner] = await Promise.all(
 		["x64-control", "x64", "x64-control-rest", "x64-rest"].map(x64Bundle),
 	);
@@ -309,25 +332,20 @@ it("V6-D1: active profiles reject both v1 identities before writes; duplicate ST
 	try {
 		let previous, all, evidence;
 		await pair(path, rest, null, async ({ mf, controls, owners, ids }) => {
-			previous = [
-				controls.idFromName(legacyControl).toString(),
-				owners.idFromName(legacyOwner).toString(),
-			];
-			for (const [worker, role, name] of [
-				[controlName, "EarlyControl", legacyControl],
-				[ownerName, "AutonomousOwner", legacyOwner],
-			]) {
+			previous = inventory(controls, owners);
+			for (const { worker, role, name } of previous.flat()) {
 				const db = await mf.unsafeGetDurableObjectStorage(worker, role, {
 					name,
 				});
 				await db.exec(
-					"CREATE TABLE v1 (phase TEXT NOT NULL, role TEXT NOT NULL) STRICT",
+					"CREATE TABLE historical (phase TEXT NOT NULL, name TEXT NOT NULL) STRICT",
 				);
-				await db.exec("INSERT INTO v1 VALUES ('FAILED', ?)", role);
+				await db.exec("INSERT INTO historical VALUES ('FAILED', ?)", name);
 			}
-			expect(await ids()).toEqual(previous.map((id) => [id]));
+			await assertInventory(ids, previous);
 		});
 		const hashes = await historicalHashes(path, previous);
+		checkAlarms(path, previous);
 		const probe = Math.min(
 			last,
 			Math.max(first, Math.floor(Date.now() / 60000) * 60000),
@@ -345,14 +363,16 @@ it("V6-D1: active profiles reject both v1 identities before writes; duplicate ST
 				ownerStub,
 				state,
 			}) => {
-				expect(await ids()).toEqual(previous.map((id) => [id]));
-				await expect(async () =>
-					controls.get(controls.idFromName(legacyControl)).stop(),
-				).rejects.toThrow("INVALID_IDENTITY");
-				await expect(async () =>
-					owners.get(owners.idFromName(legacyOwner)).stop(),
-				).rejects.toThrow("INVALID_IDENTITY");
-				expect(await ids()).toEqual(previous.map((id) => [id]));
+				await assertInventory(ids, previous);
+				for (const name of historicalControls)
+					await expect(async () => {
+						await controls.get(controls.idFromName(name)).stop();
+					}).rejects.toThrow("INVALID_IDENTITY");
+				for (const name of historicalOwners)
+					await expect(async () => {
+						await owners.get(owners.idFromName(name)).stop();
+					}).rejects.toThrow("INVALID_IDENTITY");
+				await assertInventory(ids, previous);
 				expect(await control.stop()).toEqual(failed);
 				evidence = await state();
 				expect(evidence.control).toEqual([
@@ -365,33 +385,39 @@ it("V6-D1: active profiles reject both v1 identities before writes; duplicate ST
 				expect(await ownerStub.stop()).toEqual(denied);
 				expect(await controller.start()).toEqual(failed);
 				expect(await ownerStub.qualify()).toEqual(denied);
+				expect(
+					await ownerStub.qualify({
+						opening: randomUUID(),
+						controller: randomUUID(),
+						probe,
+					}),
+				).toEqual(denied);
 				expect(await state()).toEqual(evidence);
-				all = [
-					[previous[0], controls.idFromName(controlId).toString()].sort(),
-					[previous[1], owners.idFromName(ownerId).toString()].sort(),
-				];
-				expect((await ids()).map((list) => list.sort())).toEqual(all);
+				all = inventory(controls, owners, true);
+				await assertInventory(ids, all);
 			},
 		);
+		checkAlarms(path, all);
 		expect(await historicalHashes(path, previous)).toEqual(hashes);
 		await pair(
 			path,
 			rest,
 			null,
 			async ({ controls, owners, ids, state, version }) => {
-				expect((await ids()).map((list) => list.sort())).toEqual(all);
-				for (const name of [legacyControl, controlId])
+				await assertInventory(ids, all);
+				for (const name of [...historicalControls, controlId])
 					await forbidden(controls.get(controls.idFromName(name)));
-				for (const name of [legacyOwner, ownerId])
+				for (const name of [...historicalOwners, ownerId])
 					expect(
 						JSON.parse(
 							await owners.get(owners.idFromName(name)).inspectDormant(),
 						),
 					).toEqual({ version, image, alarm: null, running: null });
 				expect(await state()).toEqual(evidence);
-				expect((await ids()).map((list) => list.sort())).toEqual(all);
+				await assertInventory(ids, all);
 			},
 		);
+		checkAlarms(path, all);
 		expect(await historicalHashes(path, previous)).toEqual(hashes);
 	} finally {
 		await rm(path, { recursive: true, force: true });

@@ -171,13 +171,15 @@ it("V3: even an unbound differently named container in control output is rejecte
 		compileAutonomousProfile(root, "early-control", undefined, probe),
 	).rejects.toThrow("UNEXPECTED_CONTAINER");
 });
-it.each(["egress", "size", "fixture", "watch", "trust"])(
+it.each(["egress", "size", "fixture", "watch", "trust", "x64-d", "x64-g"])(
 	"V5: reject owner %s substitution before compiling control",
 	async (kind) => {
 		const pins = (await earlyAuthoritySigners()).pins;
 		offline(undefined, pins, async ({ folder, worker, mainModule, code }) => {
 			if (kind === "watch") worker.env.WATCH.exportName = "EarlyService";
 			if (kind === "trust") worker.env.TRUST.value = null;
+			if (kind === "x64-d") code += "\n// P2.1z10d-x64-qualification";
+			if (kind === "x64-g") code += "\n// P2.1z10g-x64-qualification";
 			if (kind === "fixture") code += "\nfunction seedClosed() {}";
 			if (kind === "size") code = code.replace("standard-4", "standard-2");
 			if (kind === "egress")

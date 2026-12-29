@@ -3,7 +3,7 @@ import { createQualificationControl } from "./early-control-worker.mjs";
 import { x64Refusal } from "./x64-witness.mjs";
 
 const { EarlyControl, ControlService } = createQualificationControl(
-	"P2.1z10d-x64-control",
+	"P2.1z10g-x64-control",
 	DurableObject,
 	WorkerEntrypoint,
 	Date.now,
