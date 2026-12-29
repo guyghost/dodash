@@ -4,6 +4,8 @@
 
 **Mise à jour à 14:04 UTC.** La [qualification native V6](paper-stop-autonomous-x64-receipts-2026-12-29.md) est désormais acquise pour le banc synthétique, revenu en veille v6. Ce résultat lève le point V6 ci-dessous, pas `MISSING_TRUST`, V7, l’admission ou les conditions de retrait.
 
+**Mise à jour à 15:07 UTC.** Le [compartiment R2 dédié](paper-stop-autonomous-supervision-2026-12-29.md) a été créé et vérifié vide, sans domaine public actif. L’absence de boîte indiquée ci-dessous correspond à l’inventaire initial. Le propriétaire historique reste en veille ; ni le contrôle d’exploitation ni une version active du pilote n’ont été publiés. Les douze émetteurs restent à mettre en place.
+
 ## État observé
 
 - 14 Workers `dodash-paper-*`, trois applications de calcul paper sur six et 21 namespaces sur le compte. Dernier déploiement exclusif pour chacun des six Workers examinés. Les listes d’instances des trois applications paper ne présentent aucun calcul actif ou en démarrage. Ceci ne mesure pas l’activité des sessions `TradingAgent`.
