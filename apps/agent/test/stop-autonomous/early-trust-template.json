@@ -1,0 +1,17 @@
+{
+	"owner": "early-pilot-owner",
+	"keys": {
+		"COMMAND": { "issuer": "", "key": "" },
+		"REMOTE": { "issuer": "", "key": "" },
+		"CALENDAR": { "issuer": "", "key": "" },
+		"PILOT": { "issuer": "", "key": "" },
+		"ARTIFACT": { "issuer": "", "key": "" },
+		"NUMERIC_PARITY": { "issuer": "", "key": "" },
+		"WATCH": { "issuer": "", "key": "" },
+		"STOP": { "issuer": "", "key": "" },
+		"BUDGET": { "issuer": "", "key": "" },
+		"APPROVAL": { "issuer": "", "key": "" },
+		"AUDITOR": { "issuer": "", "key": "" },
+		"OBSERVER": { "issuer": "", "key": "" }
+	}
+}
