@@ -10,6 +10,8 @@ const { build } = createRequire(
 	createRequire(import.meta.url).resolve("wrangler"),
 )("esbuild");
 export async function earlyBundle(fixture = false) {
+	if (fixture === "race")
+		return buildOwner("early-race-workerd-fixture.mjs", fixture);
 	const entry =
 		fixture === "pair"
 			? "early-pair-owner-fixture.mjs"
