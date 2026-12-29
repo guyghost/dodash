@@ -1,0 +1,140 @@
+{
+	"protocol": "P2.1z10d",
+	"dateUtc": "2026-12-29",
+	"environment": "CLOUDFLARE_SYNTHETIC",
+	"verdict": "FAILED",
+	"authorization": "NOT_AUTHORIZED",
+	"qualifiedAt": null,
+	"marketSlot": null,
+	"marketCalls": 0,
+	"realOrders": 0,
+	"sourceCommit": "f80f75056218663beed26b1092edc3bf9afe437b",
+	"image": "sha256:a2a156bb77548a31d6c016cca581602c14330a61deaf6a22718cc59d726ae10f",
+	"manifestVerifiedUtc": "2026-12-29T08:54:21.460Z",
+	"contextHash": "8bb3cd0a746059730f4387624d6d2a71967663a890ea7d954643d29b973bfc4f",
+	"moduleHashes": {
+		"x64": "45f5231b1f66bf6340e1178e7f6f780d3d26cb0e3e38f1dc3107dfbb7bf172e5",
+		"x64-control": "88f9e253c7fa6019dd43ddae17f4a002cac5ec3b0309e9984a652e09a5a6a7d3"
+	},
+	"trial": {
+		"ownerVersion": 3,
+		"controlVersion": 3,
+		"ownerDeployCompletedUtc": "2026-12-29T09:06:50.386Z",
+		"controlDeployCompletedUtc": "2026-12-29T09:07:27.629Z",
+		"verifiedUtc": "2026-12-29T09:07:58.180Z",
+		"leadMs": 1441820,
+		"preflightUtc": "2026-12-29T09:28:06.735Z",
+		"streamsReadyUtc": "2026-12-29T09:30:00.008Z",
+		"probeUtc": "2026-12-29T09:32:00.000Z",
+		"cron": "32 9 29 12 *",
+		"scheduledEvents": 1,
+		"ownerRpc": {
+			"qualify": 1,
+			"pulse": 5,
+			"observe": 4,
+			"stop": 1
+		},
+		"controlAlarms": 4,
+		"port": {
+			"event": "X64_PORT",
+			"starts": 1,
+			"requests": 1,
+			"replies": 1,
+			"stopped": true
+		},
+		"instance": {
+			"startedUtc": "2026-12-29T09:32:15.204Z",
+			"updatedUtc": "2026-12-29T09:32:18.265Z",
+			"state": "failed",
+			"exitCode": 137,
+			"vcpu": 4,
+			"memoryMiB": 12288,
+			"diskMB": 20000,
+			"imageMatches": true
+		},
+		"terminalObservedUtc": "2026-12-29T09:32:36.730Z"
+	},
+	"audit": {
+		"verdict": "INVALID_JOURNAL",
+		"owner": {
+			"phase": "FAILED",
+			"startedUtc": "2026-12-29T09:32:13.604Z",
+			"stampUtc": "2026-12-29T09:32:17.089Z",
+			"refusalTraceUtc": "2026-12-29T09:32:18.171Z",
+			"refusal": "PULSE_ACK",
+			"due": 0,
+			"alarm": null,
+			"versionMatches": true,
+			"distinctFromV1": true,
+			"identicalExportsById": 2,
+			"bytes": 188416,
+			"sha256": "eaf760f3236bda237447b39a79431f2451eaba339b649cc5d64d587e8a1d09e7"
+		},
+		"control": {
+			"phase": "FAILED",
+			"startedUtc": "2026-12-29T09:32:13.289Z",
+			"stampUtc": "2026-12-29T09:32:18.501Z",
+			"refusalTraceUtc": "2026-12-29T09:32:18.456Z",
+			"refusal": "PULSE_ACK",
+			"due": 0,
+			"alarm": null,
+			"versionMatches": true,
+			"distinctFromV1": true,
+			"identicalExportsById": 2,
+			"bytes": 16384,
+			"sha256": "05e2870ff83e7f82f31e3201f12129545a6d7824fda608d28c1b0bba50597719"
+		},
+		"steps": 0,
+		"chain": [
+			"SIMULATE",
+			"WATCH",
+			"WATCH",
+			"RESERVE",
+			"RESULT",
+			"RESULT",
+			"RESULT",
+			"RESULT",
+			"GRID_VERIFIED",
+			"STOP"
+		],
+		"acknowledgements": 9,
+		"summary": {
+			"candles": 4,
+			"rows": 804,
+			"books": 0,
+			"shared": 0,
+			"sales": 0,
+			"decisions": 0,
+			"publications": 0,
+			"rejected": 0
+		},
+		"virtualAlarms": 0,
+		"journalStatus": "halted",
+		"journalOwner": false,
+		"inFlight": 0,
+		"slice": "RUNNING",
+		"sliceOwnerRecorded": true,
+		"veto": "STOP"
+	},
+	"standby": {
+		"ownerVersion": 4,
+		"controlVersion": 4,
+		"controlDeployCompletedUtc": "2026-12-29T09:32:54.904Z",
+		"ownerDeployCompletedUtc": "2026-12-29T09:33:27.593Z",
+		"verifiedUtc": "2026-12-29T09:33:45.767Z",
+		"recheckedUtc": "2026-12-29T09:34:28.058Z",
+		"lastReadUtc": "2026-12-29T09:36:57.754Z",
+		"active": 0,
+		"starting": 0,
+		"previousObjectsIdentical": 2,
+		"trialObjectsListedAtLastRead": 0,
+		"independentCronListAvailable": false,
+		"historicalVersion": 7,
+		"historicalUnchanged": true,
+		"inventory": {
+			"workers": 45,
+			"applications": 6,
+			"namespaces": 21
+		}
+	}
+}

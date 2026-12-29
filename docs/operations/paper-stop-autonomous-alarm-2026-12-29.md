@@ -2,6 +2,8 @@
 
 **Le premier cycle et son transfert passent localement. Le banc Cloudflare reste en veille.** La concurrence reproduite après l’[échec de 02:18 UTC](paper-stop-autonomous-x64-2026-12-29.md) ne permet plus à l’alarme de remplacer son échéance avant confirmation. Cela ne démontre ni la cause exacte de l’échec distant ni la capacité à traiter 288 cycles sur cible. [Mesures expurgées](evidence-paper-stop-autonomous-alarm-2026-12-29.json).
 
+**Suite sur cible.** L’[essai de 09:32 UTC](paper-stop-autonomous-x64-isolation-2026-12-29.md) a atteint le moteur, puis a été arrêté sur `PULSE_ACK` avant publication de C1.
+
 ## Ce qui a changé
 
 L’accord sur [P2.1z10c](../../models/paper-stop-autonomous-early.md) couvre la correction locale, pas une nouvelle publication. Le [propriétaire](../../apps/agent/test/stop-autonomous/early-worker.mjs) et le [contrôle](../../apps/agent/test/stop-autonomous/early-control-worker.mjs) confirment chacun leurs écritures de qualification. La [section protégée](../../apps/agent/test/stop-autonomous/early-alarm.mjs) ordonne les opérations déjà engagées et suspend la livraison de nouveaux événements avec `blockConcurrencyWhile`. Elle vérifie l’échéance exacte après `sync()` et refuse tout résultat tardif. L’alarme reste à **+1 ms** et la pulsation doit toujours être acquittée en **moins de 2 s**.
