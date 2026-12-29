@@ -73,3 +73,7 @@ Accord humain du 28 décembre pour l’implémentation locale uniquement : pour 
 ## Amendement 2026-12-29 — P2.1z10b, banc natif distinct de la publication
 
 Sous réserve de validation humaine, la [répétition V6-CF](paper-stop-autonomous-early.md) peut remplacer l’hôte local par une seule `standard-4` simultanée dans une nouvelle application privée isolée, sans toucher à la version en veille. Reprendre les contrôles de registre, d’inventaire et de repli de P2.1z3 pour les deux Workers de test ; l’unique Cron est temporaire et strictement borné. Aucun résultat de ce banc ne constitue un déploiement candidat, une pièce opérationnelle ou une permission de démarrage. V6-CF1 et V6-CF2 s’appliquent en plus des garde-fous existants.
+
+## Amendement proposé 2026-12-29 — P2.1z10d, réutilisation du banc inerte
+
+Sur accord humain distinct, [V6-D1/D2](paper-stop-autonomous-early.md) remplace, pour cette seule tentative synthétique, la création du banc par la vérification des deux Workers v2 et de leur application existante. Deux objets neufs à usage unique, sans modification des objets antérieurs. Réutiliser le manifeste déjà publié, sans nouvel envoi. Un Cron temporaire sur le seul contrôle, repli obligatoire et vérification des deux versions inertes, de l’image, des namespaces et des bases conservées. Pas de nouvelle ressource externe au banc, de promotion, de modification des autres services ou de suppression. Les autres exigences de V6-CF et de la publication d’exploitation sont inchangées.

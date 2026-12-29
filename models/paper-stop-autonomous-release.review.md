@@ -32,3 +32,7 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** avec accord humain le 28 dé
 ## Revue de l’amendement du 2026-12-29 — P2.1z10b
 
 Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine. L’exception [V6-CF](paper-stop-autonomous-early.review.md) est limitée à deux nouveaux Workers de test, une application et une image épinglée. Aucun droit de modifier la paire candidate ou les autres services. Vérifier avant publication la possibilité de rendre inertes les deux Workers sans retirer leurs namespaces. En cas d’effet incertain : aucune relance, conserver l’état et contrôler la fermeture. Le régime d’admission et la preuve de qualification du pilote restent inchangés.
+
+## Revue de l’amendement proposé du 2026-12-29 — P2.1z10d
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine. La [revue de V6-D](paper-stop-autonomous-early.review.md) limite l’exception aux deux Workers privés du banc v2 et à deux objets neufs. La preuve d’identité des ressources, l’image déjà publiée, l’état des anciennes bases et la préparation des deux replis sont des préconditions, non des contrôles facultatifs après publication. Refuser toute dérive plutôt que créer une autre application ou republier l’image. Une mutation incertaine exige une inspection et non une répétition. Aucun changement de l’autorisation du pilote, même sur succès.
