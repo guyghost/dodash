@@ -231,18 +231,32 @@ async function stage(parent, mode, probeAt, schedule, reference, trust) {
 		worker,
 		expected(control, probeAt, schedule, mainModule, trust),
 	);
+	safe(code, control);
+	return verifyCompiledArtifacts(cwd, mode, bundle, {
+		worker,
+		container,
+		code,
+		mainModule,
+	});
+}
+export async function verifyCompiledArtifacts(
+	cwd,
+	mode,
+	bundle,
+	{ worker, container, code, mainModule },
+) {
 	const out = join(cwd, ".cloudflare/output/v1");
 	assert.deepEqual(await readdir(join(out, "workers")), ["default"]);
-	if (!control)
-		assert.deepEqual(await readdir(join(out, "containers")), [name]);
+	if (container)
+		assert.deepEqual(await readdir(join(out, "containers")), [container.name]);
 	const folder = join(out, "workers/default/bundle");
 	assert.deepEqual(
 		(await readdir(folder)).sort(),
 		Object.keys(worker.manifest.modules).sort(),
 	);
 	let mapHash = null;
-	// Only control has observability; only its own prebundle may be embedded.
-	if (control) {
+	// An observed module may embed only its own prebundle.
+	if (worker.observability?.enabled) {
 		const map = await readFile(join(folder, `${mainModule}.map`), "utf8");
 		const { sources, sourcesContent, sourceRoot } = JSON.parse(map);
 		assert.deepEqual(sources, [`../../../../../../${mode}.mjs`]);
@@ -255,7 +269,6 @@ async function stage(parent, mode, probeAt, schedule, reference, trust) {
 		);
 		mapHash = hash("sha256", map, "hex");
 	}
-	safe(code, control);
 	return {
 		codeHash: hash("sha256", code, "hex"),
 		mapHash,

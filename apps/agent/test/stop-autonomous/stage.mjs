@@ -42,6 +42,11 @@ export async function compileAutonomousProfile(
 	probeAt,
 	earlyTrust,
 ) {
+	const control = ["early-control", "x64-control", "x64-control-rest"].includes(
+		mode,
+	);
+	const application =
+		mode === "x64" || mode === "x64-rest" ? "dodash-paper-early-x64" : name;
 	const modules = join(cwd, "node_modules");
 	await mkdir(join(modules, ".bin"), { recursive: true, mode: 0o700 });
 	await copyFile(join(base, "package.json"), join(cwd, "package.json"));
@@ -65,9 +70,7 @@ export async function compileAutonomousProfile(
 				...(mode === "early" && earlyTrust
 					? { PAPER_AUTONOMOUS_TRUST: JSON.stringify(earlyTrust) }
 					: {}),
-				...(mode === "early-control"
-					? {}
-					: { PAPER_AUTONOMOUS_IMAGE: reference }),
+				...(control ? {} : { PAPER_AUTONOMOUS_IMAGE: reference }),
 				...(probeAt === undefined
 					? {}
 					: { PAPER_AUTONOMOUS_PROBE_AT: String(probeAt) }),
@@ -80,7 +83,7 @@ export async function compileAutonomousProfile(
 		JSON.parse(await readFile(join(out, path), "utf8"));
 	const worker = await get("workers/default/worker.config.json");
 	let container = null;
-	if (mode === "early-control") {
+	if (control) {
 		// Inspect the output tree, not just the binding: a second, unbound
 		// container declaration would still be a deployment effect.
 		const entry = (await readdir(out, { withFileTypes: true })).find(
@@ -91,7 +94,8 @@ export async function compileAutonomousProfile(
 			(!entry.isDirectory() || (await readdir(join(out, entry.name))).length)
 		)
 			throw Error("UNEXPECTED_CONTAINER");
-	} else container = await get(`containers/${name}/container.config.json`);
+	} else
+		container = await get(`containers/${application}/container.config.json`);
 	const mainModule = `${mode}.js`;
 	const code = await readFile(
 		join(out, "workers/default/bundle", mainModule),

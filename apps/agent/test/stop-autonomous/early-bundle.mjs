@@ -16,6 +16,12 @@ export async function earlyBundle(fixture = false) {
 			: fixture
 				? "early-workerd-fixture.mjs"
 				: "early.mjs";
+	return buildOwner(entry, fixture);
+}
+export function earlyNativeBundle() {
+	return buildOwner("x64.mjs", false);
+}
+async function buildOwner(entry, fixture) {
 	const { metafile, outputFiles } = await build({
 		absWorkingDir: dir,
 		entryPoints: [entry],
@@ -30,6 +36,19 @@ export async function earlyBundle(fixture = false) {
 			{
 				name: "early-tape",
 				setup(b) {
+					if (entry === "x64.mjs") {
+						// No branded admission can exist here. Deny the other journal origin.
+						b.onResolve(
+							{ filter: /^\.\/early-admission\.mjs$/ },
+							({ importer }) => {
+								assert.equal(importer, resolve(dir, "early-journal.mjs"));
+								return { path: "deny", namespace: "closed" };
+							},
+						);
+						b.onLoad({ filter: /^deny$/, namespace: "closed" }, () => ({
+							contents: `export function isEarlyBinding(){return false} export function consumeEarlyGenesis(){throw Error("BLOCKED")}`,
+						}));
+					}
 					b.onResolve(
 						{ filter: /^\.\/.*\.js$/ },
 						({ importer, path, resolveDir }) => {
@@ -73,7 +92,30 @@ export async function earlyBundle(fixture = false) {
 			/admission-fixture|signed-journal\.mjs|\.test\.|server\.mjs|oracle\.json|worker_threads|day-engine|early-journal-disabled|early-linux/,
 		);
 	const code = outputFiles[0].text;
-	if (!fixture) {
+	if (entry === "x64.mjs") {
+		assert.deepEqual(out.exports.sort(), [
+			"AutonomousOwner",
+			"EarlyService",
+			"default",
+		]);
+		for (const required of [
+			"early-worker.mjs",
+			"early-qualification.mjs",
+			"early-container.mjs",
+			"x64-witness.mjs",
+		])
+			assert.ok(paths.includes(required), required);
+		for (const path of paths)
+			assert.doesNotMatch(
+				path,
+				/early-.*fixture|early-(?:dispatch|authority|pilot|egress|mailbox|supervisor)/,
+			);
+		assert.ok(paths.includes("closed:deny"));
+		assert.doesNotMatch(
+			code,
+			/createEarlyAdmission|createEarlyAuthority|(?<!journal)\.arm\(/,
+		);
+	} else if (!fixture) {
 		for (const path of [
 			"early-dispatch.mjs",
 			"early-authority.mjs",
