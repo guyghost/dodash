@@ -7,7 +7,6 @@ import { earlySimulation } from "./early-journal.mjs";
 import { earlyQualification } from "./early-qualification.mjs";
 import { check } from "./wire.mjs";
 
-const singleton = "P2.1z10-v1-qualification";
 const image =
 	"sha256:a2a156bb77548a31d6c016cca581602c14330a61deaf6a22718cc59d726ae10f";
 const uuid = (v) =>
@@ -18,11 +17,16 @@ const uuid = (v) =>
 const deny = () => new Response(null, { status: 403 });
 const report = (status) => ({ status, confirmed: true });
 const failed = () => ({ status: "FAILED", confirmed: false });
-const stub = (env) => env.OWNER.get(env.OWNER.idFromName(singleton));
 const deadline = (r) =>
 	Math.min(r.started + 1800000, r.stamp + 60000, Date.UTC(2027, 0, 2, 22));
 const terminal = (r) => ["FAILED", "STOPPED"].includes(r?.phase);
-export function earlyOwner(
+export function earlyOwner(...args) {
+	return createQualificationOwner("P2.1z10-v1-qualification", ...args);
+}
+// The entry module fixes one identity for routing and admission. No RPC,
+// binding or persisted row can select a different database.
+export function createQualificationOwner(
+	singleton,
 	DO,
 	Worker,
 	now,
@@ -31,6 +35,7 @@ export function earlyOwner(
 		box: earlyContainer(ctx.container, beforeCall),
 	}),
 ) {
+	const stub = (env) => env.OWNER.get(env.OWNER.idFromName(singleton));
 	class EarlyService extends Worker {
 		fetch() {
 			return deny();
@@ -61,6 +66,8 @@ export function earlyOwner(
 		#life = new AbortController();
 		constructor(ctx, env) {
 			super(ctx, env);
+			if (ctx.id.toString() !== env.OWNER.idFromName(singleton).toString())
+				throw Error("INVALID_IDENTITY");
 			const { storage, box, refuse } = ports(ctx, env, () => {
 				this.#guard();
 				check(++this.#turn.calls <= 800, "BUDGET");

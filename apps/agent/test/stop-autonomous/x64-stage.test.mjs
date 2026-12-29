@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import owner from "./x64/cloudflare.config.ts";
-import { x64Bundle } from "./x64-bundle.mjs";
+import { validateX64Code, x64Bundle } from "./x64-bundle.mjs";
 import control from "./x64-control/cloudflare.config.ts";
 import { buildX64Stage, verifyX64Profile } from "./x64-stage.mjs";
 import { x64Refusal, x64Witness } from "./x64-witness.mjs";
@@ -26,6 +26,25 @@ it("V6-CF1: invalid image, minute and operational profiles fail before staging",
 	for (const mode of ["early", "early-control", "rollback"])
 		await expect(x64Bundle(mode)).rejects.toThrow("INVALID_PROFILE");
 });
+it.each(["x64", "x64-control"])(
+	"V6-D1: %s binds exactly one fresh identity and rejects other roles, v1, and missing guards",
+	async (mode) => {
+		const code = await x64Bundle(mode);
+		const role = mode === "x64" ? "qualification" : "control";
+		const name = `P2.1z10d-x64-${role}`;
+		const other = mode === "x64" ? "control" : "qualification";
+		expect(code.split(name)).toHaveLength(2);
+		for (const altered of [
+			code.replace(name, `P2.1z10-v1-${role}`),
+			code.replace(name, `P2.1z10d-x64-${other}`),
+			code.replace(name, `${name}-copy`),
+			code.replace("INVALID_IDENTITY", "removed"),
+			`${code}\n// P2.1z10-v1-${role}`,
+			`${code}\n// ${name}`,
+		])
+			expect(() => validateX64Code(mode, altered)).toThrow();
+	},
+);
 it.each(["x64", "x64-control", "x64-rest", "x64-control-rest"])(
 	"V6-CF1: %s rejects substitutions in emitted code, bindings, image and triggers",
 	async (mode) => {

@@ -1,8 +1,9 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
-import { earlyControl } from "./early-control-worker.mjs";
+import { createQualificationControl } from "./early-control-worker.mjs";
 import { x64Refusal } from "./x64-witness.mjs";
 
-const { EarlyControl, ControlService } = earlyControl(
+const { EarlyControl, ControlService } = createQualificationControl(
+	"P2.1z10d-x64-control",
 	DurableObject,
 	WorkerEntrypoint,
 	Date.now,

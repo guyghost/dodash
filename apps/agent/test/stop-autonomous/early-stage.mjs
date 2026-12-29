@@ -32,7 +32,10 @@ const { build } = createRequire(
 	createRequire(import.meta.url).resolve("wrangler"),
 )("esbuild");
 function safe(code, control) {
-	assert.doesNotMatch(code, /X64_REFUSAL|X64_PORT/);
+	assert.doesNotMatch(code, /X64_REFUSAL|X64_PORT|P2\.1z10d-x64-/);
+	assert.ok(
+		code.includes(control ? "P2.1z10-v1-control" : "P2.1z10-v1-qualification"),
+	);
 	assert.match(code, /blockConcurrencyWhile\(/);
 	// Exclude only the exact denial handlers and private engine calls. The sole
 	// remaining fetch is the fixed anonymous port of the operational owner.

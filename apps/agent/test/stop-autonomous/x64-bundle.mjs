@@ -41,13 +41,22 @@ export function validateX64Code(mode, code) {
 		"UNSAFE_TRANSPORT",
 	);
 	assert.match(code, /status: 403/);
+	assert.doesNotMatch(code, /P2\.1z10-v1-(?:qualification|control)/);
+	assert.deepEqual(
+		code.match(/P2\.1z10d-x64-[\w-]+/g) ?? [],
+		owner
+			? ["P2.1z10d-x64-qualification"]
+			: control
+				? ["P2.1z10d-x64-control"]
+				: [],
+	);
 	if (owner || control) {
+		assert.match(code, /INVALID_IDENTITY/);
 		assert.match(code, /blockConcurrencyWhile\(/);
 		assert.match(code, /event: "X64_REFUSAL"/);
 	} else assert.doesNotMatch(code, /X64_REFUSAL|blockConcurrencyWhile/);
 	if (owner) {
 		for (const term of [
-			"P2.1z10-v1-qualification",
 			"SIM-EARLY-20261230-v1",
 			"X64_PORT",
 			"http://engine/early/v1",
@@ -72,7 +81,6 @@ export function validateX64Code(mode, code) {
 			/https?:\/\/|node:|getTcpPort|enableInternet|\bcontainer\.start|SIMULATE/,
 		);
 	if (control) {
-		assert.match(code, /P2\.1z10-v1-control/);
 		assert.match(code, /event\.noRetry\(\)/);
 		assert.equal(code.match(/scheduled\(/g)?.length, 1);
 	} else assert.ok(!/\bscheduled\s*\(/.test(code), "UNEXPECTED_CRON");

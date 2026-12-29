@@ -1,10 +1,11 @@
 // V6-CF: never export the dual-purpose dispatcher in this namespace.
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { earlyContainer } from "./early-container.mjs";
-import { earlyOwner } from "./early-worker.mjs";
+import { createQualificationOwner } from "./early-worker.mjs";
 import { x64Refusal, x64Witness } from "./x64-witness.mjs";
 
-const { AutonomousOwner, EarlyService } = earlyOwner(
+const { AutonomousOwner, EarlyService } = createQualificationOwner(
+	"P2.1z10d-x64-qualification",
 	DurableObject,
 	WorkerEntrypoint,
 	Date.now,

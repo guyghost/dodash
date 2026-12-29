@@ -1,12 +1,10 @@
 import { boundedRelease } from "./control-limit.mjs";
 import { earlyAlarmCommit } from "./early-alarm.mjs";
 
-const singleton = "P2.1z10-v1-control";
 const last = Date.UTC(2027, 0, 2, 22);
 const deny = () => new Response(null, { status: 403 });
 const failed = () => ({ status: "FAILED", alive: false, stop: true });
 const closed = (row) => row?.phase === "STOPPED" || row?.phase === "FAILED";
-const stub = (env) => env.CONTROL.get(env.CONTROL.idFromName(singleton));
 // Even a blocked or unreadable control object must not prevent a direct veto.
 async function emergency(env) {
 	try {
@@ -52,13 +50,20 @@ function confirmed(message, status) {
 
 // Only the isolated workerd fixture substitutes a clock. No runtime switch,
 // command payload, market binding or admission capability exists here.
-export function earlyControl(
+export function earlyControl(...args) {
+	return createQualificationControl("P2.1z10-v1-control", ...args);
+}
+// The entry module fixes one identity for routing and admission. No RPC,
+// binding or persisted row can select a different database.
+export function createQualificationControl(
+	singleton,
 	DO,
 	Worker,
 	now,
 	clockStorage = (storage) => storage,
 	createRefusal = () => () => {},
 ) {
+	const stub = (env) => env.CONTROL.get(env.CONTROL.idFromName(singleton));
 	class ControlService extends Worker {
 		fetch() {
 			return deny();
@@ -105,6 +110,8 @@ export function earlyControl(
 		#refuse;
 		constructor(ctx, env) {
 			super(ctx, env);
+			if (ctx.id.toString() !== env.CONTROL.idFromName(singleton).toString())
+				throw Error("INVALID_IDENTITY");
 			this.#storage = clockStorage(ctx.storage);
 			this.#commit = earlyAlarmCommit(ctx, this.#storage, this.#life.signal);
 			const refuse = createRefusal();
