@@ -1,0 +1,140 @@
+{
+	"protocol": "P2.1z10f",
+	"dateUTC": "2026-12-29",
+	"source": "dce0c27548cd00f13eae8787b43aa10f4b1484d2",
+	"scope": "LOCAL_QUALIFICATION_ONLY",
+	"remoteAttempt": false,
+	"nativeQualification": false,
+	"pilotStarted": false,
+	"closureOnly": {
+		"simulatedStepsPerPair": 288,
+		"ownerOffsetsMs": [0, -1, 1, -10, 10],
+		"lostReceipt": {
+			"owner": "STOPPED",
+			"control": "FAILED"
+		},
+		"pythonCheck": "stopped",
+		"combinations": 36,
+		"accepted": 5,
+		"crossedRejected": 30,
+		"lostRejected": 1,
+		"economicReplay": false
+	},
+	"stopReady": {
+		"finalAckMs": 100,
+		"originalDeadlineMs": 60000,
+		"acceptedStopMs": [100, 59999],
+		"refusedStopMs": [99, 60000]
+	},
+	"acceleratedWorkerdControl": {
+		"owner": "STUB",
+		"confirmations": 288,
+		"stops": 1,
+		"residualAlarms": 0
+	},
+	"checks": {
+		"modelsPassed": 1930,
+		"focusedPassed": 376,
+		"focusedSkipped": 1,
+		"focusedFiles": 27,
+		"namedSubsets": {
+			"V6-CF1": 15,
+			"V6-D1": 3,
+			"V6-E1": 64,
+			"V6-E2": 4,
+			"V6-F1": 72,
+			"V6-F2": 1,
+			"V6-R1": 55,
+			"V6-R2": 3
+		},
+		"pythonPassed": 17,
+		"typecheckTasksPassed": 20,
+		"existingCssWarnings": 2,
+		"root": {
+			"tasksPassed": 20,
+			"tasksCached": 11,
+			"vitestPassed": 5253,
+			"vitestSkipped": 30,
+			"agentPassed": 2705,
+			"backtestPassed": 319
+		}
+	},
+	"localBuild": {
+		"copiesPerProfile": 2,
+		"testReference": true,
+		"image": "sha256:a2a156bb77548a31d6c016cca581602c14330a61deaf6a22718cc59d726ae10f",
+		"contextHash": "8bb3cd0a746059730f4387624d6d2a71967663a890ea7d954643d29b973bfc4f",
+		"probeAt": 1798510680000,
+		"profiles": {
+			"x64-rest": {
+				"codeHash": "325f9c0c2e4017716bf4c5329491b4da2aef46f28543064b941623972789d057",
+				"mapHash": null,
+				"configHash": "e75b9b2b8ba6a24bb02b6055d4a05d4df8fa99558a1a01e822795eebc0170227",
+				"bytes": 742
+			},
+			"x64-control-rest": {
+				"codeHash": "f46fe68fff7160813027ba0eb96305efe4dafbdfbb09b8e99bf0d1ed66da60b6",
+				"mapHash": null,
+				"configHash": "85afc47f641fd160cafcd049ce517169daef25e05489661656eb6897504f896f",
+				"bytes": 600
+			},
+			"x64": {
+				"codeHash": "cb878932aa3d45448e60b9b482a98f813842ccf1ecd77a81bcf44a4074360f97",
+				"mapHash": "25560d560ca5dc877f8e3d567be5990f2b65e77bdb7a16bcdf6a13778233789c",
+				"configHash": "7265013416879c9108c5ef9f202b913444aa9548b71ab78810c35c4420cf55b9",
+				"bytes": 998416
+			},
+			"x64-control": {
+				"codeHash": "757f9518e445165086ca5b071e0a4e72c774230938200ac3c78b20efacb67b53",
+				"mapHash": "2ef03f450dba0982c2460535aaaecb78d00833005919e5cad6692047cd791ae2",
+				"configHash": "3263b0242a084bb088effcc17e4fc7b9399b7f242d58f47e3992fd1286dabc76",
+				"bytes": 22569
+			},
+			"early": {
+				"codeHash": "a9497827940985a521060e7e7a1131074c7ea558e9997d9b9ce63c709a89a7cb",
+				"mapHash": null,
+				"configHash": "2f3c5774ab0ec6eabe72c0b57197b2d3922fb823561e33ff4bd13810a8d4b4e8",
+				"bytes": 1045677
+			},
+			"early-control": {
+				"codeHash": "3f2eb234446e8ccb9b29d70489769945b65b0bbf7ee378624104af75c6344456",
+				"mapHash": "b69a4546f4240d147d55b8560221991c03c2eea40dd1a64559e49b7248de4a80",
+				"configHash": "c8f61db47b39e2ae30161ad0cb380483c8d887984018aa6d2ba2fec239bb8c23",
+				"bytes": 40671
+			}
+		}
+	},
+	"realAlarmsWorkerdPair": {
+		"status": "STOPPED",
+		"phase": "STOPPED",
+		"steps": 288,
+		"ms": 293095,
+		"prepared": 288,
+		"acknowledged": 288,
+		"retained": true,
+		"alarms": 0,
+		"starts": 1,
+		"requests": 0,
+		"stopped": true,
+		"marketCalls": 0,
+		"economicStep": "STUB",
+		"realWorkerdAlarms": true,
+		"economicReplay": false,
+		"privateCopies": 4,
+		"terminalChecksPassed": 4,
+		"localTimes": {
+			"owner": {
+				"startedFromProbeMs": 15177,
+				"durationMs": 290045,
+				"afterLastPulseMs": 1009
+			},
+			"controller": {
+				"startedFromProbeMs": 15171,
+				"durationMs": 290063,
+				"afterLastPulseMs": 1010
+			}
+		},
+		"fullJournalCheck": "INVALID_JOURNAL",
+		"injectedSkewMs": -10
+	}
+}

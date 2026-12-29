@@ -36,7 +36,7 @@ python3 -B apps/agent/test/stop-autonomous/x64-check-test.py
 
 ## Comparaisons entre horloges encore présentes
 
-Ces chemins sont **inchangés**. Une réussite locale du protocole technique ne les valide pas.
+Ces chemins sont **inchangés sur `8eaade9`**. Une réussite locale du protocole technique ne les valide pas. La [correction ultérieure de l’audit de clôture](paper-stop-autonomous-closure-2026-12-29.md) ne modifie pas le canal signé.
 
 - Le [pilote signé](../../apps/agent/test/stop-autonomous/early-pilot.mjs) compare l’heure reçue du superviseur à son dernier `stamp`, à son heure de réception et à celle de sa réponse. L’identifiant et l’heure du message sont conservés dans `early_pulse`.
 - Dans l’autre sens, le [superviseur](../../apps/agent/test/stop-autonomous/early-supervisor.mjs) situe l’alerte du pilote entre son envoi et sa réception, puis la réponse du pilote entre sa propre confirmation d’alerte et la réception finale. La [veille](../../apps/agent/test/stop-autonomous/watch.mjs) situe l’accusé d’alerte du superviseur entre deux lectures locales du pilote. L’aller-retour indépendant d’alerte doit être préservé ; la simple confirmation technique n’en tient pas lieu.
