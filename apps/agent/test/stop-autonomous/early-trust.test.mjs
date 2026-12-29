@@ -9,7 +9,7 @@ import { roles } from "./early-admission-codec.mjs";
 import { canonicalEarly } from "./early-admission-fixture.mjs";
 import { earlyAuthoritySigners } from "./early-authority-fixture.mjs";
 import { buildEarlyStage } from "./early-stage.mjs";
-import { verifyEarlyTrust } from "./early-trust.mjs";
+import { readVerifiedEarlyTrust, verifyEarlyTrust } from "./early-trust.mjs";
 
 const inventory = [...roles, "AUDITOR", "OBSERVER"];
 const bytes = (text) => new TextEncoder().encode(text);
@@ -30,6 +30,45 @@ async function directory() {
 	onTestFinished(() => rm(dir, { recursive: true, force: true }));
 	return dir;
 }
+
+it("I1: verification snapshots bytes before awaiting and freezes the matched inventory", async () => {
+	const raw = Buffer.from(json);
+	const verified = readVerifiedEarlyTrust(raw, reference);
+	raw.fill(0);
+	const result = await verified;
+	expect(result).toEqual(pins);
+	for (const field of [result, result.keys, ...Object.values(result.keys)])
+		expect(Object.isFrozen(field)).toBe(true);
+});
+
+it("I1: staging and H2 share strict decoding and closed reference failures", async () => {
+	for (const bad of [
+		json,
+		pins,
+		bytes(json.padEnd(8193)),
+		bytes(json.replace('"owner":', '"owner":"foreign","owner":')),
+		bytes(`\ufeff${json}`),
+	]) {
+		await expect(readVerifiedEarlyTrust(bad, reference)).rejects.toThrow(
+			/^BLOCKED$/,
+		);
+		expect(await verifyEarlyTrust(bad, reference)).toEqual(blocked);
+	}
+	await expect(readVerifiedEarlyTrust(undefined, reference)).rejects.toThrow(
+		/^MISSING_TRUST$/,
+	);
+	await expect(readVerifiedEarlyTrust(bytes(json))).rejects.toThrow(
+		/^MISSING_REFERENCE$/,
+	);
+	await expect(readVerifiedEarlyTrust(bytes(json), "invalid")).rejects.toThrow(
+		/^BLOCKED$/,
+	);
+	const other = structuredClone(pins);
+	other.keys.STOP.issuer = "changed";
+	await expect(
+		readVerifiedEarlyTrust(bytes(JSON.stringify(other)), reference),
+	).rejects.toThrow(/^MISMATCH$/);
+});
 
 it("H2: inert public template covers exactly the twelve shared roles", async () => {
 	const raw = await readFile(

@@ -12,7 +12,7 @@ const report = (status, fingerprint = null) => ({
 	authorization: "NOT_AUTHORIZED",
 });
 
-export async function verifyEarlyTrust(bytes, reference) {
+async function compareInventory(bytes, reference) {
 	try {
 		check(
 			bytes instanceof Uint8Array &&
@@ -23,21 +23,32 @@ export async function verifyEarlyTrust(bytes, reference) {
 		const text = new TextDecoder("utf-8", {
 			fatal: true,
 			ignoreBOM: true,
-		}).decode(bytes);
+		}).decode(new Uint8Array(bytes));
 		const pins = validateEarlyTrust(JSON.parse(text));
 		// All allowed names and values are whitespace-free ASCII. Retain input
 		// member order here: a duplicate lost by JSON.parse cannot round-trip.
 		check(JSON.stringify(pins) === text.replace(/[ \t\r\n]/g, ""));
 		const fingerprint = await sha(canonical(pins));
 		if (reference === undefined)
-			return report("MISSING_REFERENCE", fingerprint);
-		return report(
-			reference === fingerprint ? "MATCH" : "MISMATCH",
-			fingerprint,
-		);
+			return { result: report("MISSING_REFERENCE", fingerprint) };
+		if (reference !== fingerprint)
+			return { result: report("MISMATCH", fingerprint) };
+		return { result: report("MATCH", fingerprint), pins };
 	} catch {
-		return report("BLOCKED");
+		return { result: report("BLOCKED") };
 	}
+}
+
+export async function verifyEarlyTrust(bytes, reference) {
+	return (await compareInventory(bytes, reference)).result;
+}
+
+// Only the checked snapshot can cross into staging; no second decode or file read.
+export async function readVerifiedEarlyTrust(bytes, reference) {
+	if (bytes === undefined || bytes === null) throw Error("MISSING_TRUST");
+	const { result, pins } = await compareInventory(bytes, reference);
+	if (result.status !== "MATCH") throw Error(result.status);
+	return pins;
 }
 
 async function run(args) {

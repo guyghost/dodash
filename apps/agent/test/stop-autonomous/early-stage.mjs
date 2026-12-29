@@ -11,9 +11,10 @@ import {
 } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { digest } from "../../scripts/paper-stop-autonomous-proof.mjs";
-import { validateEarlyTrust } from "./early-authority.mjs";
 import { earlyBundle } from "./early-bundle.mjs";
+import { readVerifiedEarlyTrust } from "./early-trust.mjs";
 import { createEarlyImage } from "./image.mjs";
 import { autonomousImageContextHash } from "./linux.mjs";
 import {
@@ -237,9 +238,12 @@ async function stage(parent, mode, probeAt, schedule, reference, trust) {
 					ssh: { enabled: false },
 				},
 	);
-	assert.deepEqual(
-		worker,
-		expected(control, probeAt, schedule, mainModule, trust),
+	assert.ok(
+		isDeepStrictEqual(
+			worker,
+			expected(control, probeAt, schedule, mainModule, trust),
+		),
+		"INVALID_PROFILE",
 	);
 	safe(code, control);
 	return verifyCompiledArtifacts(cwd, mode, bundle, {
@@ -290,7 +294,8 @@ export async function buildEarlyStage(
 	parent,
 	probeAt,
 	pinned = undefined,
-	publicPins = null,
+	inventoryBytes,
+	trustReference,
 ) {
 	if (
 		!Number.isSafeInteger(probeAt) ||
@@ -300,8 +305,15 @@ export async function buildEarlyStage(
 	)
 		throw Error("INVALID_PROBE_TIME");
 	const reference = autonomousImageReference(image, pinned);
-	const trust = publicPins === null ? null : validateEarlyTrust(publicPins);
-	if (pinned !== undefined && !trust) throw Error("MISSING_TRUST");
+	if (
+		pinned === undefined &&
+		(inventoryBytes != null || trustReference !== undefined)
+	)
+		throw Error("BLOCKED");
+	const trust =
+		pinned === undefined
+			? null
+			: await readVerifiedEarlyTrust(inventoryBytes, trustReference);
 	const date = new Date(probeAt),
 		schedule = `${date.getUTCMinutes()} ${date.getUTCHours()} ${date.getUTCDate()} ${date.getUTCMonth() + 1} *`;
 	await mkdir(parent, { mode: 0o700 });
@@ -330,6 +342,29 @@ export async function buildEarlyStage(
 	}
 	const { owner, control } = await pair(join(parent, "a"));
 	assert.deepEqual(await pair(join(parent, "b")), { owner, control });
+	// The second compiler invocation must not be able to replace the first
+	// pair's bindings after its check. Re-read products, never the inventory.
+	if (trust) {
+		for (const build of ["a", "b"]) {
+			for (const mode of ["early", "early-control"]) {
+				const path = join(
+					parent,
+					build,
+					mode,
+					".cloudflare/output/v1/workers/default/worker.config.json",
+				);
+				const actual = JSON.parse(await readFile(path, "utf8"));
+				const profile = expected(
+					mode === "early-control",
+					probeAt,
+					schedule,
+					`${mode}.js`,
+					trust,
+				);
+				if (!isDeepStrictEqual(actual, profile)) throw Error("MISMATCH");
+			}
+		}
+	}
 	return {
 		image,
 		contextHash,

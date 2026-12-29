@@ -1,9 +1,12 @@
 import { execFile } from "node:child_process";
+import { hash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ownerProfile from "./early/cloudflare.config.ts";
+import { canonicalEarly } from "./early-admission-fixture.mjs";
 import { earlyAuthoritySigners } from "./early-authority-fixture.mjs";
 import controlProfile from "./early-control/cloudflare.config.ts";
 import { buildEarlyStage, earlyControlBundle } from "./early-stage.mjs";
@@ -20,6 +23,14 @@ const image =
 	"sha256:a2a156bb77548a31d6c016cca581602c14330a61deaf6a22718cc59d726ae10f";
 const reference = (account) =>
 	`registry.cloudflare.com/${account.repeat(32)}/dodash-paper-autonomous@${image}`;
+async function inventory() {
+	const { pins } = await earlyAuthoritySigners();
+	return {
+		pins,
+		bytes: Buffer.from(JSON.stringify(pins)),
+		fingerprint: hash("sha256", canonicalEarly(pins), "hex"),
+	};
+}
 let root;
 beforeEach(async () => {
 	root = await mkdtemp(join(tmpdir(), "early-stage-"));
@@ -122,16 +133,113 @@ it("V2: reject unpinned references, imprecise clock, and a slot without a full 3
 	).rejects.toThrow("BLOCKED");
 	expect(execFile).not.toHaveBeenCalled();
 });
+it("I1: pinned staging refuses missing or ambiguous inventory, old objects and reference drift before mkdir", async () => {
+	const { pins, bytes, fingerprint } = await inventory();
+	const out = join(root, "absent");
+	const swapped = structuredClone(pins);
+	[swapped.keys.AUDITOR, swapped.keys.OBSERVER] = [
+		swapped.keys.OBSERVER,
+		swapped.keys.AUDITOR,
+	];
+	const duplicate = Buffer.from(
+		JSON.stringify(pins).replace('"owner":', '"owner":"other","owner":'),
+	);
+	vi.stubEnv("PAPER_AUTONOMOUS_TRUST", JSON.stringify(pins));
+	for (const [input, ref, code] of [
+		[undefined, fingerprint, "MISSING_TRUST"],
+		[bytes, undefined, "MISSING_REFERENCE"],
+		[bytes, "invalid", "BLOCKED"],
+		[pins, undefined, "BLOCKED"],
+		[pins, fingerprint, "BLOCKED"],
+		[duplicate, fingerprint, "BLOCKED"],
+		[Buffer.from(JSON.stringify(swapped)), fingerprint, "MISMATCH"],
+	]) {
+		await expect(
+			buildEarlyStage(out, probe, reference("a"), input, ref),
+		).rejects.toEqual(Error(code));
+		expect(existsSync(out)).toBe(false);
+	}
+	await expect(
+		buildEarlyStage(out, probe, undefined, bytes, fingerprint),
+	).rejects.toThrow(/^BLOCKED$/);
+	expect(existsSync(out)).toBe(false);
+	expect(execFile).not.toHaveBeenCalled();
+});
+
+it("I1: both owners use one verified snapshot despite caller mutation; neither control receives identities", async () => {
+	const { pins, bytes, fingerprint } = await inventory();
+	offline(undefined, pins);
+	const out = join(root, "stage");
+	const pending = buildEarlyStage(
+		out,
+		probe,
+		reference("a"),
+		bytes,
+		fingerprint,
+	);
+	bytes.fill(0);
+	await pending;
+	for (const build of ["a", "b"]) {
+		for (const mode of ["early", "early-control"]) {
+			const config = await readFile(
+				join(
+					out,
+					build,
+					mode,
+					".cloudflare/output/v1/workers/default/worker.config.json",
+				),
+				"utf8",
+			);
+			const { env } = JSON.parse(config);
+			if (mode === "early") expect(env.TRUST.value).toEqual(pins);
+			else {
+				expect(env).not.toHaveProperty("TRUST");
+				for (const { issuer, key } of Object.values(pins.keys)) {
+					expect(config).not.toContain(issuer);
+					expect(config).not.toContain(key);
+				}
+			}
+		}
+	}
+}, 30000);
+
+it.each(["early", "early-control"])(
+	"I1: rejects replacement of the first %s inventory binding during the second build",
+	async (mode) => {
+		const { pins, bytes, fingerprint } = await inventory();
+		const out = join(root, "stage");
+		offline(async ({ cwd }) => {
+			if (!cwd.endsWith("/b/early-control")) return;
+			const path = join(
+				out,
+				"a",
+				mode,
+				".cloudflare/output/v1/workers/default/worker.config.json",
+			);
+			const worker = JSON.parse(await readFile(path, "utf8"));
+			if (mode === "early") worker.env.TRUST.value.keys.STOP.issuer = "changed";
+			else worker.env.TRUST = { type: "json", value: pins };
+			await writeFile(path, JSON.stringify(worker));
+		}, pins);
+		await expect(
+			buildEarlyStage(out, probe, reference("a"), bytes, fingerprint),
+		).rejects.toThrow(/^MISMATCH$/);
+		expect(execFile).toHaveBeenCalledTimes(4);
+	},
+	30000,
+);
+
 it.each([undefined, "a"])(
 	"V3: two reproducible private builds, isolated environment and immutable image (%s)",
 	async (account) => {
-		const trust = account ? (await earlyAuthoritySigners()).pins : null;
-		offline(undefined, trust);
+		const { pins, bytes, fingerprint } = account ? await inventory() : {};
+		offline(undefined, pins);
 		const result = await buildEarlyStage(
 			join(root, "stage"),
 			probe,
 			account && reference(account),
-			trust,
+			bytes,
+			fingerprint,
 		);
 		expect(result).toMatchObject({
 			probeAt: probe,
@@ -174,7 +282,7 @@ it("V3: even an unbound differently named container in control output is rejecte
 it.each(["egress", "size", "fixture", "watch", "trust", "x64-d", "x64-g"])(
 	"V5: reject owner %s substitution before compiling control",
 	async (kind) => {
-		const pins = (await earlyAuthoritySigners()).pins;
+		const { pins, bytes, fingerprint } = await inventory();
 		offline(undefined, pins, async ({ folder, worker, mainModule, code }) => {
 			if (kind === "watch") worker.env.WATCH.exportName = "EarlyService";
 			if (kind === "trust") worker.env.TRUST.value = null;
@@ -187,7 +295,13 @@ it.each(["egress", "size", "fixture", "watch", "trust", "x64-d", "x64-g"])(
 			await writeFile(join(folder, mainModule), code);
 		});
 		await expect(
-			buildEarlyStage(join(root, "stage"), probe, reference("a"), pins),
+			buildEarlyStage(
+				join(root, "stage"),
+				probe,
+				reference("a"),
+				bytes,
+				fingerprint,
+			),
 		).rejects.toMatchObject({ code: "ERR_ASSERTION" });
 		expect(execFile).toHaveBeenCalledOnce();
 	},
