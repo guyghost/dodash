@@ -1,0 +1,109 @@
+{
+	"protocol": "P2.1z10b-v1",
+	"dateUtc": "2026-12-29",
+	"environment": "CLOUDFLARE_SYNTHETIC",
+	"verdict": "FAILED",
+	"authorization": "NOT_AUTHORIZED",
+	"qualifiedAt": null,
+	"marketSlot": null,
+	"marketCalls": 0,
+	"realOrders": 0,
+	"sourceCommit": "2c248091ad371fcf5dfdc1a64f35fc94440802a1",
+	"image": "sha256:a2a156bb77548a31d6c016cca581602c14330a61deaf6a22718cc59d726ae10f",
+	"contextHash": "8bb3cd0a746059730f4387624d6d2a71967663a890ea7d954643d29b973bfc4f",
+	"requestedProfile": "standard-4",
+	"modules": {
+		"x64-rest": {
+			"bytes": 742,
+			"codeHash": "325f9c0c2e4017716bf4c5329491b4da2aef46f28543064b941623972789d057",
+			"mapHash": null
+		},
+		"x64-control-rest": {
+			"bytes": 600,
+			"codeHash": "f46fe68fff7160813027ba0eb96305efe4dafbdfbb09b8e99bf0d1ed66da60b6",
+			"mapHash": null
+		},
+		"x64": {
+			"bytes": 984766,
+			"codeHash": "51504dea2c5bb5851b8880cac309e2b2641cbe46b5a10ac9dd41ff680fa55b54",
+			"mapHash": "242b087572cda071bd7ce8c56b4491767af74290db3dea0323a470a19e3125eb"
+		},
+		"x64-control": {
+			"bytes": 10144,
+			"codeHash": "ac1b3b3f7d85f716610a32d3b11cc32e50c386a6092b1559575490119f312daf",
+			"mapHash": "422b5e7cb112ad80bad30d9389d1773acf528d1ed064a13e5407ddd2dca7364a"
+		}
+	},
+	"trial": {
+		"verifiedUtc": "2026-12-29T01:54:56.805Z",
+		"probeUtc": "2026-12-29T02:18:00.000Z",
+		"leadMs": 1383195,
+		"preflightUtc": "2026-12-29T02:15:03.120Z",
+		"streamsReadyUtc": "2026-12-29T02:17:00.011Z",
+		"scheduledEvents": 1,
+		"cron": "18 2 29 12 *",
+		"controlEvent": "FAILED",
+		"ownerPulseAndAlarmTraceUtc": "2026-12-29T02:18:53.201Z",
+		"pulseWallMs": 45,
+		"alarmWallMs": 33,
+		"instanceSamplesBeforeStandby": 6,
+		"instancesObserved": 0,
+		"portWitnesses": 0,
+		"measuredEngineRequests": null,
+		"terminalObservedUtc": "2026-12-29T02:19:23.294Z"
+	},
+	"audit": {
+		"verdict": "INVALID_JOURNAL",
+		"emptyExportsByName": 2,
+		"owner": {
+			"phase": "FAILED",
+			"startedUtc": "2026-12-29T02:18:53.125Z",
+			"stampUtc": "2026-12-29T02:18:53.165Z",
+			"due": 0,
+			"alarm": null,
+			"versionMatches": true,
+			"identicalExportsById": 2,
+			"bytes": 28672,
+			"sha256": "750ea2f2cd8143ec315d7a3b0b15dd953137b2a57aa0107e424dcc152abd58cd",
+			"probeAndImageMatch": true,
+			"steps": 0,
+			"pulseStored": true,
+			"economicJournalPresent": false,
+			"virtualAlarms": 0,
+			"slices": 0,
+			"vetoRows": 0
+		},
+		"control": {
+			"phase": "FAILED",
+			"startedUtc": "2026-12-29T02:18:52.878Z",
+			"stampUtc": "2026-12-29T02:18:53.237Z",
+			"due": 0,
+			"alarm": null,
+			"versionMatches": true,
+			"identicalExportsById": 2,
+			"bytes": 16384,
+			"sha256": "31560ee5d697d314d7253c05fef1d8ccab6e0bd196525703a01d51dd5e797685",
+			"elapsedMs": 359
+		}
+	},
+	"standby": {
+		"controlVersion": 2,
+		"ownerVersion": 2,
+		"controlDeployCompletedUtc": "2026-12-29T02:20:15.296Z",
+		"ownerDeployCompletedUtc": "2026-12-29T02:20:46.448Z",
+		"verifiedUtc": "2026-12-29T02:21:04.483Z",
+		"recheckedUtc": "2026-12-29T02:22:38.688Z",
+		"active": 0,
+		"starting": 0,
+		"targetsReported": 0,
+		"independentCronListAvailable": false,
+		"retainedNamespaces": 2,
+		"historicalVersion": 7,
+		"historicalUnchanged": true,
+		"inventory": {
+			"workers": [43, 45],
+			"applications": [5, 6],
+			"namespaces": [19, 21]
+		}
+	}
+}

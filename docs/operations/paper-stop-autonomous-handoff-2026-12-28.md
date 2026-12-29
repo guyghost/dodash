@@ -2,6 +2,8 @@
 
 **Le pilote n’est pas lancé.** Les deux simulations signées ont terminé la journée. Il manque la répétition Linux x64 native et les identités de confiance opérationnelles. Aucun créneau, aucune ressource distante créée, aucun appel au marché, aucun ordre, aucun retrait. La dernière observation de `dormant.js` v7 remonte au [contrôle du 28 décembre à 23:06 UTC](paper-stop-autonomous-early-2026-12-28.md), pas à ces essais. Voir les [mesures hors ligne](evidence-paper-stop-autonomous-handoff-2026-12-28.json), le [modèle amendé](../../models/paper-stop-autonomous-early.md) et la [revue](../../models/paper-stop-autonomous-early.review.md).
 
+**Suite du 29 décembre.** La [répétition x64 isolée sur Cloudflare](paper-stop-autonomous-x64-2026-12-29.md) s’est arrêtée avant le premier cycle. Les chiffres ci-dessous concernent uniquement les simulations locales du 28 décembre.
+
 ## Résultats et limites
 
 | Journée fictive signée | Node seul | Deux Workers locaux sous workerd |
