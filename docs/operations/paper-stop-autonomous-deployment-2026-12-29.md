@@ -2,6 +2,8 @@
 
 **Déploiement d’exploitation bloqué avant compilation. Aucun service modifié, aucune suppression.** Contrôle en lecture seule du compte Cloudflare entre 11:23 et 11:26 UTC avec `cf` 1.1.0. Les contrôles locaux [de clôture](paper-stop-autonomous-closure-2026-12-29.md) ne qualifient pas le moteur natif. Aucun accès aux valeurs des secrets, aux marchés ni aux bases des sessions.
 
+**Mise à jour à 14:04 UTC.** La [qualification native V6](paper-stop-autonomous-x64-receipts-2026-12-29.md) est désormais acquise pour le banc synthétique, revenu en veille v6. Ce résultat lève le point V6 ci-dessous, pas `MISSING_TRUST`, V7, l’admission ou les conditions de retrait.
+
 ## État observé
 
 - 14 Workers `dodash-paper-*`, trois applications de calcul paper sur six et 21 namespaces sur le compte. Dernier déploiement exclusif pour chacun des six Workers examinés. Les listes d’instances des trois applications paper ne présentent aucun calcul actif ou en démarrage. Ceci ne mesure pas l’activité des sessions `TradingAgent`.

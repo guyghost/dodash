@@ -1,0 +1,192 @@
+{
+	"protocol": "P2.1z10g",
+	"dateUtc": "2026-12-29",
+	"environment": "CLOUDFLARE_SYNTHETIC",
+	"verdict": "MATCH",
+	"authorization": "NOT_AUTHORIZED",
+	"marketSlot": null,
+	"marketCalls": 0,
+	"realOrders": 0,
+	"sourceCommit": "0d1659428d24ab197652d20b4704aae33e275e45",
+	"image": "sha256:a2a156bb77548a31d6c016cca581602c14330a61deaf6a22718cc59d726ae10f",
+	"manifestVerifiedUtc": "2026-12-29T12:53:19.475Z",
+	"contextHash": "8bb3cd0a746059730f4387624d6d2a71967663a890ea7d954643d29b973bfc4f",
+	"modules": {
+		"x64-rest": {
+			"codeHash": "325f9c0c2e4017716bf4c5329491b4da2aef46f28543064b941623972789d057",
+			"mapHash": null,
+			"configHash": "d756189954045293476f8d175f0423d0311fa568e88d7fb602f66b4a7cedcd7f",
+			"bytes": 742
+		},
+		"x64-control-rest": {
+			"codeHash": "f46fe68fff7160813027ba0eb96305efe4dafbdfbb09b8e99bf0d1ed66da60b6",
+			"mapHash": null,
+			"configHash": "85afc47f641fd160cafcd049ce517169daef25e05489661656eb6897504f896f",
+			"bytes": 600
+		},
+		"x64": {
+			"codeHash": "5dbcc9d92faae9ddd190f0579f5c7d2e2341805d3b41525f38965495944c208d",
+			"mapHash": "b47866128fce1f9ecfb19829ed5685dfea51f65cb0a6b64c2c1d4c2908e7ed63",
+			"configHash": "bac6b67d016a2caeb20e9a38999f0bf18a8844ecb7a45c79f8e7ce61df763953",
+			"bytes": 998416
+		},
+		"x64-control": {
+			"codeHash": "865435fb66849bd30b0f57fdd62e05409c3eab3b7bb22b6c8653b613496d5148",
+			"mapHash": "28595cb66d8b870d96668e9869f325811ecc80e762cb550ccd6fa57deb9e38c6",
+			"configHash": "b2825153eeaacb817a3f6f5c04b1d10e8bf6582eaaa636da69fbf08d9ccc96e5",
+			"bytes": 22569
+		}
+	},
+	"trial": {
+		"ownerVersion": 5,
+		"controlVersion": 5,
+		"ownerDeployCompletedUtc": "2026-12-29T12:54:59.643Z",
+		"controlDeployCompletedUtc": "2026-12-29T12:55:41.607Z",
+		"verifiedUtc": "2026-12-29T12:56:09.088Z",
+		"leadMs": 2930912,
+		"preflightUtc": "2026-12-29T13:41:15.210Z",
+		"streamsReadyUtc": "2026-12-29T13:43:00.018Z",
+		"probeUtc": "2026-12-29T13:45:00.000Z",
+		"cron": "45 13 29 12 *",
+		"scheduledEvents": 1,
+		"ownerRpc": {
+			"qualify": 1,
+			"pulse": 1768,
+			"observe": 885,
+			"stop": 1
+		},
+		"alarms": {
+			"owner": 288,
+			"control": 884
+		},
+		"traces": {
+			"owner": 5601,
+			"control": 887
+		},
+		"port": [
+			{
+				"stopped": true,
+				"event": "X64_PORT",
+				"starts": 1,
+				"requests": 4,
+				"replies": 4
+			},
+			{
+				"stopped": true,
+				"event": "X64_PORT",
+				"starts": 2,
+				"requests": 1750,
+				"replies": 1750
+			},
+			{
+				"stopped": true,
+				"event": "X64_PORT",
+				"starts": 3,
+				"requests": 1750,
+				"replies": 1750
+			}
+		],
+		"controlStatus": "STOPPED",
+		"lastListedNewInstances": [
+			{
+				"startedUtc": "2026-12-29T14:00:58.836Z",
+				"updatedUtc": "2026-12-29T14:00:59.905Z",
+				"state": "failed",
+				"exitCode": 137
+			}
+		],
+		"liveTraceCounts": {
+			"x64": 970,
+			"x64-control": 887
+		},
+		"terminalObservedUtc": "2026-12-29T14:01:44.015Z"
+	},
+	"audit": {
+		"verdict": "MATCH",
+		"owner": {
+			"phase": "STOPPED",
+			"startedUtc": "2026-12-29T13:45:09.554Z",
+			"stampUtc": "2026-12-29T14:00:58.449Z",
+			"finishedUtc": "2026-12-29T14:00:59.952Z",
+			"refusals": [],
+			"due": 0,
+			"alarm": null,
+			"versionMatches": true,
+			"identicalExportsById": 2,
+			"bytes": 58818560,
+			"sha256": "96652461efad20131ea30e2c5bdca1f3926114a00bcbee37ab8922d12a0c30fc",
+			"listed": true
+		},
+		"control": {
+			"phase": "STOPPED",
+			"startedUtc": "2026-12-29T13:45:09.307Z",
+			"stampUtc": "2026-12-29T14:00:58.830Z",
+			"finishedUtc": "2026-12-29T14:01:00.082Z",
+			"refusals": [],
+			"due": 0,
+			"alarm": null,
+			"versionMatches": true,
+			"identicalExportsById": 2,
+			"bytes": 16384,
+			"sha256": "fd154b69684b6fc116b516fe77cbbe4374e76b545b4308ae7b667a3700e7eff1",
+			"listed": true
+		},
+		"steps": 288,
+		"chain": {
+			"rows": 2797,
+			"events": {
+				"SIMULATE": 1,
+				"WATCH": 479,
+				"RESERVE": 288,
+				"RESULT": 1152,
+				"GRID_VERIFIED": 288,
+				"CANDIDATE": 288,
+				"PUBLISH": 288,
+				"RECOVER": 1,
+				"RESERVE_L2": 4,
+				"BOOK": 6,
+				"FINISH": 1,
+				"RECONCILED": 1
+			},
+			"lastEvent": "RECONCILED",
+			"status": "ended",
+			"code": "COMPLETE",
+			"revision": 288,
+			"owner": false,
+			"inFlight": 0,
+			"summary": {
+				"candles": 1152,
+				"rows": 3100,
+				"books": 6,
+				"shared": 0,
+				"sales": 6,
+				"decisions": 1152,
+				"publications": 288,
+				"rejected": 0
+			},
+			"acknowledgements": 2796,
+			"virtualAlarms": 0,
+			"slice": [["COMPLETE", 0]],
+			"veto": []
+		}
+	},
+	"standby": {
+		"ownerVersion": 6,
+		"controlVersion": 6,
+		"controlDeployCompletedUtc": "2026-12-29T14:01:58.111Z",
+		"ownerDeployCompletedUtc": "2026-12-29T14:02:36.633Z",
+		"verifiedUtc": "2026-12-29T14:02:53.988Z",
+		"recheckedUtc": "2026-12-29T14:03:38.922Z",
+		"active": 0,
+		"starting": 0,
+		"previousObjectsIdentical": 4,
+		"independentCronListAvailable": false,
+		"historicalVersion": 7,
+		"historicalUnchanged": true,
+		"inventory": {
+			"workers": 45,
+			"applications": 6,
+			"namespaces": 21
+		}
+	}
+}

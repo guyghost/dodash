@@ -81,3 +81,5 @@ Sur accord humain distinct, [V6-D1/D2](paper-stop-autonomous-early.md) remplace,
 ## Amendement proposé 2026-12-29 — P2.1z10g, banc privé en veille v4
 
 Sur accord humain spécifique, [V6-G1/G2](paper-stop-autonomous-early.md) limite l’exception de qualification à une nouvelle paire d’objets dans les deux namespaces existants, avec comparaison des quatre bases historiques avant et après. Même image déjà publiée, mêmes exigences de contrôle et de retour au repos que V6-D, aucune nouvelle tentative automatique. La [publication du pilote](../docs/operations/paper-stop-autonomous-deployment-2026-12-29.md) reste distincte et bloquée sans les émetteurs authentifiés et les qualifications requises. Le banc n’autorise pas le retrait d’une ressource.
+
+**Décision et résultat du 29 décembre.** Tentative privée spécifiquement autorisée puis close : [qualification V6-G2 réussie et deux replis v6 vérifiés](../docs/operations/paper-stop-autonomous-x64-receipts-2026-12-29.md). Les autorisations d’exploitation restent distinctes.
