@@ -77,3 +77,7 @@ Sous réserve de validation humaine, la [répétition V6-CF](paper-stop-autonomo
 ## Amendement proposé 2026-12-29 — P2.1z10d, réutilisation du banc inerte
 
 Sur accord humain distinct, [V6-D1/D2](paper-stop-autonomous-early.md) remplace, pour cette seule tentative synthétique, la création du banc par la vérification des deux Workers v2 et de leur application existante. Deux objets neufs à usage unique, sans modification des objets antérieurs. Réutiliser le manifeste déjà publié, sans nouvel envoi. Un Cron temporaire sur le seul contrôle, repli obligatoire et vérification des deux versions inertes, de l’image, des namespaces et des bases conservées. Pas de nouvelle ressource externe au banc, de promotion, de modification des autres services ou de suppression. Les autres exigences de V6-CF et de la publication d’exploitation sont inchangées.
+
+## Amendement proposé 2026-12-29 — P2.1z10g, banc privé en veille v4
+
+Sur accord humain spécifique, [V6-G1/G2](paper-stop-autonomous-early.md) limite l’exception de qualification à une nouvelle paire d’objets dans les deux namespaces existants, avec comparaison des quatre bases historiques avant et après. Même image déjà publiée, mêmes exigences de contrôle et de retour au repos que V6-D, aucune nouvelle tentative automatique. La [publication du pilote](../docs/operations/paper-stop-autonomous-deployment-2026-12-29.md) reste distincte et bloquée sans les émetteurs authentifiés et les qualifications requises. Le banc n’autorise pas le retrait d’une ressource.

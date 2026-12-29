@@ -36,3 +36,7 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation 
 ## Revue de l’amendement proposé du 2026-12-29 — P2.1z10d
 
 Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine. La [revue de V6-D](paper-stop-autonomous-early.review.md) limite l’exception aux deux Workers privés du banc v2 et à deux objets neufs. La preuve d’identité des ressources, l’image déjà publiée, l’état des anciennes bases et la préparation des deux replis sont des préconditions, non des contrôles facultatifs après publication. Refuser toute dérive plutôt que créer une autre application ou republier l’image. Une mutation incertaine exige une inspection et non une répétition. Aucun changement de l’autorisation du pilote, même sur succès.
+
+## Revue de l’amendement proposé du 2026-12-29 — P2.1z10g
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine. L’exception [V6-G](paper-stop-autonomous-early.review.md) est limitée au banc privé existant en veille v4. L’accord sur les tentatives précédentes est épuisé. Vérifier la parité des deux versions de repli, les identités des quatre objets, le digest et l’absence de concurrence avant publication. Contrôle, puis propriétaire au retour en veille. Déploiement d’exploitation, accord de créneau et retrait des instances restent distincts.
