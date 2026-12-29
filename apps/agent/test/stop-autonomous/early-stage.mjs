@@ -32,6 +32,8 @@ const { build } = createRequire(
 	createRequire(import.meta.url).resolve("wrangler"),
 )("esbuild");
 function safe(code, control) {
+	assert.doesNotMatch(code, /X64_REFUSAL|X64_PORT/);
+	assert.match(code, /blockConcurrencyWhile\(/);
 	// Exclude only the exact denial handlers and private engine calls. The sole
 	// remaining fetch is the fixed anonymous port of the operational owner.
 	const handlers = code.replace(
@@ -105,6 +107,7 @@ export async function earlyControlBundle() {
 	const [out] = Object.values(metafile.outputs);
 	assert.deepEqual(Object.keys(out.inputs).sort(), [
 		"control-limit.mjs",
+		"early-alarm.mjs",
 		"early-control-worker.mjs",
 		"early-control.mjs",
 		"early-mailbox.mjs",

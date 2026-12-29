@@ -3,7 +3,7 @@ import owner from "./x64/cloudflare.config.ts";
 import { x64Bundle } from "./x64-bundle.mjs";
 import control from "./x64-control/cloudflare.config.ts";
 import { buildX64Stage, verifyX64Profile } from "./x64-stage.mjs";
-import { x64Witness } from "./x64-witness.mjs";
+import { x64Refusal, x64Witness } from "./x64-witness.mjs";
 
 const at = Date.UTC(2026, 11, 29, 1, 25);
 const digest =
@@ -52,6 +52,12 @@ it.each(["x64", "x64-control", "x64-rest", "x64-control-rest"])(
 				...changes,
 			});
 		verify();
+		for (const term of ["blockConcurrencyWhile", "X64_REFUSAL"]) {
+			const altered = mode.endsWith("-rest")
+				? `${code}\n// ${term}`
+				: code.replaceAll(term, "removed");
+			expect(() => verify({ code: altered })).toThrow();
+		}
 		for (const extra of [
 			"globalThis.fetch('x')",
 			"const f = fetch;",
@@ -81,6 +87,38 @@ it.each(["x64", "x64-control", "x64-rest", "x64-control-rest"])(
 			).toThrow();
 	},
 );
+it("V6-R2: the bench records only the first closed refusal, never arbitrary values or exceptions", () => {
+	const log = vi.spyOn(console, "log").mockImplementation(() => {});
+	for (const reason of [
+		"ALARM_COMMIT",
+		"PULSE_ACK",
+		"WATCH_LOST",
+		"STEP",
+		"STOP",
+		"sensitive",
+		new Error("private"),
+	]) {
+		const refuse = x64Refusal();
+		refuse(reason);
+		refuse("STOP");
+	}
+	expect(log.mock.calls).toEqual(
+		[
+			"ALARM_COMMIT",
+			"PULSE_ACK",
+			"WATCH_LOST",
+			"STEP",
+			"STOP",
+			"UNCERTAIN",
+			"UNCERTAIN",
+		].map((code) => [JSON.stringify({ event: "X64_REFUSAL", code })]),
+	);
+	log.mockImplementation(() => {
+		throw Error("unavailable");
+	});
+	expect(() => x64Refusal()("STEP")).not.toThrow();
+});
+
 it("V6-CF1: port witness counts actual starts, POST attempts and replies without recording frames", async () => {
 	const log = vi.spyOn(console, "log").mockImplementation(() => {});
 	const target = {

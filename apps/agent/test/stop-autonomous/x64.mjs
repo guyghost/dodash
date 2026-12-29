@@ -2,7 +2,7 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { earlyContainer } from "./early-container.mjs";
 import { earlyOwner } from "./early-worker.mjs";
-import { x64Witness } from "./x64-witness.mjs";
+import { x64Refusal, x64Witness } from "./x64-witness.mjs";
 
 const { AutonomousOwner, EarlyService } = earlyOwner(
 	DurableObject,
@@ -10,6 +10,7 @@ const { AutonomousOwner, EarlyService } = earlyOwner(
 	Date.now,
 	(ctx, _env, beforeCall) => ({
 		storage: ctx.storage,
+		refuse: x64Refusal(),
 		box: earlyContainer(x64Witness(ctx.container), beforeCall),
 	}),
 );

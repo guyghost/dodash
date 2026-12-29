@@ -1,3 +1,25 @@
+// One closed diagnostic per instance, only on the synthetic bench. Never
+// serialize an exception or let a logging failure delay the independent STOP.
+export function x64Refusal() {
+	let reported = false;
+	return (reason) => {
+		if (reported) return;
+		reported = true;
+		const code = [
+			"ALARM_COMMIT",
+			"PULSE_ACK",
+			"WATCH_LOST",
+			"STEP",
+			"STOP",
+		].includes(reason)
+			? reason
+			: "UNCERTAIN";
+		try {
+			console.log(JSON.stringify({ event: "X64_REFUSAL", code }));
+		} catch {}
+	};
+}
+
 // Count actual private port calls, never journal events. No frames, IDs or
 // responses leave the adapter. A missing trace is not a successful receipt.
 export function x64Witness(container) {

@@ -41,6 +41,10 @@ export function validateX64Code(mode, code) {
 		"UNSAFE_TRANSPORT",
 	);
 	assert.match(code, /status: 403/);
+	if (owner || control) {
+		assert.match(code, /blockConcurrencyWhile\(/);
+		assert.match(code, /event: "X64_REFUSAL"/);
+	} else assert.doesNotMatch(code, /X64_REFUSAL|blockConcurrencyWhile/);
 	if (owner) {
 		for (const term of [
 			"P2.1z10-v1-qualification",
@@ -101,7 +105,13 @@ export async function x64Bundle(mode) {
 		assert.deepEqual(
 			Object.keys(out.inputs).sort(),
 			active
-				? ["control-limit.mjs", "early-control-worker.mjs", entry]
+				? [
+						"control-limit.mjs",
+						"early-alarm.mjs",
+						"early-control-worker.mjs",
+						entry,
+						"x64-witness.mjs",
+					]
 				: [entry],
 		);
 		assert.deepEqual(out.exports.sort(), [

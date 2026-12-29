@@ -1,4 +1,5 @@
 import { boundedRelease } from "./control-limit.mjs";
+import { earlyAlarmCommit } from "./early-alarm.mjs";
 
 const singleton = "P2.1z10-v1-control";
 const last = Date.UTC(2027, 0, 2, 22);
@@ -56,6 +57,7 @@ export function earlyControl(
 	Worker,
 	now,
 	clockStorage = (storage) => storage,
+	createRefusal = () => () => {},
 ) {
 	class ControlService extends Worker {
 		fetch() {
@@ -96,9 +98,23 @@ export function earlyControl(
 	}
 	class EarlyControl extends DO {
 		#storage;
+		#life = new AbortController();
+		#commit;
+		#confirming;
+		#ending = false;
+		#refuse;
 		constructor(ctx, env) {
 			super(ctx, env);
 			this.#storage = clockStorage(ctx.storage);
+			this.#commit = earlyAlarmCommit(ctx, this.#storage, this.#life.signal);
+			const refuse = createRefusal();
+			this.#refuse = (code) => {
+				try {
+					refuse(code);
+				} catch {
+					/* Telemetry cannot prevent a veto. */
+				}
+			};
 			this.#storage.sql.exec(`CREATE TABLE IF NOT EXISTS early_control (
     id INTEGER PRIMARY KEY CHECK(id=1), phase TEXT NOT NULL, started INTEGER NOT NULL,
     stamp INTEGER NOT NULL, due INTEGER NOT NULL, version TEXT NOT NULL) STRICT`);
@@ -136,29 +152,43 @@ export function earlyControl(
 			);
 		}
 		#check(row) {
+			this.#life.signal.throwIfAborted();
 			const current = this.#read();
 			check(
-				current?.phase === "ACTIVE" &&
+				current?.phase === row.phase &&
 					current.stamp === row.stamp &&
-					this.#live(row, now()),
+					current.due === row.due &&
+					current.started === row.started &&
+					current.version === row.version &&
+					this.#live(current, now()),
 			);
 		}
-		async #schedule(due) {
-			await this.#storage.setAlarm(due);
-			await this.#storage.sync();
-			check((await this.#storage.getAlarm()) === due);
+		// Only expose RUNNING after the input gate itself confirmed the turn.
+		async #confirm(transition) {
+			const result = await this.#commit((port) => {
+				this.#confirming = transition;
+				return transition(port);
+			});
+			if (this.#confirming === transition) this.#confirming = null;
+			return result;
 		}
 		async inspect() {
 			const row = this.#read();
 			if (!row) return { status: "LOCKED", alive: false, stop: false };
 			if (
 				row.phase === "STOPPED" &&
+				!this.#ending &&
 				row.version === version(this.env) &&
 				accepts(this.env.PROBE_AT, row.started) &&
-				(await this.#storage.getAlarm()) === null
+				(await boundedRelease(5000, () => this.#storage.getAlarm())) === null
 			)
 				return { status: "STOPPED", alive: false, stop: false };
-			if (["ACTIVE", "WAIT"].includes(row.phase) && this.#live(row, now()))
+			if (
+				!this.#life.signal.aborted &&
+				!this.#confirming &&
+				["ACTIVE", "WAIT"].includes(row.phase) &&
+				this.#live(row, now())
+			)
 				return { status: "RUNNING", alive: true, stop: false };
 			return failed();
 		}
@@ -171,62 +201,83 @@ export function earlyControl(
 					this.env.CONTROL.idFromName(singleton).toString()
 			)
 				return failed();
-			if (this.#read()) return this.inspect();
-			const due = Math.min(at + 60000, last);
-			this.#storage.sql.exec(
-				"INSERT INTO early_control VALUES(1,'ACTIVE',?,?,?,?)",
-				at,
-				at,
-				due,
-				version(this.env),
-			);
-			return this.#run(this.#read(), true);
+			return this.#run(true);
 		}
 		async alarm() {
-			try {
-				const row = this.#read();
-				if (!row || closed(row) || row.phase === "STOPPING") return;
-				if (!this.#live(row, now())) return await this.stop();
-				if (now() < row.due) {
-					const alarm = await this.#storage.getAlarm();
-					const current = this.#read();
-					if (current.phase !== row.phase || current.due !== row.due) return;
-					if (alarm === null) await this.#schedule(row.due);
-					else check(alarm === row.due);
-					return;
-				}
-				check(row.phase === "WAIT");
-				this.#phase("ACTIVE", row.stamp, this.#deadline(row));
-				await this.#run(this.#read(), false);
-			} catch {
-				try {
-					await this.stop();
-				} catch {
-					await emergency(this.env);
-				}
-			}
+			await this.#run(false);
 		}
-		async #run(row, first) {
+		async #run(first) {
+			if (this.#life.signal.aborted) return this.inspect();
+			let code = "ALARM_COMMIT";
 			try {
-				// A durable watchdog is armed before any owner effect. An interrupted
-				// ACTIVE turn is never replayed, even if its RPC outcome was lost.
-				await this.#schedule(row.due);
+				// Decide which turn owns the wake inside the same short fence that
+				// confirms its watchdog. A duplicate cannot consume a pending write.
+				const row = await this.#confirm(async ({ schedule, active }) => {
+					const previous = this.#read(),
+						at = now();
+					if (first) {
+						if (previous) return null;
+						code = "WATCH_LOST";
+						check(accepts(this.env.PROBE_AT, at) && version(this.env));
+						code = "ALARM_COMMIT";
+						this.#storage.sql.exec(
+							"INSERT INTO early_control VALUES(1,'ACTIVE',?,?,?,?)",
+							at,
+							at,
+							Math.min(at + 60000, last),
+							version(this.env),
+						);
+					} else {
+						if (!previous || closed(previous) || previous.phase === "STOPPING")
+							return null;
+						code = "WATCH_LOST";
+						check(this.#live(previous, at));
+						code = "ALARM_COMMIT";
+						if (at < previous.due) {
+							const alarm = await this.#storage.getAlarm();
+							active();
+							this.#check(previous);
+							if (alarm === null) await schedule(previous.due);
+							else check(alarm === previous.due);
+							active();
+							this.#check(previous);
+							return null;
+						}
+						check(previous.phase === "WAIT");
+						this.#phase("ACTIVE", previous.stamp, this.#deadline(previous));
+					}
+					const turn = this.#read();
+					check(turn?.phase === "ACTIVE" && turn.due === this.#deadline(turn));
+					await schedule(turn.due);
+					active();
+					this.#check(turn);
+					return turn;
+				});
+				if (!row) return this.inspect();
+				code = "WATCH_LOST";
 				this.#check(row);
+				code = "STEP";
 				const owner = this.env.OWNER;
 				const report = await boundedRelease(
 					Math.min(5000, row.due - now()),
 					() => (first ? owner.qualify() : owner.observe()),
+					this.#life.signal,
 				);
+				code = "WATCH_LOST";
 				this.#check(row);
+				code = "STEP";
 				if (!first && report?.status === "STOP_READY") {
 					confirmed(report, "STOP_READY");
-					return await this.#halt(true);
+					return this.#halt(true);
 				}
 				confirmed(report, "RUNNING");
+				code = "PULSE_ACK";
 				const id = crypto.randomUUID(),
 					at = now();
-				const ack = await boundedRelease(Math.min(2000, row.due - at), () =>
-					owner.pulse({ id, at }),
+				const ack = await boundedRelease(
+					Math.min(2000, row.due - at),
+					() => owner.pulse({ id, at }),
+					this.#life.signal,
 				);
 				const received = now();
 				this.#check(row);
@@ -239,19 +290,35 @@ export function earlyControl(
 						received - at < 2000,
 				);
 				const due = Math.min(received + 1000, row.started + 1800000, last);
-				this.#phase("WAIT", received, due);
-				await this.#schedule(due);
+				code = "ALARM_COMMIT";
+				await this.#confirm(async ({ schedule, active }) => {
+					this.#check(row);
+					check(now() >= received);
+					this.#phase("WAIT", received, due);
+					await schedule(due);
+					active();
+					this.#check({ ...row, phase: "WAIT", stamp: received, due });
+				});
 				return this.inspect();
 			} catch {
-				return this.stop();
+				if (this.#life.signal.aborted) return failed();
+				return this.#halt(false, code);
 			}
 		}
 		stop() {
-			return this.#halt(false);
+			return this.#halt(false, "STOP");
 		}
-		async #halt(scenario) {
+		#halt(scenario, code) {
+			this.#life.abort();
+			return this.#close(scenario, code).catch(() => {
+				this.#refuse("UNCERTAIN");
+				return emergency(this.env);
+			});
+		}
+		async #close(scenario, code) {
 			const row = this.#read();
 			if (closed(row)) return this.inspect();
+			if (!scenario) this.#refuse(code);
 			if (row?.phase === "STOPPING") {
 				if (!scenario) this.#phase("FAILED", now(), 0);
 				return failed();
@@ -273,10 +340,13 @@ export function earlyControl(
 					await this.#storage.sync();
 					check((await this.#storage.getAlarm()) === null);
 				};
-				const [reply, cleared] = await Promise.allSettled([stopped, cleanup()]);
+				const [reply, cleared] = await Promise.allSettled([
+					stopped,
+					boundedRelease(10000, cleanup),
+				]);
 				check(reply.status === "fulfilled" && cleared.status === "fulfilled");
 				confirmed(reply.value, "STOPPED");
-				if (scenario) {
+				if (scenario && this.#read()?.phase === "STOPPING") {
 					confirmed(
 						await boundedRelease(5000, () => this.env.OWNER.observe()),
 						"STOPPED",
@@ -285,9 +355,23 @@ export function earlyControl(
 						this.#read()?.phase === "STOPPING" && this.#live(row, now());
 				}
 			} catch {}
+			if (scenario && !success) this.#refuse("STOP");
+			this.#ending = success;
 			this.#phase(success ? "STOPPED" : "FAILED", now(), 0);
-			await this.#storage.sync();
-			const result = await this.inspect();
+			let result;
+			try {
+				await boundedRelease(5000, () => this.#storage.sync());
+				this.#ending = false;
+				result = await this.inspect();
+				if (success) check(result.status === "STOPPED");
+			} catch {
+				if (success) {
+					this.#refuse("UNCERTAIN");
+					this.#phase("FAILED", now(), 0);
+					await boundedRelease(5000, () => this.#storage.sync());
+				}
+				return failed();
+			}
 			console.log(
 				JSON.stringify({ event: "EARLY_CONTROL", status: result.status }),
 			);

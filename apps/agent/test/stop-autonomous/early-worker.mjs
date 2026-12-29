@@ -1,6 +1,7 @@
 // Locked profile: the service binding has exactly four technical RPCs. Neither
 // an admission packet, market transport nor a caller-selected tape is accepted.
-import { boundedRelease } from "./control-limit.mjs";
+import { boundedRelease, withinRelease } from "./control-limit.mjs";
+import { earlyAlarmCommit } from "./early-alarm.mjs";
 import { earlyContainer } from "./early-container.mjs";
 import { earlySimulation } from "./early-journal.mjs";
 import { earlyQualification } from "./early-qualification.mjs";
@@ -50,19 +51,24 @@ export function earlyOwner(
 	class AutonomousOwner extends DO {
 		#storage;
 		#box;
+		#commit;
+		#refuse;
 		#session;
 		#turn;
 		#closing;
+		#ending = false;
 		#scenario;
 		#life = new AbortController();
 		constructor(ctx, env) {
 			super(ctx, env);
-			const { storage, box } = ports(ctx, env, () => {
+			const { storage, box, refuse } = ports(ctx, env, () => {
 				this.#guard();
 				check(++this.#turn.calls <= 800, "BUDGET");
 			});
 			this.#storage = storage;
 			this.#box = box;
+			this.#refuse = refuse;
+			this.#commit = earlyAlarmCommit(ctx, storage, this.#life.signal);
 			storage.sql.exec(
 				`CREATE TABLE IF NOT EXISTS early_owner(id INTEGER PRIMARY KEY CHECK(id=1),version TEXT NOT NULL,image TEXT NOT NULL,probe INTEGER NOT NULL,started INTEGER NOT NULL,stamp INTEGER NOT NULL,phase TEXT NOT NULL,due INTEGER NOT NULL,pulse TEXT NOT NULL,steps INTEGER NOT NULL,finished INTEGER NOT NULL) STRICT`,
 			);
@@ -127,56 +133,78 @@ export function earlyOwner(
 				"WATCH_LOST",
 			);
 		}
-		async #schedule(due) {
-			await this.#storage.setAlarm(due);
-			await this.#storage.sync();
-			check((await this.#storage.getAlarm()) === due);
-		}
 		async qualify() {
 			if (this.#read()) return this.observe();
-			const started = now(),
-				{ VERSION, IMAGE, PROBE_AT: probe } = this.env;
-			const r = {
-				version: VERSION?.id,
-				image: IMAGE,
-				probe,
-				started,
-				stamp: started,
-			};
-			if (!this.#pinned(r) || !this.#box.stopped()) return failed();
-			const due = deadline(r);
-			this.#storage.sql.exec(
-				"INSERT INTO early_owner VALUES(1,?,?,?,?,?,'WAIT',?,'',0,0)",
-				r.version,
-				IMAGE,
-				probe,
-				started,
-				started,
-				due,
-			);
 			try {
-				this.#session = earlyQualification({
-					storage: this.#storage,
-					...this.#box,
-					guard: () => this.#guard(),
+				const accepted = await this.#commit(async ({ schedule }) => {
+					if (this.#read()) return true;
+					const started = now(),
+						{ VERSION, IMAGE, PROBE_AT: probe } = this.env;
+					const r = {
+						version: VERSION?.id,
+						image: IMAGE,
+						probe,
+						started,
+						stamp: started,
+					};
+					if (!this.#pinned(r) || !this.#box.stopped()) return false;
+					const due = deadline(r);
+					this.#storage.sql.exec(
+						"INSERT INTO early_owner VALUES(1,?,?,?,?,?,'WAIT',?,'',0,0)",
+						r.version,
+						IMAGE,
+						probe,
+						started,
+						started,
+						due,
+					);
+					this.#session = earlyQualification({
+						storage: this.#storage,
+						...this.#box,
+						guard: () => this.#guard(),
+					});
+					await schedule(due);
+					this.#confirmed("WAIT", due, 0);
+					return true;
 				});
-				await this.#schedule(due);
-				return this.observe();
+				return accepted ? this.observe() : failed();
 			} catch {
-				return this.#halt(false);
+				return this.#halt(false, "ALARM_COMMIT");
 			}
 		}
+		#confirmed(phase, due, steps) {
+			const row = this.#read();
+			check(
+				this.#live(row) &&
+					row.phase === phase &&
+					row.due === due &&
+					row.steps === steps,
+			);
+			return row;
+		}
 		async observe() {
-			const r = this.#read();
+			// A phase written before sync is not an observable confirmation. A
+			// terminal read, including STOP cleanup, must not await a poisoned queue.
+			let r;
+			try {
+				r = this.#read();
+				if (!this.#life.signal.aborted && !terminal(r))
+					r = await this.#commit(() => this.#read());
+			} catch {
+				return this.#halt(false, "ALARM_COMMIT");
+			}
 			if (!r) return failed();
 			if (terminal(r))
-				return this.#pinned(r) &&
+				return !this.#ending &&
+					this.#pinned(r) &&
 					r.phase === "STOPPED" &&
 					r.steps === 288 &&
 					r.finished >= r.stamp &&
 					r.finished < deadline(r) &&
 					this.#box.stopped() &&
-					(await this.#storage.getAlarm()) === null
+					(await boundedRelease(5000, () => this.#storage.getAlarm()).catch(
+						() => undefined,
+					)) === null
 					? report("STOPPED")
 					: failed();
 			if (!this.#live(r)) return this.#halt(false);
@@ -189,64 +217,89 @@ export function earlyOwner(
 				: failed();
 		}
 		async pulse(message) {
+			let reason = "PULSE_ACK";
 			try {
-				const r = this.#read(),
-					at = now();
-				// A final causal ACK may cross the transition to STOP_READY. It must
-				// neither restart the producer nor extend the STOP watchdog.
-				check(
-					this.#live(r) &&
-						["WAIT", "QUEUED", "BUSY", "STOP_READY"].includes(r.phase),
-				);
-				check(
-					uuid(message?.id) &&
-						Object.keys(message).length === 2 &&
-						message.id !== r.pulse &&
-						Number.isSafeInteger(message.at) &&
-						message.at >= r.stamp &&
-						message.at <= at &&
-						at - message.at < 2000,
-				);
-				// Heartbeats while busy establish life only. Never accumulate work credits.
-				if (r.phase === "WAIT") {
-					const due = at + 1;
-					this.#write(
-						"phase='QUEUED',pulse=?,stamp=?,due=?",
-						message.id,
-						at,
-						due,
+				// A heartbeat received during compute is never a deferred work credit.
+				const busy = this.#read()?.phase === "BUSY";
+				return await this.#commit(async ({ schedule, active }) => {
+					const r = this.#read(),
+						at = now();
+					check(
+						this.#live(r) &&
+							["WAIT", "QUEUED", "BUSY", "STOP_READY"].includes(r.phase),
 					);
-					await this.#schedule(due);
-				} else {
-					if (r.phase === "STOP_READY") this.#write("pulse=?", message.id);
-					else this.#write("pulse=?,stamp=?", message.id, at);
-					await this.#storage.sync();
-				}
-				const next = this.#read();
-				check(
-					this.#live(next) &&
+					check(
+						uuid(message?.id) &&
+							Object.keys(message).length === 2 &&
+							message.id !== r.pulse &&
+							Number.isSafeInteger(message.at) &&
+							message.at >= r.stamp &&
+							message.at <= at &&
+							at - message.at < 2000,
+					);
+					const queue = !busy && r.phase === "WAIT";
+					const phase = queue ? "QUEUED" : r.phase;
+					const due = queue ? at + 1 : r.due;
+					reason = "ALARM_COMMIT";
+					if (queue) {
+						this.#write(
+							"phase='QUEUED',pulse=?,stamp=?,due=?",
+							message.id,
+							at,
+							due,
+						);
+						await schedule(due);
+					} else {
+						// A late heartbeat cannot extend the STOP watchdog.
+						if (r.phase === "STOP_READY") this.#write("pulse=?", message.id);
+						else this.#write("pulse=?,stamp=?", message.id, at);
+						await this.#storage.sync();
+						active();
+						const installed = await this.#storage.getAlarm();
+						active();
+						check(installed === due);
+					}
+					const next = this.#confirmed(phase, due, r.steps);
+					reason = "PULSE_ACK";
+					const ackAt = now();
+					check(
 						next.pulse === message.id &&
-						now() - message.at < 2000,
-				);
-				return { id: message.id, ackAt: now() };
+							next.stamp === (phase === "STOP_READY" ? r.stamp : at) &&
+							ackAt >= at &&
+							ackAt - message.at < 2000,
+					);
+					return { id: message.id, ackAt };
+				});
 			} catch {
-				return this.#halt(false);
+				return this.#halt(false, reason);
 			}
 		}
 		async alarm() {
-			const r = this.#read();
-			if (!r || terminal(r) || this.#turn) return;
+			if (this.#life.signal.aborted || this.#turn) return;
+			let reason = "WATCH_LOST";
 			try {
-				check(this.#live(r));
-				if (now() < r.due) {
-					await this.#schedule(r.due);
-					return;
-				}
-				check(r.phase === "QUEUED" && r.steps < 288);
-				const due = Math.min(now() + 120000, r.started + 1800000);
-				this.#turn = { calls: 0 };
-				this.#write("phase='BUSY',due=?", due);
-				await this.#schedule(due);
+				const claim = await this.#commit(async ({ schedule }) => {
+					const r = this.#read();
+					if (!r || terminal(r) || this.#turn) return null;
+					check(this.#live(r));
+					if (now() < r.due) {
+						reason = "ALARM_COMMIT";
+						await schedule(r.due);
+						this.#confirmed(r.phase, r.due, r.steps);
+						return null;
+					}
+					check(r.phase === "QUEUED" && r.steps < 288);
+					const due = Math.min(now() + 120000, r.started + 1800000);
+					reason = "ALARM_COMMIT";
+					this.#turn = { calls: 0 };
+					this.#write("phase='BUSY',due=?", due);
+					await schedule(due);
+					this.#confirmed("BUSY", due, r.steps);
+					return { due, steps: r.steps };
+				});
+				if (!claim) return;
+				const { due, steps } = claim;
+				reason = "STEP";
 				this.#guard();
 				const result = await boundedRelease(
 					due - now(),
@@ -254,7 +307,7 @@ export function earlyOwner(
 					this.#life.signal,
 				);
 				this.#guard();
-				check(result === (r.steps === 287 ? "SEALED" : "RUNNING"));
+				check(result === (steps === 287 ? "SEALED" : "RUNNING"));
 				if (result === "SEALED") {
 					// Separate STOP scenario: a fresh, empty engine, no financial frame.
 					const { event, plan } = earlySimulation();
@@ -271,37 +324,52 @@ export function earlyOwner(
 					this.#guard();
 					check(!this.#box.stopped());
 				}
-				const watch = deadline(this.#read());
-				this.#write(
-					"phase=?,steps=steps+1,due=?",
-					this.#scenario ? "STOP_READY" : "WAIT",
-					watch,
-				);
-				await this.#schedule(watch);
+				reason = "ALARM_COMMIT";
+				await this.#commit(async ({ schedule }) => {
+					this.#guard();
+					const watch = deadline(this.#read()),
+						phase = this.#scenario ? "STOP_READY" : "WAIT";
+					this.#write("phase=?,steps=steps+1,due=?", phase, watch);
+					await schedule(watch);
+					this.#confirmed(phase, watch, steps + 1);
+					this.#turn = false;
+				});
 			} catch {
-				await this.#halt(false);
-			} finally {
-				this.#turn = false;
+				await this.#halt(false, reason);
 			}
 		}
 		stop() {
-			return this.#halt(true);
+			return this.#halt(true, "STOP");
 		}
-		#halt(requested) {
-			if (!this.#closing) this.#closing = this.#close(requested);
+		#halt(requested, reason = "WATCH_LOST") {
+			this.#closing ??= boundedRelease(9500, (signal) =>
+				this.#close(requested, reason, signal),
+			).catch(async () => {
+				this.#refuse?.("UNCERTAIN");
+				// Never expose a successful terminal row whose final sync was lost.
+				if (this.#ending) {
+					this.#write("phase='FAILED',due=0,finished=0");
+					await boundedRelease(2000, () => this.#storage.sync()).catch(
+						() => {},
+					);
+				}
+				return failed();
+			});
 			return this.#closing;
 		}
-		async #close(requested) {
+		async #close(requested, reason, signal) {
 			const r = this.#read();
 			if (terminal(r)) return this.observe();
 			const scenario =
 				requested &&
+				!this.#turn &&
 				this.#live(r) &&
 				r.phase === "STOP_READY" &&
 				r.steps === 288 &&
 				this.#scenario &&
 				!this.#box.stopped();
 			this.#life.abort();
+			if (!scenario) this.#refuse?.(reason);
 			if (!r)
 				this.#storage.sql.exec(
 					"INSERT INTO early_owner VALUES(1,'','',0,0,0,'FAILED',0,'',0,0)",
@@ -314,20 +382,35 @@ export function earlyOwner(
 				this.#storage.deleteAlarm(),
 			]);
 			await this.#storage.sync();
-			const at = now();
 			if (
 				!scenario ||
 				results.some((x) => x.status !== "fulfilled") ||
 				results[0].value !== "COMPLETE" ||
 				!this.#box.stopped() ||
-				(await this.#storage.getAlarm()) !== null ||
-				at < r.stamp ||
-				at >= deadline(r)
-			)
+				(await this.#storage.getAlarm()) !== null
+			) {
+				this.#refuse?.("STOP");
 				return failed();
+			}
+			const at = now();
+			check(withinRelease(signal) && at >= r.stamp && at < deadline(r));
+			this.#ending = true;
 			this.#write("phase='STOPPED',finished=?", at);
 			await this.#storage.sync();
-			return this.observe();
+			check(withinRelease(signal) && now() >= at && now() < deadline(r));
+			const closed = this.#read();
+			check(
+				this.#pinned(closed) &&
+					closed.phase === "STOPPED" &&
+					closed.finished === at &&
+					closed.due === 0 &&
+					closed.steps === 288 &&
+					this.#box.stopped() &&
+					(await this.#storage.getAlarm()) === null &&
+					withinRelease(signal),
+			);
+			this.#ending = false;
+			return report("STOPPED");
 		}
 	}
 	return { AutonomousOwner, EarlyService };
