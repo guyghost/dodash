@@ -55,6 +55,7 @@ it("V3: a failed STOP cannot restart, extend the deadline or use stale owner dat
 	expect(observe).toHaveBeenCalledOnce();
 });
 function fixture(open) {
+	const ticket = { opening: randomUUID(), controller: randomUUID(), probe };
 	const storage = createJournalStorage();
 	onTestFinished(storage.close);
 	storage.sql.databaseSize = 4096;
@@ -92,6 +93,7 @@ function fixture(open) {
 	const pulse = () => sendEarlyPulse(owner);
 	return {
 		ctx,
+		ticket,
 		env,
 		storage,
 		load,
@@ -104,6 +106,65 @@ function fixture(open) {
 		},
 	};
 }
+it("V6-F1: no opening without an exact ticket for this probe and distinct identities", async () => {
+	const { owner, env, ticket, storage, openEngines } = fixture();
+	for (const input of [
+		undefined,
+		null,
+		{},
+		{ ...ticket, extra: true },
+		{ ...ticket, probe: probe + 60000 },
+		{ ...ticket, opening: ticket.controller },
+		{ ...ticket, controller: env.VERSION.id },
+		{ ...ticket, opening: env.VERSION.id },
+		{ ...ticket, opening: "f51668ea-595c-53c6-bf86-d06f00000001" },
+	]) {
+		expect(await owner.qualify(input)).toStrictEqual(failed);
+	}
+	expect(storage.sql.exec("SELECT * FROM early_owner").toArray()).toEqual([]);
+	expect(await storage.getAlarm()).toBeNull();
+	expect(openEngines).not.toHaveBeenCalled();
+	expect(await owner.stop()).toEqual(failed);
+	expect(await owner.qualify(ticket)).toEqual(failed);
+	expect(
+		storage.sql
+			.exec("SELECT opening,controller,closing,phase FROM early_owner")
+			.toArray(),
+	).toEqual([{ opening: "", controller: "", closing: "", phase: "FAILED" }]);
+});
+
+it("V6-F1: racing and repeated opens never change the winning ticket or the active session", async () => {
+	const { owner, ticket, storage, pulse, destroy } = fixture();
+	const other = { ...ticket, opening: randomUUID() };
+	expect(
+		await Promise.all([
+			owner.qualify(ticket),
+			owner.qualify(other),
+			owner.qualify({ ...ticket }),
+		]),
+	).toStrictEqual([running, failed, running]);
+	const read = () => storage.sql.exec("SELECT * FROM early_owner").toArray()[0];
+	expect(read()).toMatchObject({
+		...ticket,
+		phase: "WAIT",
+		closing: "",
+		pulse: "",
+	});
+	await pulse();
+	const row = read();
+	expect(row.phase).toBe("QUEUED");
+	for (const replacement of [
+		other,
+		{ ...ticket, controller: randomUUID() },
+		{ ...ticket, probe: probe + 60000 },
+	])
+		expect(await owner.qualify(replacement)).toEqual(failed);
+	expect(await owner.qualify({ ...ticket })).toStrictEqual(running);
+	expect(read()).toEqual(row);
+	expect(await storage.getAlarm()).toBe(row.due);
+	expect(destroy).not.toHaveBeenCalled();
+});
+
 it("V2: both deployed entrypoints deny HTTP and create no DO or market access", async () => {
 	const dir = await mkdtemp(join(tmpdir(), "early-lock-"));
 	try {
@@ -125,7 +186,7 @@ it.each(["IMAGE", "VERSION", "OWNER", "SLOT"])(
 		if (kind === "VERSION") f.env.VERSION.id = "";
 		if (kind === "OWNER") f.ctx.id = "other";
 		if (kind === "SLOT") f.set(60000);
-		expect(await f.owner.qualify()).toEqual(failed);
+		expect(await f.owner.qualify(f.ticket)).toEqual(failed);
 		expect(f.openEngines).not.toHaveBeenCalled();
 		expect(await f.storage.getAlarm()).toBeNull();
 	},
@@ -134,7 +195,7 @@ it.each(["EVICT", "DRIFT", "TIME", "DB", "MISSING_DB"])(
 	"V3: %s between durable claim and wake forces a terminal veto before compute",
 	async (kind) => {
 		const f = fixture();
-		expect(await f.owner.qualify()).toEqual(running);
+		expect(await f.owner.qualify(f.ticket)).toEqual(running);
 		await f.pulse();
 		await f.owner.alarm();
 		expect(await f.storage.getAlarm()).toBe(probe + 1);
@@ -145,7 +206,7 @@ it.each(["EVICT", "DRIFT", "TIME", "DB", "MISSING_DB"])(
 		if (kind === "MISSING_DB") delete f.storage.sql.databaseSize;
 		await (kind === "EVICT" ? f.load() : f.owner).alarm();
 		expect(await f.owner.observe()).toEqual(failed);
-		expect(await f.load().qualify()).toEqual(failed);
+		expect(await f.load().qualify(f.ticket)).toEqual(failed);
 		expect(await f.storage.getAlarm()).toBeNull();
 		expect(f.openEngines).not.toHaveBeenCalled();
 		expect(f.destroy).toHaveBeenCalledOnce();
@@ -160,7 +221,7 @@ it("V3: no 801st native call even under pressure; teardown remains available", a
 		}
 		throw Error("UNEXPECTED");
 	});
-	await f.owner.qualify();
+	await f.owner.qualify(f.ticket);
 	await f.pulse();
 	f.set(1);
 	await f.owner.alarm();
@@ -180,8 +241,8 @@ it("V3: duplicate alarm and pulse while busy cannot queue another start; STOP in
 			}),
 		);
 	});
-	expect(await f.owner.qualify()).toEqual(running);
-	expect(await f.owner.qualify()).toEqual(running);
+	expect(await f.owner.qualify(f.ticket)).toEqual(running);
+	expect(await f.owner.qualify(f.ticket)).toEqual(running);
 	await f.pulse();
 	f.set(1);
 	const work = f.owner.alarm();
@@ -193,7 +254,7 @@ it("V3: duplicate alarm and pulse while busy cannot queue another start; STOP in
 	expect(signal.aborted).toBe(true);
 	expect(await f.storage.getAlarm()).toBeNull();
 	await f.owner.alarm();
-	expect(await f.owner.qualify()).toEqual(failed);
+	expect(await f.owner.qualify(f.ticket)).toEqual(failed);
 	expect(f.destroy).toHaveBeenCalledOnce();
 	expect(f.openEngines).toHaveBeenCalledOnce();
 });

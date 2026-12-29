@@ -113,6 +113,7 @@ export async function earlyControlBundle() {
 	assert.deepEqual(Object.keys(out.inputs).sort(), [
 		"control-limit.mjs",
 		"early-alarm.mjs",
+		"early-closure.mjs",
 		"early-control-worker.mjs",
 		"early-control.mjs",
 		"early-mailbox.mjs",

@@ -140,7 +140,7 @@ it("V3: STOP before the launch minute is durable and blocks the next trigger", a
 		});
 	});
 });
-it("V3: one Cron, 288 independent alarms, distinct STOP and confirmed closure without repeat effects", async () => {
+it("V6-F1: one Cron, 288 independent alarms, distinct STOP and confirmed closure without repeat effects", async () => {
 	await local(
 		"SUCCESS",
 		async ({ tick, worker, control }) => {
@@ -193,6 +193,8 @@ it.each([
 	"TIMEOUT",
 	"UNCONFIRMED",
 	"STOP_LOST",
+	"NO_RECEIPT",
+	"BAD_PULSE",
 	"UNCLOSED",
 	"EXPIRED",
 ])(

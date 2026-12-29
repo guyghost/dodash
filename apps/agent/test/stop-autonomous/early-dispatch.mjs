@@ -63,8 +63,8 @@ export function earlyDispatch(
 		fetch() {
 			return new Response(null, { status: 403 });
 		}
-		qualify() {
-			return this.#qualification?.qualify() ?? blocked();
+		qualify(ticket) {
+			return this.#qualification?.qualify(ticket) ?? blocked();
 		}
 		challenge(bytes, control) {
 			return this.#pilot?.challenge(bytes, control) ?? blocked();

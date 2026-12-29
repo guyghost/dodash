@@ -2,6 +2,7 @@
 // an admission packet, market transport nor a caller-selected tape is accepted.
 import { boundedRelease, withinRelease } from "./control-limit.mjs";
 import { earlyAlarmCommit } from "./early-alarm.mjs";
+import { validClosure, validOpening } from "./early-closure.mjs";
 import { earlyContainer } from "./early-container.mjs";
 import { earlySimulation } from "./early-journal.mjs";
 import { pulseFrame, pulseProgress, pulseWindow } from "./early-pulse.mjs";
@@ -10,16 +11,28 @@ import { check } from "./wire.mjs";
 
 const image =
 	"sha256:a2a156bb77548a31d6c016cca581602c14330a61deaf6a22718cc59d726ae10f";
-const uuid = (v) =>
-	typeof v === "string" &&
-	/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(
-		v,
-	);
+const ticketOf = ({ opening, controller, probe }) => ({
+	opening,
+	controller,
+	probe,
+});
+const matches = (row, ticket) =>
+	row.opening === ticket.opening &&
+	row.controller === ticket.controller &&
+	row.probe === ticket.probe;
+const sameRow = (a, b) =>
+	a && b && Object.keys(a).every((key) => a[key] === b[key]);
 const deny = () => new Response(null, { status: 403 });
 const report = (status) => ({ status, confirmed: true });
 const failed = () => ({ status: "FAILED", confirmed: false });
 const deadline = (r) =>
-	Math.min(r.started + 1800000, r.stamp + 60000, Date.UTC(2027, 0, 2, 22));
+	Math.min(
+		r.started + 1800000,
+		r.stamp + 60000,
+		Date.UTC(2027, 0, 2, 22),
+		// A final ACK records its true local time but never moves the armed STOP limit.
+		r.phase === "STOP_READY" ? r.due : Infinity,
+	);
 const terminal = (r) => ["FAILED", "STOPPED"].includes(r?.phase);
 export function earlyOwner(...args) {
 	return createQualificationOwner("P2.1z10-v1-qualification", ...args);
@@ -41,8 +54,8 @@ export function createQualificationOwner(
 		fetch() {
 			return deny();
 		}
-		qualify() {
-			return stub(this.env).qualify();
+		qualify(ticket) {
+			return stub(this.env).qualify(ticket);
 		}
 		observe() {
 			return stub(this.env).observe();
@@ -60,6 +73,9 @@ export function createQualificationOwner(
 		#commit;
 		#refuse;
 		#session;
+		#ticket;
+		#lastPulse = "";
+		#closedRow;
 		#challenge;
 		#prepared = new Set();
 		#turn;
@@ -80,7 +96,7 @@ export function createQualificationOwner(
 			this.#refuse = refuse;
 			this.#commit = earlyAlarmCommit(ctx, storage, this.#life.signal);
 			storage.sql.exec(
-				`CREATE TABLE IF NOT EXISTS early_owner(id INTEGER PRIMARY KEY CHECK(id=1),version TEXT NOT NULL,image TEXT NOT NULL,probe INTEGER NOT NULL,started INTEGER NOT NULL,stamp INTEGER NOT NULL,phase TEXT NOT NULL,due INTEGER NOT NULL,pulse TEXT NOT NULL,steps INTEGER NOT NULL,finished INTEGER NOT NULL) STRICT`,
+				`CREATE TABLE IF NOT EXISTS early_owner(id INTEGER PRIMARY KEY CHECK(id=1),version TEXT NOT NULL,image TEXT NOT NULL,probe INTEGER NOT NULL,started INTEGER NOT NULL,stamp INTEGER NOT NULL,phase TEXT NOT NULL,due INTEGER NOT NULL,pulse TEXT NOT NULL,steps INTEGER NOT NULL,finished INTEGER NOT NULL,opening TEXT NOT NULL,controller TEXT NOT NULL,closing TEXT NOT NULL) STRICT`,
 			);
 		}
 		fetch() {
@@ -102,15 +118,11 @@ export function createQualificationOwner(
 		#pinned(r) {
 			return (
 				r &&
-				uuid(r.version) &&
+				validOpening(ticketOf(r), r.version, this.env.PROBE_AT) &&
+				(!this.#ticket || matches(r, this.#ticket)) &&
 				r.version === this.env.VERSION?.id &&
 				r.image === image &&
 				r.image === this.env.IMAGE &&
-				r.probe === this.env.PROBE_AT &&
-				Number.isSafeInteger(r.probe) &&
-				r.probe % 60000 === 0 &&
-				r.probe >= Date.UTC(2026, 11, 28, 22) &&
-				r.probe <= Date.UTC(2027, 0, 2, 21, 30) &&
 				r.started >= r.probe &&
 				r.started < r.probe + 60000 &&
 				this.ctx.id.toString() ===
@@ -121,6 +133,8 @@ export function createQualificationOwner(
 			return (
 				this.#pinned(r) &&
 				this.#session &&
+				r.closing === "" &&
+				r.finished === 0 &&
 				!this.#life.signal.aborted &&
 				r.stamp >= r.started &&
 				now() >= r.stamp &&
@@ -143,38 +157,61 @@ export function createQualificationOwner(
 				"WATCH_LOST",
 			);
 		}
-		async qualify() {
-			if (this.#read()) return this.observe();
+		async qualify(input) {
+			if (!validOpening(input, this.env.VERSION?.id, this.env.PROBE_AT))
+				return failed();
+			const ticket = ticketOf(input),
+				current = this.#read();
+			if (current)
+				return matches(current, ticket) && this.#pinned(current)
+					? this.observe()
+					: failed();
 			try {
 				const accepted = await this.#commit(async ({ schedule }) => {
-					if (this.#read()) return true;
+					const existing = this.#read();
+					if (existing)
+						return matches(existing, ticket) && this.#pinned(existing);
 					const started = now(),
 						{ VERSION, IMAGE, PROBE_AT: probe } = this.env;
 					const r = {
+						...ticket,
 						version: VERSION?.id,
 						image: IMAGE,
 						probe,
 						started,
 						stamp: started,
 					};
-					if (!this.#pinned(r) || !this.#box.stopped()) return false;
+					if (
+						ticket.probe !== probe ||
+						!this.#pinned(r) ||
+						!this.#box.stopped()
+					)
+						return false;
 					const due = deadline(r);
 					this.#storage.sql.exec(
-						"INSERT INTO early_owner VALUES(1,?,?,?,?,?,'WAIT',?,'',0,0)",
+						"INSERT INTO early_owner VALUES(1,?,?,?,?,?,'WAIT',?,'',0,0,?,?,'')",
 						r.version,
 						IMAGE,
 						probe,
 						started,
 						started,
 						due,
+						ticket.opening,
+						ticket.controller,
 					);
+					this.#ticket = ticket;
 					this.#session = earlyQualification({
 						storage: this.#storage,
 						...this.#box,
 						guard: () => this.#guard(),
 					});
 					await schedule(due);
-					this.#confirmed("WAIT", due, 0);
+					const initial = this.#confirmed("WAIT", due, 0);
+					check(
+						initial.started === started &&
+							initial.stamp === started &&
+							initial.pulse === "",
+					);
 					return true;
 				});
 				return accepted ? this.observe() : failed();
@@ -192,6 +229,47 @@ export function createQualificationOwner(
 			);
 			return row;
 		}
+		// Both cold STOP retries and ordinary observations require a complete,
+		// unchanged terminal record. Only stop() may return the receipt itself.
+		async #receipt(r) {
+			const receipt = {
+				...report("STOPPED"),
+				opening: r.opening,
+				owner: r.version,
+				pulse: r.pulse,
+				closing: r.closing,
+			};
+			if (
+				r.phase !== "STOPPED" ||
+				r.due !== 0 ||
+				r.steps !== 288 ||
+				!Number.isSafeInteger(r.started) ||
+				!Number.isSafeInteger(r.stamp) ||
+				!Number.isSafeInteger(r.finished) ||
+				r.stamp < r.started ||
+				r.finished < r.stamp ||
+				r.finished >= deadline(r) ||
+				!this.#pinned(r) ||
+				!validClosure(
+					receipt,
+					this.#ticket ?? ticketOf(r),
+					this.#ticket ? this.#lastPulse : r.pulse,
+				)
+			)
+				return failed();
+			const alarm = await boundedRelease(5000, () =>
+				this.#storage.getAlarm(),
+			).catch(() => undefined);
+			if (
+				alarm !== null ||
+				!this.#box.stopped() ||
+				!this.#pinned(r) ||
+				!sameRow(r, this.#read()) ||
+				(this.#closedRow && !sameRow(this.#closedRow, r))
+			)
+				return failed();
+			return Object.freeze(receipt);
+		}
 		async observe() {
 			// A phase written before sync is not an observable confirmation. A
 			// terminal read, including STOP cleanup, must not await a poisoned queue.
@@ -204,19 +282,13 @@ export function createQualificationOwner(
 				return this.#halt(false, "ALARM_COMMIT");
 			}
 			if (!r) return failed();
-			if (terminal(r))
-				return !this.#ending &&
-					this.#pinned(r) &&
-					r.phase === "STOPPED" &&
-					r.steps === 288 &&
-					r.finished >= r.stamp &&
-					r.finished < deadline(r) &&
-					this.#box.stopped() &&
-					(await boundedRelease(5000, () => this.#storage.getAlarm()).catch(
-						() => undefined,
-					)) === null
-					? report("STOPPED")
-					: failed();
+			if (terminal(r)) {
+				if (this.#ending || r.phase !== "STOPPED") return failed();
+				const receipt = await this.#receipt(r).catch(failed);
+				if (!receipt.confirmed) return failed();
+				this.#closedRow = r;
+				return report("STOPPED");
+			}
 			if (!this.#live(r)) return this.#halt(false);
 			if (r.phase === "STOP_READY")
 				return this.#scenario && !this.#box.stopped()
@@ -235,7 +307,13 @@ export function createQualificationOwner(
 			try {
 				if (pulseFrame(message, "PREPARE")) {
 					const { id } = message;
-					if (this.#prepared.has(id) || this.#prepared.size >= 1800)
+					if (
+						id === this.#ticket?.opening ||
+						id === this.#ticket?.controller ||
+						id === this.env.VERSION?.id ||
+						this.#prepared.has(id) ||
+						this.#prepared.size >= 1800
+					)
 						reject("PULSE_IDENTITY");
 					if (this.#challenge) reject("PULSE_CHALLENGE");
 					const before = this.#read();
@@ -283,8 +361,7 @@ export function createQualificationOwner(
 						this.#write("phase='QUEUED',pulse=?,stamp=?,due=?", id, at, due);
 						await schedule(due);
 					} else {
-						if (phase === "STOP_READY") this.#write("pulse=?", id);
-						else this.#write("pulse=?,stamp=?", id, at);
+						this.#write("pulse=?,stamp=?", id, at);
 						await this.#storage.sync();
 						active();
 						const installed = await this.#storage.getAlarm();
@@ -295,13 +372,14 @@ export function createQualificationOwner(
 					const next = this.#confirmed(phase, due, r.steps);
 					check(
 						next.pulse === id &&
-							next.stamp === (phase === "STOP_READY" ? r.stamp : at) &&
+							next.stamp === at &&
 							next.started === before.started,
 					);
 				}, window);
 				window.read();
 				this.#life.signal.throwIfAborted();
 				this.#challenge = undefined;
+				this.#lastPulse = id;
 				return { type: "ACK", id, nonce };
 			} catch {
 				return this.#halt(false, reason);
@@ -387,6 +465,7 @@ export function createQualificationOwner(
 			}
 		}
 		stop() {
+			if (this.#closedRow) return this.#receipt(this.#closedRow).catch(failed);
 			return this.#halt(true, "STOP");
 		}
 		#halt(requested, reason = "WATCH_LOST") {
@@ -396,22 +475,30 @@ export function createQualificationOwner(
 				this.#refuse?.("UNCERTAIN");
 				// Never expose a successful terminal row whose final sync was lost.
 				if (this.#ending) {
-					this.#write("phase='FAILED',due=0,finished=0");
+					this.#write("phase='FAILED',due=0,finished=0,closing=''");
 					await boundedRelease(2000, () => this.#storage.sync()).catch(
 						() => {},
 					);
 				}
 				return failed();
 			});
-			return this.#closing;
+			return requested ? this.#closing : this.#closing.then(failed);
 		}
 		async #close(requested, reason, signal) {
 			const r = this.#read();
-			if (terminal(r)) return this.observe();
+			if (terminal(r)) {
+				if (r.phase !== "STOPPED") return failed();
+				const receipt = await this.#receipt(r);
+				if (receipt.confirmed) this.#closedRow = r;
+				return receipt;
+			}
+			const requestedAt = now();
 			const scenario =
 				requested &&
 				!this.#turn &&
+				!this.#challenge &&
 				this.#live(r) &&
+				r.pulse === this.#lastPulse &&
 				r.phase === "STOP_READY" &&
 				r.steps === 288 &&
 				this.#scenario &&
@@ -421,7 +508,7 @@ export function createQualificationOwner(
 			if (!scenario) this.#refuse?.(reason);
 			if (!r)
 				this.#storage.sql.exec(
-					"INSERT INTO early_owner VALUES(1,'','',0,0,0,'FAILED',0,'',0,0)",
+					"INSERT INTO early_owner VALUES(1,'','',0,0,0,'FAILED',0,'',0,0,'','','')",
 				);
 			else this.#write("phase='FAILED',due=0");
 			const results = await Promise.allSettled([
@@ -430,7 +517,9 @@ export function createQualificationOwner(
 				this.#box.destroy(),
 				this.#storage.deleteAlarm(),
 			]);
+			const cleaned = now();
 			await this.#storage.sync();
+			const persisted = now();
 			if (
 				!scenario ||
 				results.some((x) => x.status !== "fulfilled") ||
@@ -442,24 +531,39 @@ export function createQualificationOwner(
 				return failed();
 			}
 			const at = now();
-			check(withinRelease(signal) && at >= r.stamp && at < deadline(r));
-			this.#ending = true;
-			this.#write("phase='STOPPED',finished=?", at);
-			await this.#storage.sync();
-			check(withinRelease(signal) && now() >= at && now() < deadline(r));
-			const closed = this.#read();
 			check(
-				this.#pinned(closed) &&
-					closed.phase === "STOPPED" &&
-					closed.finished === at &&
-					closed.due === 0 &&
-					closed.steps === 288 &&
-					this.#box.stopped() &&
-					(await this.#storage.getAlarm()) === null &&
-					withinRelease(signal),
+				withinRelease(signal) &&
+					requestedAt >= r.stamp &&
+					cleaned >= requestedAt &&
+					persisted >= cleaned &&
+					at >= persisted &&
+					at < deadline(r) &&
+					this.#pinned(r) &&
+					sameRow({ ...r, phase: "FAILED", due: 0 }, this.#read()),
 			);
+			const closing = crypto.randomUUID();
+			const closed = { ...r, phase: "STOPPED", finished: at, due: 0, closing };
+			this.#ending = true;
+			this.#write("phase='STOPPED',finished=?,closing=?", at, closing);
+			await this.#storage.sync();
+			const synced = now();
+			check(
+				withinRelease(signal) &&
+					synced >= at &&
+					synced < deadline(r) &&
+					sameRow(closed, this.#read()),
+			);
+			const receipt = await this.#receipt(closed);
+			const checked = now();
+			check(
+				receipt.confirmed &&
+					withinRelease(signal) &&
+					checked >= synced &&
+					checked < deadline(r),
+			);
+			this.#closedRow = closed;
 			this.#ending = false;
-			return report("STOPPED");
+			return receipt;
 		}
 	}
 	return { AutonomousOwner, EarlyService };

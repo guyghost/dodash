@@ -39,6 +39,14 @@ function fixture() {
 			}
 		},
 	};
+	const ownerVersion = crypto.randomUUID();
+	const receipt = () => ({
+		...confirmed("STOPPED"),
+		owner: ownerVersion,
+		opening: owner.qualify.mock.calls[0]?.[0].opening,
+		pulse: owner.pulse.mock.calls.at(-1)?.[0].id,
+		closing: crypto.randomUUID(),
+	});
 	const owner = {
 		qualify: vi.fn(() => {
 			effects.push(["qualify", gate.getStore() === true]);
@@ -52,7 +60,7 @@ function fixture() {
 			effects.push([message.type, gate.getStore() === true]);
 			return reply(message);
 		}),
-		stop: vi.fn(() => confirmed("STOPPED")),
+		stop: vi.fn(receipt),
 	};
 	const env = {
 		CONTROL: { idFromName: (name) => name },
@@ -91,6 +99,9 @@ function fixture() {
 	}
 	return {
 		control,
+		receipt,
+		env,
+		reopen: () => new EarlyControl(ctx, env),
 		owner,
 		errors,
 		effects,
@@ -453,3 +464,234 @@ for (const name of ["setAlarm", "sync", "getAlarm"]) {
 		},
 	);
 }
+
+const stopped = { status: "STOPPED", alive: false, stop: false };
+async function ready() {
+	const f = fixture();
+	await f.control.start();
+	f.owner.observe
+		.mockReturnValueOnce(confirmed("STOP_READY"))
+		.mockReturnValueOnce(confirmed("STOPPED"));
+	f.at(1000);
+	return f;
+}
+async function refused(f) {
+	expect(f.row()).toMatchObject({
+		phase: "FAILED",
+		owner: "",
+		closing: "",
+		finished: 0,
+		due: 0,
+	});
+	const cold = f.reopen();
+	expect(await cold.inspect()).toEqual(failed);
+	expect(await cold.start()).toEqual(failed);
+	await cold.alarm();
+	expect(f.owner.stop).toHaveBeenCalledTimes(1);
+	expect(f.owner.qualify).toHaveBeenCalledTimes(1);
+	expect(await f.storage.getAlarm()).toBeNull();
+}
+it("V6-F1: opening synced before first RPC, last ACK persisted, stop bound to it across eviction", async () => {
+	const f = fixture(),
+		pause = f.suspend("sync");
+	const start = f.control.start();
+	await pause.entered;
+	const { opening, version } = f.row();
+	expect(opening).toMatch(uuid4);
+	expect(f.row()).toMatchObject({
+		probe,
+		phase: "ACTIVE",
+		pulse: "",
+		owner: "",
+		closing: "",
+		finished: 0,
+	});
+	expect(f.owner.qualify).not.toHaveBeenCalled();
+	pause.resume();
+	await start;
+	expect(f.owner.qualify.mock.calls).toEqual([
+		[{ opening, controller: version, probe }],
+	]);
+	expect(f.row().pulse).toBe(f.owner.pulse.mock.calls[0][0].id);
+	f.at(1000);
+	await f.control.alarm();
+	const pulse = f.owner.pulse.mock.calls[2][0].id;
+	expect(f.row()).toMatchObject({ pulse, stamp: probe + 1000, phase: "WAIT" });
+	const cold = f.reopen();
+	await cold.start();
+	f.at(2500);
+	f.owner.observe
+		.mockReturnValueOnce(confirmed("STOP_READY"))
+		.mockReturnValueOnce(confirmed("STOPPED"));
+	await cold.alarm();
+	const { owner, closing } = f.owner.stop.mock.results[0].value;
+	expect(f.row()).toEqual({
+		id: 1,
+		opening,
+		probe,
+		version,
+		started: probe,
+		pulse,
+		owner,
+		closing,
+		stamp: probe + 1000,
+		due: 0,
+		finished: probe + 2500,
+		phase: "STOPPED",
+	});
+	f.at(86400000);
+	expect(await f.reopen().inspect()).toEqual(stopped);
+	expect(await cold.stop()).toEqual(stopped);
+	expect(f.owner.qualify).toHaveBeenCalledTimes(1);
+	expect(f.owner.stop.mock.calls).toEqual([[]]);
+});
+it.each([
+	[1, "opening"],
+	[2, "pulse"],
+])(
+	"V6-F1: commit %i rereads durable %s and vetoes substitution",
+	async (n, key) => {
+		const f = fixture(),
+			pause = f.suspend("sync", n);
+		const start = f.control.start();
+		await pause.entered;
+		f.storage.sql.exec(
+			`UPDATE early_control SET ${key}=?`,
+			crypto.randomUUID(),
+		);
+		pause.resume();
+		expect(await start).toEqual(failed);
+		expect(f.owner.qualify).toHaveBeenCalledTimes(n - 1);
+		expect(f.owner.stop).toHaveBeenCalledTimes(1);
+		expect(f.row().phase).toBe("FAILED");
+	},
+);
+it.each([
+	["observation only", () => confirmed("STOPPED")],
+	["opening", (r) => ({ ...r, opening: crypto.randomUUID() })],
+	["owner version", (r, f) => ({ ...r, owner: f.env.VERSION.id })],
+	["pulse", (r) => ({ ...r, pulse: crypto.randomUUID() })],
+	["closing", (r) => ({ ...r, closing: r.opening })],
+	["extra", (r) => ({ ...r, at: 0 })],
+	["lost", () => Promise.reject(Error("LOST"))],
+])(
+	"V6-F1: invalid stop receipt (%s) cannot be recovered by observation",
+	async (_, mutate) => {
+		const f = await ready();
+		f.owner.stop.mockImplementation(() => mutate(f.receipt(), f));
+		await f.control.alarm();
+		await refused(f);
+		expect(f.owner.observe).toHaveBeenCalledTimes(1);
+	},
+);
+it.each(["stop", "observe", "sync", "getAlarm"])(
+	"V6-F1: STOP during terminal %s overrides provisional success",
+	async (name) => {
+		const f = await ready();
+		let pause;
+		if (name === "observe" || name === "stop") {
+			const entered = Promise.withResolvers(),
+				pending = Promise.withResolvers();
+			const hold = () => {
+				entered.resolve();
+				return pending.promise;
+			};
+			if (name === "observe")
+				f.owner.observe
+					.mockReset()
+					.mockReturnValueOnce(confirmed("STOP_READY"))
+					.mockImplementationOnce(hold);
+			else f.owner.stop.mockImplementationOnce(hold);
+			pause = {
+				entered: entered.promise,
+				resume: () =>
+					pending.resolve(name === "stop" ? f.receipt() : confirmed("STOPPED")),
+			};
+		} else pause = f.suspend(name, 3);
+		const wake = f.control.alarm();
+		await pause.entered;
+		expect(await f.control.inspect()).toEqual(failed);
+		expect(await f.control.stop()).toEqual(failed);
+		pause.resume();
+		await wake;
+		await refused(f);
+	},
+);
+it.each(["opening", "owner", "pulse", "closing"])(
+	"V6-F1: post-sync %s mismatch refuses otherwise valid closure",
+	async (field) => {
+		const f = await ready(),
+			pause = f.suspend("sync", 3);
+		const wake = f.control.alarm();
+		await pause.entered;
+		f.storage.sql.exec(
+			`UPDATE early_control SET ${field}=?`,
+			crypto.randomUUID(),
+		);
+		pause.resume();
+		await wake;
+		await refused(f);
+	},
+);
+it.each([999, 60000])(
+	"V6-F1: regression or expiry at terminal reread (%i ms) invalidates closure",
+	async (offset) => {
+		const f = await ready(),
+			pause = f.suspend("getAlarm", 3);
+		const wake = f.control.alarm();
+		await pause.entered;
+		f.at(offset);
+		pause.resume();
+		await wake;
+		await refused(f);
+	},
+);
+it.each([
+	"probe=probe+60000",
+	"started=probe-1",
+	"stamp=finished+1",
+	"stamp=started-1",
+	"finished=stamp+60000",
+	"finished=started+1800000,stamp=started+1799000",
+	"opening=''",
+	"owner=version",
+	"pulse=opening",
+	"closing=pulse",
+	"due=1",
+])("V6-F1: cold inspection rejects %s", async (change) => {
+	const f = await ready();
+	await f.control.alarm();
+	expect(await f.reopen().inspect()).toEqual(stopped);
+	f.storage.sql.exec(`UPDATE early_control SET ${change}`);
+	expect(await f.reopen().inspect()).toEqual(failed);
+});
+
+it("V6-F1: a concurrent veto survives even a lost FAILED write during provisional STOPPED", async () => {
+	const f = await ready(),
+		pause = f.suspend("sync", 3);
+	const wake = f.control.alarm();
+	await pause.entered;
+	const exec = f.storage.sql.exec;
+	f.storage.sql.exec = (query, ...args) => {
+		if (args[0] === "FAILED") {
+			f.storage.sql.exec = exec;
+			throw Error("LOST");
+		}
+		return exec(query, ...args);
+	};
+	expect(await f.control.stop()).toEqual(failed);
+	pause.resume();
+	await wake;
+	await refused(f);
+});
+it("V6-F1: 59999 ms after ACK is still live at the last reread", async () => {
+	const f = await ready(),
+		pause = f.suspend("sync", 2);
+	const wake = f.control.alarm();
+	await pause.entered;
+	f.at(59999);
+	pause.resume();
+	await wake;
+	expect(f.row()).toMatchObject({ finished: probe + 59999, stamp: probe });
+	expect(await f.reopen().inspect()).toEqual(stopped);
+});

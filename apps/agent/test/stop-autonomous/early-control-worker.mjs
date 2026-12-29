@@ -1,5 +1,11 @@
 import { boundedRelease, withinRelease } from "./control-limit.mjs";
 import { earlyAlarmCommit } from "./early-alarm.mjs";
+import {
+	exactFrame,
+	validClosure,
+	validToken,
+	validVersion,
+} from "./early-closure.mjs";
 import { pulseFrame, pulseWindow } from "./early-pulse.mjs";
 
 const last = Date.UTC(2027, 0, 2, 22);
@@ -18,12 +24,16 @@ function check(ok) {
 }
 function version(env) {
 	const id = env.VERSION?.id;
-	return typeof id === "string" &&
-		/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(
-			id,
-		)
-		? id
-		: "";
+	return validVersion(id) ? id : "";
+}
+function ticket(row) {
+	return { opening: row.opening, controller: row.version, probe: row.probe };
+}
+function same(actual, expected) {
+	return (
+		actual &&
+		Object.keys(expected).every((key) => actual[key] === expected[key])
+	);
 }
 function accepts(probe, at) {
 	return (
@@ -45,7 +55,7 @@ function confirmed(message, status) {
 	check(
 		message?.confirmed === true &&
 			message.status === status &&
-			Object.keys(message).length === 2,
+			exactFrame(message, ["status", "confirmed"], true),
 	);
 }
 
@@ -108,6 +118,8 @@ export function createQualificationControl(
 		#commit;
 		#confirming;
 		#ending = false;
+		#veto = false;
+		#sentStop = false;
 		#refuse;
 		constructor(ctx, env) {
 			super(ctx, env);
@@ -125,7 +137,9 @@ export function createQualificationControl(
 			};
 			this.#storage.sql.exec(`CREATE TABLE IF NOT EXISTS early_control (
     id INTEGER PRIMARY KEY CHECK(id=1), phase TEXT NOT NULL, started INTEGER NOT NULL,
-    stamp INTEGER NOT NULL, due INTEGER NOT NULL, version TEXT NOT NULL) STRICT`);
+    stamp INTEGER NOT NULL, due INTEGER NOT NULL, version TEXT NOT NULL,
+    probe INTEGER NOT NULL, opening TEXT NOT NULL, owner TEXT NOT NULL,
+    pulse TEXT NOT NULL, closing TEXT NOT NULL, finished INTEGER NOT NULL) STRICT`);
 		}
 		fetch() {
 			return deny();
@@ -135,41 +149,78 @@ export function createQualificationControl(
 				.exec("SELECT * FROM early_control WHERE id=1")
 				.toArray()[0];
 		}
-		#phase(phase, stamp, due) {
+		#phase(phase, due, fields = {}) {
+			const { stamp, pulse, owner = "", closing = "", finished = 0 } = fields;
 			check(
 				this.#storage.sql.exec(
-					"UPDATE early_control SET phase=?,stamp=?,due=? WHERE id=1",
+					`UPDATE early_control SET phase=?, due=?,stamp=coalesce(?,stamp),pulse=coalesce(?,pulse),owner=?,closing=?,finished=? WHERE id=1`,
 					phase,
-					stamp,
 					due,
+					stamp ?? null,
+					pulse ?? null,
+					owner,
+					closing,
+					finished,
 				).rowsWritten === 1,
 			);
 		}
 		#deadline(row) {
 			return Math.min(row.started + 1800000, row.stamp + 60000, last);
 		}
-		#live(row, at) {
+		#bound(row, at) {
 			return (
 				row.version !== "" &&
 				row.version === version(this.env) &&
-				accepts(this.env.PROBE_AT, row.started) &&
+				row.probe === this.env.PROBE_AT &&
+				accepts(row.probe, row.started) &&
+				validToken(row.opening) &&
+				row.opening !== row.version &&
+				Number.isSafeInteger(row.stamp) &&
 				row.stamp >= row.started &&
 				Number.isSafeInteger(at) &&
 				at >= row.stamp &&
 				at < this.#deadline(row)
 			);
 		}
+		#live(row, at) {
+			return (
+				this.#bound(row, at) &&
+				row.owner === "" &&
+				row.closing === "" &&
+				row.finished === 0 &&
+				(row.pulse === ""
+					? row.phase === "ACTIVE" && row.stamp === row.started
+					: validToken(row.pulse) &&
+						row.pulse !== row.version &&
+						row.pulse !== row.opening) &&
+				(row.phase === "ACTIVE"
+					? row.due === this.#deadline(row)
+					: row.phase === "WAIT" &&
+						row.due === Math.min(row.stamp + 1000, row.started + 1800000, last))
+			);
+		}
+		#settled(row) {
+			return (
+				row.phase === "STOPPED" &&
+				row.due === 0 &&
+				this.#bound(row, row.finished) &&
+				validClosure(
+					{
+						status: "STOPPED",
+						confirmed: true,
+						opening: row.opening,
+						owner: row.owner,
+						pulse: row.pulse,
+						closing: row.closing,
+					},
+					ticket(row),
+					row.pulse,
+				)
+			);
+		}
 		#check(row, at = now()) {
 			this.#life.signal.throwIfAborted();
-			const current = this.#read();
-			check(
-				current?.phase === row.phase &&
-					current.stamp === row.stamp &&
-					current.due === row.due &&
-					current.started === row.started &&
-					current.version === row.version &&
-					this.#live(current, at),
-			);
+			check(same(this.#read(), row) && this.#live(row, at));
 		}
 		// Only expose RUNNING after the input gate itself confirmed the turn.
 		async #confirm(transition, window) {
@@ -184,11 +235,13 @@ export function createQualificationControl(
 			const row = this.#read();
 			if (!row) return { status: "LOCKED", alive: false, stop: false };
 			if (
-				row.phase === "STOPPED" &&
+				!this.#veto &&
 				!this.#ending &&
-				row.version === version(this.env) &&
-				accepts(this.env.PROBE_AT, row.started) &&
-				(await boundedRelease(5000, () => this.#storage.getAlarm())) === null
+				this.#settled(row) &&
+				(await boundedRelease(5000, () => this.#storage.getAlarm())) === null &&
+				!this.#ending &&
+				same(this.#read(), row) &&
+				this.#settled(row)
 			)
 				return { status: "STOPPED", alive: false, stop: false };
 			if (
@@ -216,25 +269,31 @@ export function createQualificationControl(
 		}
 		async #run(first) {
 			if (this.#life.signal.aborted) return this.inspect();
-			let code = "ALARM_COMMIT";
+			let code = "ALARM_COMMIT",
+				turnAt;
 			try {
 				// Decide which turn owns the wake inside the same short fence that
 				// confirms its watchdog. A duplicate cannot consume a pending write.
 				const row = await this.#confirm(async ({ schedule, active }) => {
 					const previous = this.#read(),
 						at = now();
+					turnAt = at;
 					if (first) {
 						if (previous) return null;
 						code = "WATCH_LOST";
 						check(accepts(this.env.PROBE_AT, at) && version(this.env));
 						code = "ALARM_COMMIT";
+						const opening = crypto.randomUUID();
 						this.#storage.sql.exec(
-							"INSERT INTO early_control VALUES(1,'ACTIVE',?,?,?,?)",
+							"INSERT INTO early_control VALUES(1,'ACTIVE',?,?,?,?,?,?,'','','',0)",
 							at,
 							at,
 							Math.min(at + 60000, last),
 							version(this.env),
+							this.env.PROBE_AT,
+							opening,
 						);
+						check(this.#read()?.opening === opening);
 					} else {
 						if (!previous || closed(previous) || previous.phase === "STOPPING")
 							return null;
@@ -252,7 +311,14 @@ export function createQualificationControl(
 							return null;
 						}
 						check(previous.phase === "WAIT");
-						this.#phase("ACTIVE", previous.stamp, this.#deadline(previous));
+						this.#phase("ACTIVE", this.#deadline(previous));
+						check(
+							same(this.#read(), {
+								...previous,
+								phase: "ACTIVE",
+								due: this.#deadline(previous),
+							}),
+						);
 					}
 					const turn = this.#read();
 					check(turn?.phase === "ACTIVE" && turn.due === this.#deadline(turn));
@@ -263,27 +329,31 @@ export function createQualificationControl(
 				});
 				if (!row) return this.inspect();
 				code = "WATCH_LOST";
-				this.#check(row);
+				const beforeRPC = now();
+				this.#check(row, beforeRPC);
+				check(beforeRPC >= turnAt);
 				code = "STEP";
 				const owner = this.env.OWNER;
 				const report = await boundedRelease(
-					Math.min(5000, row.due - now()),
-					() => (first ? owner.qualify() : owner.observe()),
+					Math.min(5000, row.due - beforeRPC),
+					() => (first ? owner.qualify(ticket(row)) : owner.observe()),
 					this.#life.signal,
 				);
 				code = "WATCH_LOST";
-				this.#check(row);
+				const afterRPC = now();
+				this.#check(row, afterRPC);
+				check(afterRPC >= beforeRPC);
 				code = "STEP";
 				if (!first && report?.status === "STOP_READY") {
 					confirmed(report, "STOP_READY");
-					return this.#halt(true);
+					return this.#halt(true, undefined, afterRPC);
 				}
 				confirmed(report, "RUNNING");
 				const reject = (reason) => {
 					code = reason;
 					throw Error("UNCERTAIN");
 				};
-				const window = pulseWindow(now, row.stamp, row.due, reject);
+				const window = pulseWindow(now, afterRPC, row.due, reject);
 				const id = crypto.randomUUID();
 				code = "PULSE_EXPIRED";
 				await boundedRelease(
@@ -316,11 +386,11 @@ export function createQualificationControl(
 						code = "ALARM_COMMIT";
 						await this.#confirm(async ({ schedule, active }) => {
 							live();
-							this.#phase("WAIT", received, due);
+							this.#phase("WAIT", due, { stamp: received, pulse: id });
 							await schedule(due);
 							active();
 							this.#check(
-								{ ...row, phase: "WAIT", stamp: received, due },
+								{ ...row, phase: "WAIT", stamp: received, pulse: id, due },
 								window.read(),
 							);
 						}, window);
@@ -337,69 +407,107 @@ export function createQualificationControl(
 		stop() {
 			return this.#halt(false, "STOP");
 		}
-		#halt(scenario, code) {
+		#halt(scenario, code, turnAt) {
 			this.#life.abort();
-			return this.#close(scenario, code).catch(() => {
+			return this.#close(scenario, code, turnAt).catch(() => {
 				this.#refuse("UNCERTAIN");
-				return emergency(this.env);
+				return this.#sentStop ? failed() : emergency(this.env);
 			});
 		}
-		async #close(scenario, code) {
+		async #close(scenario, code, turnAt) {
 			const row = this.#read();
-			if (closed(row)) return this.inspect();
-			if (!scenario) this.#refuse(code);
-			if (row?.phase === "STOPPING") {
-				if (!scenario) this.#phase("FAILED", now(), 0);
+			if (closed(row) && !this.#ending) return this.inspect();
+			if (!scenario) {
+				this.#veto = true;
+				this.#refuse(code);
+			}
+			// A veto takes precedence even while the provisional STOPPED is syncing.
+			if (this.#ending || row?.phase === "STOPPING") {
+				this.#phase("FAILED", 0);
+				await boundedRelease(5000, () => this.#storage.sync());
 				return failed();
 			}
 			if (!row)
 				this.#storage.sql.exec(
-					"INSERT INTO early_control VALUES(1,'STOPPING',?,?,0,'')",
-					now(),
-					now(),
+					"INSERT INTO early_control VALUES(1,'STOPPING',0,0,0,'',0,'','','','',0)",
 				);
-			else this.#phase("STOPPING", now(), 0);
-			// Revoke first, including during an outstanding heartbeat. The private
-			// STOP effect does not queue behind a producer RPC or depend on its ACK.
-			let success = false;
+			else this.#phase("STOPPING", 0);
+			let result = failed(),
+				terminal = false;
 			try {
-				const stopped = boundedRelease(10000, () => this.env.OWNER.stop());
+				const pending = { ...row, phase: "STOPPING", due: 0 };
+				let previous = turnAt;
+				const guard = (expected) => {
+					const at = now();
+					check(
+						!this.#veto &&
+							at >= previous &&
+							this.#bound(row, at) &&
+							same(this.#read(), expected),
+					);
+					previous = at;
+					return at;
+				};
+				// Never make the owner's independent STOP wait on a local storage effect.
+				const stopped = boundedRelease(10000, async () => {
+					this.#sentStop = true;
+					const receipt = await this.env.OWNER.stop();
+					if (scenario) guard(pending);
+					return receipt;
+				});
 				const cleanup = async () => {
 					await this.#storage.deleteAlarm();
+					if (scenario) guard(pending);
 					await this.#storage.sync();
+					if (scenario) guard(pending);
 					check((await this.#storage.getAlarm()) === null);
+					if (scenario) guard(pending);
 				};
 				const [reply, cleared] = await Promise.allSettled([
 					stopped,
 					boundedRelease(10000, cleanup),
 				]);
-				check(reply.status === "fulfilled" && cleared.status === "fulfilled");
-				confirmed(reply.value, "STOPPED");
-				if (scenario && this.#read()?.phase === "STOPPING") {
-					confirmed(
-						await boundedRelease(5000, () => this.env.OWNER.observe()),
-						"STOPPED",
-					);
-					success =
-						this.#read()?.phase === "STOPPING" && this.#live(row, now());
-				}
-			} catch {}
-			if (scenario && !success) this.#refuse("STOP");
-			this.#ending = success;
-			this.#phase(success ? "STOPPED" : "FAILED", now(), 0);
-			let result;
-			try {
+				check(
+					scenario &&
+						reply.status === "fulfilled" &&
+						cleared.status === "fulfilled",
+				);
+				guard(pending);
+				check(validClosure(reply.value, ticket(row), row.pulse));
+				confirmed(
+					await boundedRelease(5000, () => this.env.OWNER.observe()),
+					"STOPPED",
+				);
+				const finished = guard(pending);
+				const { owner, closing } = reply.value;
+				const expected = {
+					...pending,
+					phase: "STOPPED",
+					owner,
+					closing,
+					finished,
+				};
+				this.#ending = true;
+				terminal = true;
+				this.#phase("STOPPED", 0, { owner, closing, finished });
 				await boundedRelease(5000, () => this.#storage.sync());
-				this.#ending = false;
-				result = await this.inspect();
-				if (success) check(result.status === "STOPPED");
+				guard(expected);
+				check(
+					(await boundedRelease(5000, () => this.#storage.getAlarm())) === null,
+				);
+				guard(expected);
+				check(this.#settled(expected));
+				result = { status: "STOPPED", alive: false, stop: false };
 			} catch {
-				if (success) {
-					this.#refuse("UNCERTAIN");
-					this.#phase("FAILED", now(), 0);
+				if (scenario && !this.#veto)
+					this.#refuse(terminal ? "UNCERTAIN" : "STOP");
+				this.#veto = true;
+				this.#phase("FAILED", 0);
+				try {
 					await boundedRelease(5000, () => this.#storage.sync());
-				}
-				return failed();
+				} catch {}
+			} finally {
+				this.#ending = false;
 			}
 			console.log(
 				JSON.stringify({ event: "EARLY_CONTROL", status: result.status }),

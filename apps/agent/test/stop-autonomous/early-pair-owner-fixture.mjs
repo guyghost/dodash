@@ -31,17 +31,20 @@ export class AutonomousOwner extends Base {
 	async requestStop() {
 		return await this.env.WATCH.supervisorStop();
 	}
-	async seedClosed() {
+	async seedClosed({ opening, pulse, closing }, controller) {
 		const { PROBE_AT: probe, VERSION, IMAGE } = this.env;
 		this.ctx.storage.sql.exec(
-			"INSERT INTO early_owner VALUES(1,?,?,?,?,?,'STOPPED',0,?,288,?)",
+			"INSERT INTO early_owner VALUES(1,?,?,?,?,?,'STOPPED',0,?,288,?,?,?,?)",
 			VERSION.id,
 			IMAGE,
 			probe,
 			probe,
 			probe + 1000,
-			crypto.randomUUID(),
+			pulse,
 			probe + 2000,
+			opening,
+			controller,
+			closing,
 		);
 		await this.ctx.storage.sync();
 	}

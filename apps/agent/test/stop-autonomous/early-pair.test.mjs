@@ -59,8 +59,14 @@ async function exercise(mode) {
 				expect(
 					(await stub.challenge(f.qualification, controlVersion)).status,
 				).toBe("BLOCKED");
-				if (mode !== "COLLISION") await stub.seedClosed();
-				await control.seedClosed();
+				const receipts = {
+					opening: crypto.randomUUID(),
+					pulse: crypto.randomUUID(),
+					closing: crypto.randomUUID(),
+				};
+				if (mode !== "COLLISION")
+					await stub.seedClosed(receipts, controlVersion);
+				await control.seedClosed(receipts, workerVersion);
 				if (mode !== "EMPTY")
 					await bucket.put(key("QUALIFIED"), f.qualification);
 				let at = startAt - 1800000;

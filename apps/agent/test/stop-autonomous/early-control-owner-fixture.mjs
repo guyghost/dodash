@@ -1,5 +1,8 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 
+import { validOpening } from "./early-closure.mjs";
+
+let ticket, owner, pulse;
 const ids = new Set();
 const uuid =
 	/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -9,7 +12,12 @@ let launches = 0,
 	stops = 0;
 const confirmed = (status) => ({ status, confirmed: true });
 export class EarlyService extends WorkerEntrypoint {
-	qualify() {
+	qualify(request) {
+		if (ticket || stops) throw Error("ONCE");
+		owner = crypto.randomUUID();
+		if (!validOpening(request, owner, Date.UTC(2026, 11, 29, 1, 2)))
+			throw Error("INVALID");
+		ticket = request;
 		launches++;
 		return confirmed("RUNNING");
 	}
@@ -23,7 +31,7 @@ export class EarlyService extends WorkerEntrypoint {
 	}
 	async pulse(message) {
 		const { type, id, nonce } = message;
-		if (stops || typeof id !== "string" || !uuid.test(id))
+		if (!ticket || stops || typeof id !== "string" || !uuid.test(id))
 			throw Error("INVALID");
 		const mode = this.env.MODE;
 		if (type === "PREPARE") {
@@ -49,6 +57,7 @@ export class EarlyService extends WorkerEntrypoint {
 			throw Error("INVALID");
 		pending = null;
 		confirms++;
+		pulse = id;
 		const ack = { type: "ACK", id, nonce };
 		if (mode === "ACK_ID") return { ...ack, id: crypto.randomUUID() };
 		if (mode === "ACK_NONCE") return { ...ack, nonce: crypto.randomUUID() };
@@ -62,7 +71,22 @@ export class EarlyService extends WorkerEntrypoint {
 		stops++;
 		if (this.env.MODE === "SLOW_STOP")
 			await new Promise((resolve) => setTimeout(resolve, 750));
-		return confirmed(this.env.MODE === "STOP_LOST" ? "FAILED" : "STOPPED");
+		if (this.env.MODE === "STOP_LOST") throw Error("LOST");
+		if (
+			stops !== 1 ||
+			!ticket ||
+			confirms !== this.env.COUNT ||
+			this.env.MODE === "NO_RECEIPT"
+		)
+			return confirmed("STOPPED");
+		const opening = ticket.opening;
+		return {
+			...confirmed("STOPPED"),
+			opening,
+			owner,
+			pulse: this.env.MODE === "BAD_PULSE" ? crypto.randomUUID() : pulse,
+			closing: crypto.randomUUID(),
+		};
 	}
 	stats() {
 		return { launches, pulses: ids.size, confirms, stops };

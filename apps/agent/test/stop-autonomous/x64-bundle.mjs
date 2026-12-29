@@ -118,6 +118,7 @@ export async function x64Bundle(mode) {
 				? [
 						"control-limit.mjs",
 						"early-alarm.mjs",
+						"early-closure.mjs",
 						"early-control-worker.mjs",
 						"early-pulse.mjs",
 						entry,

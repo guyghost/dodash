@@ -10,13 +10,19 @@ const {
 
 export { ControlService, ControlService as default };
 export class EarlyControl extends Control {
-	async seedClosed() {
+	async seedClosed({ opening, pulse, closing }, owner) {
 		const { PROBE_AT: probe, VERSION } = this.env;
 		this.ctx.storage.sql.exec(
-			"INSERT INTO early_control VALUES(1,'STOPPED',?,?,0,?)",
+			"INSERT INTO early_control VALUES(1,'STOPPED',?,?,0,?,?,?,?,?,?,?)",
 			probe,
-			probe + 3000,
+			probe + 1000,
 			VERSION.id,
+			probe,
+			opening,
+			owner,
+			pulse,
+			closing,
+			probe + 3000,
 		);
 		await this.ctx.storage.sync();
 	}

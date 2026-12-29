@@ -1,28 +1,13 @@
-// Only the private qualification channel. No timestamps cross the binding.
-const token = (value) =>
-	typeof value === "string" &&
-	/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
-		value,
-	);
+import { exactFrame, validToken } from "./early-closure.mjs";
 
+// Only the private qualification pulse. No timestamps cross this RPC.
 export function pulseFrame(message, type) {
 	const keys = type === "PREPARE" ? ["type", "id"] : ["type", "id", "nonce"];
-	if (
-		message?.type !== type ||
-		Object.getPrototypeOf(message) !== Object.prototype
-	)
-		return false;
-	// workerd attaches a disposer to RPC results, not to the sent payload.
-	const dispose =
-		(type === "CHALLENGE" || type === "ACK") &&
-		Object.getOwnPropertyDescriptor(message, Symbol.dispose);
-	const transport =
-		dispose && !dispose.enumerable && typeof dispose.value === "function";
 	return (
-		Reflect.ownKeys(message).length === keys.length + (transport ? 1 : 0) &&
-		keys.every((key) => Object.hasOwn(message, key)) &&
-		token(message.id) &&
-		(type === "PREPARE" || token(message.nonce))
+		exactFrame(message, keys, type === "CHALLENGE" || type === "ACK") &&
+		message.type === type &&
+		validToken(message.id) &&
+		(type === "PREPARE" || validToken(message.nonce))
 	);
 }
 

@@ -71,7 +71,7 @@ function pair(offset, lose = false) {
 		PROBE_AT: slot,
 		VERSION: { id: randomUUID() },
 		OWNER: {
-			qualify: () => owner.qualify(),
+			qualify: (ticket) => owner.qualify(ticket),
 			observe: () => owner.observe(),
 			stop: () => owner.stop(),
 			async pulse(request) {
