@@ -1,0 +1,86 @@
+{
+	"protocol": "P2.1z10c",
+	"dateUtc": "2026-12-29",
+	"environment": "LOCAL_WORKERD_INTERCEPTED",
+	"sourceCommit": "e1958b079ff3a87952c704959fefd41fffbdc9ba",
+	"authorization": "NOT_AUTHORIZED",
+	"remoteTrial": false,
+	"qualifiedAt": null,
+	"marketSlot": null,
+	"marketCalls": 0,
+	"realOrders": 0,
+	"tests": {
+		"named": {
+			"V6-R1": 55,
+			"V6-R2": 3
+		},
+		"focusedPassed": 230,
+		"focusedSkipped": 1,
+		"pythonPassed": 10
+	},
+	"scenarios": [
+		{
+			"case": "TRANSFER",
+			"steps": 1,
+			"revisionOneFrames": 6,
+			"simulatedStarts": 2,
+			"ownerRefusal": "STOP",
+			"terminal": "FAILED",
+			"remainingAlarms": 0
+		},
+		{
+			"case": "REFUSAL",
+			"steps": 0,
+			"revisionOneFrames": 1,
+			"simulatedStarts": 1,
+			"ownerRefusal": "STEP",
+			"terminal": "FAILED",
+			"remainingAlarms": 0
+		}
+	],
+	"dryRun": {
+		"image": "sha256:a2a156bb77548a31d6c016cca581602c14330a61deaf6a22718cc59d726ae10f",
+		"contextHash": "8bb3cd0a746059730f4387624d6d2a71967663a890ea7d954643d29b973bfc4f",
+		"copiesPerProfile": 2,
+		"modules": {
+			"x64-rest": {
+				"bytes": 742,
+				"codeHash": "325f9c0c2e4017716bf4c5329491b4da2aef46f28543064b941623972789d057",
+				"mapHash": null
+			},
+			"x64-control-rest": {
+				"bytes": 600,
+				"codeHash": "f46fe68fff7160813027ba0eb96305efe4dafbdfbb09b8e99bf0d1ed66da60b6",
+				"mapHash": null
+			},
+			"x64": {
+				"bytes": 990095,
+				"codeHash": "73182b5f813b56f2600f815b39540cfaa23b25c1fd0a65de86f88f54ba9e992a",
+				"mapHash": "5580c384677387e5b237ab3b79e51b6177321b62c3414a94a82af951c89594f3"
+			},
+			"x64-control": {
+				"bytes": 15216,
+				"codeHash": "a22a63cec09a6d2cf1b8d858880327f9630f424f30723f904fbd523a59f6f103",
+				"mapHash": "3c10f0a44e6c388c349723cdb12e315b6129fb0bf685371052338f50e558c8d4"
+			},
+			"early": {
+				"bytes": 1037371,
+				"codeHash": "3f877d071a56d7263cf26ff94a29abcfb7b4f9c11a31337bf43cadcb965bd286",
+				"mapHash": null
+			},
+			"early-control": {
+				"bytes": 33336,
+				"codeHash": "234474c2a4fc37c417e45fa292d6c51558ad6e5870a9ff2a0d008991424ef91c",
+				"mapHash": "9a8f8387bf4338493109051200f73346e01b1f20dc766fb3b6d7faf1123b7dea"
+			}
+		}
+	},
+	"readOnlyCloudflare": {
+		"ownerVersion": 2,
+		"controlVersion": 2,
+		"historicalVersion": 7,
+		"priorObjectsIdenticalById": 2,
+		"active": 0,
+		"starting": 0
+	}
+}

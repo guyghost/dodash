@@ -2,6 +2,8 @@
 
 **V6 non validée.** Le Cron a déclenché le contrôle privé, qui a arrêté l’essai avant le premier des 288 cycles. Les deux objets sont en échec, pas en `STOPPED`. Les deux Workers sont revenus en veille. Aucun démarrage du pilote, aucune lecture de marché et aucune seconde tentative. [Mesures techniques expurgées](evidence-paper-stop-autonomous-x64-2026-12-29.json).
 
+**Suite locale.** Le [correctif de synchronisation](paper-stop-autonomous-alarm-2026-12-29.md) franchit C1 sous workerd. Le résultat de cet essai Cloudflare reste un échec.
+
 ## Où l’essai s’est arrêté
 
 | UTC le 29 décembre | Constat |
