@@ -1,0 +1,124 @@
+{
+	"protocol": "P2.1z10e",
+	"dateUTC": "2026-12-29",
+	"source": "8eaade9dfa2e674b93041557a4b3ceeb87bea141",
+	"scope": "LOCAL_QUALIFICATION_ONLY",
+	"remoteAttempt": false,
+	"nativeQualification": false,
+	"pilotStarted": false,
+	"ownerClockOffsetMsByTrial": [
+		[0, 0],
+		[0, -1],
+		[0, 1],
+		[-10000, -10000],
+		[10000, 10000],
+		[-10, 25],
+		[10, -25]
+	],
+	"offsetColumns": ["initial", "fifthWhileBusy"],
+	"fifthExchangeAccepted": 7,
+	"strictLimitMs": 2000,
+	"afterWriteTimeout": "BOTH_FAILED",
+	"workerd": {
+		"engine": "INTERCEPTED",
+		"ownerBehindMs": 10000,
+		"firstTransferFrames": 6,
+		"afterTransfer": "DELIBERATE_STOP",
+		"ownerAheadMs": 10000,
+		"fifthNonceSubstitution": "PULSE_CHALLENGE",
+		"acknowledgedBeforeRefusal": 4,
+		"marketCalls": 0,
+		"alarmsAfterStop": 0,
+		"restoredNamespacesPerCase": 2,
+		"separateControllerSimulation": {
+			"owner": "STUB",
+			"preparations": 288,
+			"confirmations": 288,
+			"stops": 1
+		}
+	},
+	"closureOnlyNoLatency": {
+		"columns": ["ownerOffsetMs", "stoppedCheck"],
+		"results": [
+			[0, "PASS"],
+			[-1, "INVALID_JOURNAL"],
+			[1, "INVALID_JOURNAL"],
+			[-10, "INVALID_JOURNAL"],
+			[10, "INVALID_JOURNAL"]
+		],
+		"fullJournal": false
+	},
+	"checks": {
+		"modelsPassed": 1930,
+		"focusedPassed": 302,
+		"focusedSkipped": 1,
+		"focusedFiles": 26,
+		"namedSubsets": {
+			"V6-CF1": 15,
+			"V6-D1": 3,
+			"V6-E1": 64,
+			"V6-E2": 4,
+			"V6-R1": 55,
+			"V6-R2": 3
+		},
+		"pythonPassed": 10,
+		"typecheckTasksPassed": 20,
+		"existingCssWarnings": 2,
+		"root": {
+			"tasksPassed": 20,
+			"tasksCached": 11,
+			"vitestPassed": 5180,
+			"vitestSkipped": 29,
+			"agentPassed": 2632,
+			"backtestPassed": 319,
+			"firstRunFailure": "link-tls.test.mjs: ECONNRESET",
+			"isolatedTlsPassed": 7,
+			"tlsCodeChanged": false
+		}
+	},
+	"localBuild": {
+		"copiesPerProfile": 2,
+		"testReference": true,
+		"image": "sha256:a2a156bb77548a31d6c016cca581602c14330a61deaf6a22718cc59d726ae10f",
+		"contextHash": "8bb3cd0a746059730f4387624d6d2a71967663a890ea7d954643d29b973bfc4f",
+		"probeAt": 1798510680000,
+		"profiles": {
+			"x64-rest": {
+				"codeHash": "325f9c0c2e4017716bf4c5329491b4da2aef46f28543064b941623972789d057",
+				"mapHash": null,
+				"configHash": "e75b9b2b8ba6a24bb02b6055d4a05d4df8fa99558a1a01e822795eebc0170227",
+				"bytes": 742
+			},
+			"x64-control-rest": {
+				"codeHash": "f46fe68fff7160813027ba0eb96305efe4dafbdfbb09b8e99bf0d1ed66da60b6",
+				"mapHash": null,
+				"configHash": "85afc47f641fd160cafcd049ce517169daef25e05489661656eb6897504f896f",
+				"bytes": 600
+			},
+			"x64": {
+				"codeHash": "df98c77453c54bd7bc6d5607e1a89ae9b69dabf8106946860fee3838c18e9298",
+				"mapHash": "4635bbea0a7d00b0baab7a240cba85492e75c6cf791b729767733ff17c24f4e3",
+				"configHash": "7265013416879c9108c5ef9f202b913444aa9548b71ab78810c35c4420cf55b9",
+				"bytes": 994107
+			},
+			"x64-control": {
+				"codeHash": "c8ea6fe0dcf519dee474cf9704098158f67855e892524f589e220c364514f0c1",
+				"mapHash": "4e2478bffc1d57542b153ff59a6431ebe7161c1926e2271c35ca4768a131d49a",
+				"configHash": "3263b0242a084bb088effcc17e4fc7b9399b7f242d58f47e3992fd1286dabc76",
+				"bytes": 18088
+			},
+			"early": {
+				"codeHash": "dc1c236c4aef54b26bbb5528a6b32d9b7f83a5b2db2b26e77f32b8e23f79b019",
+				"mapHash": null,
+				"configHash": "2f3c5774ab0ec6eabe72c0b57197b2d3922fb823561e33ff4bd13810a8d4b4e8",
+				"bytes": 1041358
+			},
+			"early-control": {
+				"codeHash": "f0efe5963e50b90713942231382434dfcd97b3fcf58666380d9b2c1ff6a50a91",
+				"mapHash": "c3b890a6c0c2d8b02212537f460276c95c8623e72384a8176f7eed6e824327af",
+				"configHash": "c8f61db47b39e2ae30161ad0cb380483c8d887984018aa6d2ba2fec239bb8c23",
+				"bytes": 36190
+			}
+		}
+	}
+}

@@ -2,6 +2,8 @@
 
 **V6-D2 en échec avant la première publication.** Le moteur a démarré et répondu une fois. La cinquième pulsation a été refusée (`PULSE_ACK`). Le journal démontre une grille synthétique vérifiée, mais **0 cycle terminé sur 288, 0 décision et 0 vente**. Les deux Workers sont revenus en veille, sans alarme ni instance active. Le pilote n’est pas lancé. [Mesures techniques expurgées](evidence-paper-stop-autonomous-x64-isolation-2026-12-29.json).
 
+**Suite locale.** Le [nouvel échange de qualification](paper-stop-autonomous-pulse-2026-12-29.md) passe avec les décalages simulés et conserve le délai strict. Aucun nouvel essai distant.
+
 ## Chronologie UTC et dernier état prouvé
 
 | Heure | Observation |
