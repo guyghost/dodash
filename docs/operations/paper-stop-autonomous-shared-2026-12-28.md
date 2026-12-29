@@ -44,6 +44,8 @@ La [qualification précédente](paper-stop-autonomous-qualification-2026-12-27.m
 
 28 décembre 2026 UTC · P2.1z7b · code `5c18f97` · [Amendement](../../models/paper-stop-autonomous-shared.md#amendement-2026-12-28--p21z7b-réveil-anticipé) · [Mesures expurgées](evidence-paper-stop-autonomous-shared-early-2026-12-28.json)
 
+**Complément du 29 décembre à 23:03 UTC.** La [comparaison distante](paper-stop-autonomous-standby-2026-12-29.md) a retrouvé le Cron `14 19 28 12 *` sur le propriétaire en veille v7, sans gestionnaire planifié dans le module. La programmation n’a pas été modifiée pendant cette inspection.
+
 **V4 : `RECORDED`, huit lectures sur huit, sans 429 ni renvoi.** La version privée v6 a été vérifiée à 18:47:44,726, plus de 26 minutes avant l’unique Cron `14 19 28 12 *`. Même image, même namespace, nouveau propriétaire. Le réveil à 19:14 UTC ne déplace ni la clôture D = 19:15 ni les lectures à S = 19:16. `scheduledTime` à 19:14:45,000 puis `TICK` du propriétaire à 19:14:45,533. Réservation unique des 92 unités. Envoi à partir de S, dernière réponse à S + 215 ms, confirmation du superviseur à S + 234 ms.
 
 | Actif | Carnet : délai | Âge du carnet à réception | Bougies : départ après S | Bougies : délai |

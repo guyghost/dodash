@@ -2,6 +2,8 @@
 
 **V6-G2 : `MATCH`.** Le moteur natif a terminé 288 cycles synthétiques en 15 min 50,775 s sur l’horloge du contrôle. Deux lectures du journal confirment 1 152 décisions et six ventes simulées. Les deux objets sont `STOPPED`. Les deux Workers privés de qualification sont revenus en veille v6. **Le pilote de marché n’est pas lancé** : aucune lecture du marché, aucun ordre, aucune date réservée. [Mesures expurgées](evidence-paper-stop-autonomous-x64-receipts-2026-12-29.json) · [Modèle](../../models/paper-stop-autonomous-early.md) · [Revue](../../models/paper-stop-autonomous-early.review.md).
 
+**Complément à 23:03 UTC.** La [comparaison distante des déclencheurs](paper-stop-autonomous-standby-2026-12-29.md) confirme que la programmation `45 13 29 12 *` est restée sur le contrôle v6, sans gestionnaire planifié dans le module de veille. Le propriétaire du banc n’a pas de Cron. Ne pas interpréter le repli comme une suppression de programmation.
+
 ## V6-G2 — observations du 29 décembre, UTC
 
 | Heure | Observation |
