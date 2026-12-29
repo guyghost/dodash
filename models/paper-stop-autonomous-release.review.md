@@ -40,3 +40,10 @@ Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation 
 ## Revue de l’amendement proposé du 2026-12-29 — P2.1z10g
 
 Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine. L’exception [V6-G](paper-stop-autonomous-early.review.md) est limitée au banc privé existant en veille v4. L’accord sur les tentatives précédentes est épuisé. Vérifier la parité des deux versions de repli, les identités des quatre objets, le digest et l’absence de concurrence avant publication. Contrôle, puis propriétaire au retour en veille. Déploiement d’exploitation, accord de créneau et retrait des instances restent distincts.
+
+## Revue de l’amendement proposé du 2026-12-29 — P2.1z10h
+
+Verdict : **APPROUVÉ POUR IMPLÉMENTATION LOCALE** sous réserve de validation humaine. [H3](paper-stop-autonomous-release.md) requiert un accord explicite sur la création du seul compartiment privé vide.
+
+- **Effet borné.** La création réserve un nom dans le compte et les contrôles peuvent entraîner des opérations facturables. Ni lecture du contenu d’un compartiment tiers, ni écriture de message pour tester, ni changement de politique pour rendre le résultat conforme. Vérifier les domaines et le contenu du compartiment créé. En présence d’un homonyme ou d’un résultat ambigu, arrêter et rendre compte.
+- **Limites.** La confidentialité publique ne démontre pas la séparation des accès internes. Avant V7, il faudra établir les permissions du contrôle, l’indépendance du STOP et le repli des liaisons [OWNER](../apps/agent/test/stop-autonomous/early-control/cloudflare.config.ts) et [WATCH](../apps/agent/test/stop-autonomous/early/cloudflare.config.ts). Aucun déclencheur ou Worker provisoire ne découle de cet accord. Le profil de recherche et les services historiques restent en place.
