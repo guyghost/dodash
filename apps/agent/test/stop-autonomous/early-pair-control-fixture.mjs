@@ -37,7 +37,7 @@ export class EarlySupervisor extends Supervisor {
 	}
 	async confirmations() {
 		return this.ctx.storage.sql
-			.exec("SELECT count(*) AS n FROM early_alert")
+			.exec("SELECT count(*) AS n FROM early_alert WHERE confirmed IS NOT NULL")
 			.one().n;
 	}
 }

@@ -1,10 +1,13 @@
 // Private operational owner. This class has no qualification or simulation RPC.
+import { inspectPaperStopAutonomous } from "@dodash/models";
 import { signedJournalFence } from "./control.mjs";
-import { boundedRelease } from "./control-limit.mjs";
+import { boundedRelease, withinRelease } from "./control-limit.mjs";
 import { createEarlyAuthority } from "./early-authority.mjs";
+import { exactFrame, validToken } from "./early-closure.mjs";
 import { earlyContainer } from "./early-container.mjs";
 import { earlyEgress } from "./early-egress.mjs";
 import { createEarlyJournal } from "./early-journal.mjs";
+import { pulseWindow } from "./early-pulse.mjs";
 import { createEarlySession } from "./early-session.mjs";
 import { readTip } from "./journal-proof.mjs";
 import { journalSql } from "./journal-sql.mjs";
@@ -59,7 +62,8 @@ export function earlyPilotOwner(
 		#attaching;
 		#busy = false;
 		#calls = 0;
-		#pulse = false;
+		#pulse;
+		#life = new AbortController();
 		constructor(ctx, env) {
 			super(ctx, env);
 			this.#ports = ports(ctx, env, () => this.#guard());
@@ -70,7 +74,9 @@ export function earlyPilotOwner(
  id INTEGER PRIMARY KEY CHECK(id=1), phase TEXT NOT NULL, stamp INTEGER NOT NULL,
  worker TEXT NOT NULL, control TEXT NOT NULL, image TEXT NOT NULL, audit BLOB NOT NULL, proof TEXT NOT NULL) STRICT`);
 			this.#db.sql.exec(
-				"CREATE TABLE IF NOT EXISTS early_pulse(id TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT",
+				`CREATE TABLE IF NOT EXISTS early_pulse(
+ pulse TEXT PRIMARY KEY, at INTEGER NOT NULL, id TEXT UNIQUE, receipt TEXT UNIQUE,
+ CHECK ((id IS NULL) = (receipt IS NULL))) STRICT`,
 			);
 		}
 		fetch() {
@@ -105,22 +111,22 @@ export function earlyPilotOwner(
 				image: this.env.IMAGE,
 			};
 		}
-		#pinned(r, control) {
+		#pinned(r, control, at = this.#clock()) {
 			const { workerVersion, image } = this.#identity(control);
 			check(
 				r.worker === workerVersion &&
 					r.control === control &&
 					r.image === image &&
-					Number.isSafeInteger(now()) &&
-					now() >= r.stamp,
+					Number.isSafeInteger(at) &&
+					at >= r.stamp,
 			);
 		}
-		#live(control, phase = "RUNNING") {
+		#live(control, phase = "RUNNING", at = this.#clock()) {
 			this.#fence.active();
 			const r = this.#read();
-			this.#pinned(r, control);
+			this.#pinned(r, control, at);
 			check(
-				r.phase === phase && (phase !== "RUNNING" || now() < r.stamp + 60000),
+				r.phase === phase && (phase !== "RUNNING" || at < r.stamp + 60000),
 				"WATCH_LOST",
 			);
 			return r;
@@ -223,7 +229,7 @@ export function earlyPilotOwner(
 				binding?.event?.type === "ARM" &&
 					binding.event.manifest.owner === owner,
 			);
-			const { storage, alert, market, waitUntil, box } = this.#ports;
+			const { storage, market, waitUntil, box } = this.#ports;
 			const request = market({
 				binding,
 				storage,
@@ -235,9 +241,9 @@ export function earlyPilotOwner(
 				storage,
 				binding,
 				records,
-				now,
+				now: () => this.#clock(),
 				waitUntil,
-				alert,
+				alert: (message, signal) => this.#alert(message, signal),
 				request,
 				openEngines: box.openEngines,
 				stopped: box.stopped,
@@ -301,6 +307,9 @@ export function earlyPilotOwner(
 		async #attach(control, fired = false) {
 			this.#live(control);
 			if (!this.#attaching && !this.#session) {
+				// Never reconstruct an exchange after an eviction, even on an alarm.
+				const pending = this.#pending();
+				check(!pending || pending.pulse === this.#pulse?.pulse);
 				this.#calls = 0;
 				this.#attaching = this.#restore(control, fired).finally(() => {
 					this.#attaching = null;
@@ -337,35 +346,174 @@ export function earlyPilotOwner(
 				return result("FAILED");
 			}
 		}
+		#pending() {
+			return this.#db.sql
+				.exec("SELECT pulse FROM early_pulse WHERE receipt IS NULL LIMIT 1")
+				.toArray()[0];
+		}
+		#unused(token) {
+			check(
+				validToken(token) &&
+					!this.#db.sql
+						.exec(
+							"SELECT 1 FROM early_pulse WHERE pulse=? OR id=? OR receipt=? LIMIT 1",
+							token,
+							token,
+							token,
+						)
+						.toArray().length,
+			);
+		}
+		#clock() {
+			return this.#pulse && !this.#life.signal.aborted
+				? this.#pulse.window.read()
+				: now();
+		}
+		#active(turn) {
+			const at = this.#clock();
+			check(
+				this.#pulse === turn &&
+					!this.#life.signal.aborted &&
+					withinRelease(turn.signal) &&
+					performance.now() < turn.expires,
+			);
+			const row = this.#live(turn.control, "RUNNING", at);
+			check(row.stamp === turn.stamp);
+			return at;
+		}
+		#verified(turn) {
+			const { head, confirmed } = this.#session.projection();
+			const at = this.#active(turn);
+			check(
+				confirmed &&
+					head.owner &&
+					!this.#box.stopped() &&
+					["WAITING", "HEALTHY"].includes(
+						inspectPaperStopAutonomous(head.state, at),
+					),
+			);
+			return at;
+		}
+		async #alert({ id, status, at }, signal) {
+			const turn = this.#pulse;
+			check(
+				turn?.watching && !turn.id && ["WAITING", "HEALTHY"].includes(status),
+			);
+			this.#unused(id);
+			turn.id = id;
+			signal.throwIfAborted();
+			check(at <= this.#active(turn));
+			const { pulse } = turn;
+			const reply = await this.#ports.alert(
+				Object.freeze({ pulse, id, status }),
+			);
+			const ackAt = this.#active(turn);
+			signal.throwIfAborted();
+			check(
+				exactFrame(reply, ["pulse", "id", "receipt"], true) &&
+					reply.pulse === pulse &&
+					reply.id === id,
+			);
+			const { receipt } = reply;
+			check(receipt !== id);
+			this.#unused(receipt);
+			turn.receipt = receipt;
+			// Only this local observation is passed to the unchanged shared watch.
+			return { id, ackAt };
+		}
+		#checkLink(turn, id = null, receipt = null) {
+			const [row] = this.#db.sql
+				.exec("SELECT at,id,receipt FROM early_pulse WHERE pulse=?", turn.pulse)
+				.toArray();
+			check(row?.at === turn.at && row.id === id && row.receipt === receipt);
+		}
+		async #exchange(turn, signal) {
+			turn.signal = signal;
+			const { pulse, at, control } = turn;
+			this.#active(turn);
+			this.#db.sql.exec(
+				"INSERT INTO early_pulse(pulse,at) VALUES(?,?)",
+				pulse,
+				at,
+			);
+			await this.#db.sync();
+			this.#active(turn);
+			this.#checkLink(turn);
+			await this.#attach(control);
+			this.#verified(turn);
+			turn.watching = true;
+			const status = await this.#session.pulse();
+			turn.watching = false;
+			const { id, receipt } = turn;
+			check(receipt && ["WAITING", "HEALTHY"].includes(status));
+			const stamp = this.#verified(turn);
+			this.#db.transactionSync(() => {
+				check(
+					this.#db.sql.exec(
+						"UPDATE early_pulse SET id=?,receipt=? WHERE pulse=? AND at=? AND receipt IS NULL",
+						id,
+						receipt,
+						pulse,
+						at,
+					).rowsWritten > 0,
+				);
+				check(
+					this.#db.sql.exec(
+						"UPDATE early_pilot SET stamp=? WHERE id=1 AND phase='RUNNING' AND stamp=?",
+						stamp,
+						turn.stamp,
+					).rowsWritten === 1,
+				);
+			});
+			turn.stamp = stamp;
+			await this.#db.sync();
+			this.#checkLink(turn, id, receipt);
+			this.#verified(turn);
+			return { pulse, id, receipt };
+		}
 		async pulse(message, control) {
 			if (this.#pulse) return this.#halt("WATCH_LOST");
-			this.#pulse = true;
+			const origin = performance.now();
 			try {
-				const r = this.#live(control);
-				const { id, at } = message;
-				check(
-					uuid(id) &&
-						Object.keys(message).length === 2 &&
-						Number.isSafeInteger(at) &&
-						at >= r.stamp &&
-						at <= now() &&
-						now() - at < 2000,
+				const at = now();
+				const { stamp } = this.#live(control, "RUNNING", at);
+				check(exactFrame(message, ["pulse"]) && !this.#pending());
+				const { pulse } = message;
+				this.#unused(pulse);
+				// Freeze the old pilot, watch and lease limits before any suspension or renewal.
+				const { head } =
+					this.#session?.projection() ?? readTip(journalSql(this.#db));
+				const until = Math.min(
+					at + 2000,
+					stamp + 60000,
+					head.state.watchUntil,
+					head.state.leaseUntil,
 				);
-				this.#db.sql.exec("INSERT INTO early_pulse VALUES(?,?)", id, at);
-				await this.#db.sync();
-				await this.#attach(control);
-				check(["WAITING", "HEALTHY"].includes(await this.#session.pulse()));
-				this.#live(control);
-				this.#db.sql.exec("UPDATE early_pilot SET stamp=? WHERE id=1", now());
-				await this.#db.sync();
-				this.#live(control);
-				const ackAt = now();
-				check(ackAt >= at && ackAt - at < 2000);
-				return { id, ackAt };
+				const limit = until - at;
+				const window = pulseWindow(now, at, until, () => {
+					throw Error("WATCH_LOST");
+				});
+				const turn = {
+					pulse,
+					at,
+					control,
+					stamp,
+					window,
+					expires: origin + limit,
+				};
+				this.#pulse = turn;
+				const ack = await boundedRelease(
+					window.limit,
+					(signal) => this.#exchange(turn, signal),
+					this.#life.signal,
+				);
+				check(!this.#life.signal.aborted && performance.now() < turn.expires);
+				window.read();
+				return ack;
 			} catch {
 				return this.#halt("WATCH_LOST");
 			} finally {
-				this.#pulse = false;
+				this.#pulse = undefined;
 			}
 		}
 		async alarm() {
@@ -427,6 +575,7 @@ export function earlyPilotOwner(
 			return this.#halt("STOP");
 		}
 		#halt(code) {
+			this.#life.abort();
 			this.#closing ??= this.#shutdown(code).catch(() => result("FAILED"));
 			return this.#closing;
 		}

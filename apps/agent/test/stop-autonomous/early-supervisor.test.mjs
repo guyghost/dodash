@@ -68,14 +68,9 @@ function fixture() {
 		arm: vi.fn(() => result("RUNNING")),
 		pilotStop: vi.fn(() => result("STOPPED")),
 		pilotObserve: vi.fn(() => result("RUNNING")),
-		pilotPulse: vi.fn(async ({ id }) => {
-			const ack = await service.alert({
-				id: crypto.randomUUID(),
-				status: "HEALTHY",
-				at,
-			});
-			return { id, ackAt: ack.ackAt };
-		}),
+		pilotPulse: vi.fn(({ pulse }) =>
+			service.alert({ pulse, id: crypto.randomUUID(), status: "HEALTHY" }),
+		),
 	};
 	const ns = (get) => ({ idFromName: (name) => name, get });
 	const qual = {
@@ -254,33 +249,163 @@ it.each([
 		expect(await f.alarm()).toBeNull();
 	},
 );
-it.each(["ABSENT", "FOREIGN", "REPLAY", "LATE", "FUTURE", "EXTRA"])(
-	"V5: %s ACK cannot renew the watch",
-	async (mode) => {
+it.each([
+	"ABSENT",
+	"FOREIGN",
+	"REPLAY",
+	"LATE",
+	"CLOCK_BACK",
+	"EXTRA",
+	"CROSS",
+	"OLD",
+	"INVALID_STATUS",
+	"SAME",
+	"RECEIPT",
+	"ACK_EXTRA",
+	"LOST",
+	"REPEATED_RECEIPT",
+	"REENTRANT",
+])("H1: %s alert or ACK cannot renew the watch", async (mode) => {
+	const f = fixture();
+	await f.ready();
+	const repeated = crypto.randomUUID();
+	let prior;
+	f.owner.pilotPulse.mockImplementation(async ({ pulse }) => {
+		const id =
+			mode === "REPLAY"
+				? repeated
+				: mode === "SAME"
+					? pulse
+					: crypto.randomUUID();
+		if (mode === "ABSENT") return { pulse, id, receipt: crypto.randomUUID() };
+		const message = {
+			pulse: mode === "CROSS" ? crypto.randomUUID() : pulse,
+			id,
+			status: mode === "INVALID_STATUS" ? "STOPPED" : "WAITING",
+			...(mode === "EXTRA" ? { count: 1 } : {}),
+			...(mode === "OLD" ? { at: f.now() } : {}),
+		};
+		if (mode === "REENTRANT")
+			return (
+				await Promise.all([f.service.alert(message), f.service.alert(message)])
+			)[0];
+		const ack = await f.service.alert(message);
+		if (mode === "LOST") throw Error("LOST");
+		if (mode === "LATE") f.set(f.now() + 2000);
+		if (mode === "CLOCK_BACK") f.set(f.now() - 1);
+		if (mode === "FOREIGN") return { ...ack, id: crypto.randomUUID() };
+		if (mode === "RECEIPT") return { ...ack, receipt: crypto.randomUUID() };
+		if (mode === "ACK_EXTRA") return { ...ack, ackAt: f.now() };
+		if (mode === "REPEATED_RECEIPT" && prior)
+			return { ...ack, receipt: prior.receipt };
+		prior = ack;
+		return ack;
+	});
+	await f.wake();
+	if (["REPLAY", "REPEATED_RECEIPT"].includes(mode)) {
+		expect((await f.service.supervisorInspect()).status).toBe("RUNNING");
+		f.reopen();
+	}
+	await f.wake();
+	expect(await f.service.supervisorInspect()).toEqual(failure);
+	expect(f.owner.pilotStop).toHaveBeenCalledTimes(1);
+	expect(await f.alarm()).toBeNull();
+});
+it.each([1999, 2000])(
+	"H1: supervisor includes durable alarm installation in %i ms",
+	async (age) => {
 		const f = fixture();
 		await f.ready();
-		const repeated = crypto.randomUUID();
-		f.owner.pilotPulse.mockImplementation(async ({ id, at }) => {
-			if (mode !== "ABSENT")
-				await f.service.alert({
-					id: repeated,
-					status: "WAITING",
-					at,
-					...(mode === "EXTRA" ? { count: 1 } : {}),
-				});
-			if (mode === "LATE") f.set(at + 2000);
-			return {
-				id: mode === "FOREIGN" ? crypto.randomUUID() : id,
-				ackAt: mode === "FUTURE" ? at + 1 : at,
-			};
-		});
-		await f.wake();
-		await f.wake();
-		expect(await f.service.supervisorInspect()).toEqual(failure);
-		expect(f.owner.pilotStop).toHaveBeenCalledTimes(1);
-		expect(await f.alarm()).toBeNull();
+		const send = f.now() + 10000;
+		const sync = f.storage.sync.bind(f.storage);
+		let injected = false;
+		f.storage.sync = async () => {
+			await sync();
+			if (!injected && (await f.alarm()) === send + 10000) {
+				injected = true;
+				f.set(send + age);
+			}
+		};
+		await f.wake(send);
+		expect(injected).toBe(true);
+		expect((await f.service.supervisorInspect()).status).toBe(
+			age === 1999 ? "RUNNING" : "FAILED",
+		);
+		expect(await f.alarm()).toBe(age === 1999 ? send + 10000 : null);
+		expect(f.owner.pilotStop).toHaveBeenCalledTimes(age === 1999 ? 0 : 1);
 	},
 );
+it.each([
+	"alert",
+	"ack",
+	"mutated alert",
+	"mutated ack",
+	"old deadline",
+	"reopen",
+	"stop",
+])("H1: supervisor vetoes %s at the persistence boundary", async (fault) => {
+	const f = fixture();
+	await f.ready();
+	const start = f.now();
+	let triggered = false;
+	const sync = f.storage.sync.bind(f.storage);
+	f.storage.sync = async () => {
+		await sync();
+		if (triggered) return;
+		const [link] = f.storage.sql
+			.exec("SELECT confirmed FROM early_alert")
+			.toArray();
+		if (!link || fault.endsWith("ack") !== (link.confirmed !== null)) return;
+		triggered = true;
+		if (fault.startsWith("mutated"))
+			f.storage.sql.exec(
+				"UPDATE early_alert SET receipt=?",
+				crypto.randomUUID(),
+			);
+		else if (fault === "old deadline") f.set(start + 60000);
+		else if (fault === "reopen") await f.reopen().inspect();
+		else if (fault === "stop") await f.service.supervisorStop();
+		else throw Error("LOST");
+	};
+	await f.wake(start + (fault === "old deadline" ? 59000 : 10000));
+	expect(triggered).toBe(true);
+	f.reopen();
+	expect(await f.service.supervisorInspect()).toEqual(failure);
+	expect(f.owner.pilotStop).toHaveBeenCalledTimes(1);
+	expect(await f.alarm()).toBeNull();
+});
+it("H1: delayed alarm installation after STOP is erased, never a successful renewal", async () => {
+	const f = fixture();
+	await f.ready();
+	const entered = Promise.withResolvers(),
+		release = Promise.withResolvers(),
+		done = Promise.withResolvers();
+	const target = f.now() + 20000;
+	const set = f.storage.setAlarm.bind(f.storage);
+	f.storage.setAlarm = async (at) => {
+		if (at === target) {
+			entered.resolve();
+			await release.promise;
+		}
+		await set(at);
+	};
+	const clear = f.storage.deleteAlarm.bind(f.storage);
+	let deletes = 0;
+	f.storage.deleteAlarm = async () => {
+		await clear();
+		if (++deletes === 2) done.resolve();
+	};
+	const wake = f.wake();
+	try {
+		await entered.promise;
+		expect(await f.service.supervisorStop()).toEqual(failure);
+	} finally {
+		release.resolve();
+	}
+	await Promise.all([done.promise, wake]);
+	expect(await f.alarm()).toBeNull();
+	expect(await f.service.supervisorInspect()).toEqual(failure);
+});
 it("V5: independent STOP interrupts an in-flight pulse and its late reply cannot mint a new alarm", async () => {
 	const f = fixture();
 	await f.ready();
@@ -291,10 +416,14 @@ it("V5: independent STOP interrupts an in-flight pulse and its late reply cannot
 		return pending.promise;
 	});
 	const turn = f.wake();
-	const { id, at } = await started.promise;
+	const { pulse } = await started.promise;
 	expect(await f.service.supervisorStop()).toEqual(failure);
 	expect(f.owner.pilotStop).toHaveBeenCalledTimes(1);
-	pending.resolve({ id, ackAt: at });
+	pending.resolve({
+		pulse,
+		id: crypto.randomUUID(),
+		receipt: crypto.randomUUID(),
+	});
 	await turn;
 	await f.wake();
 	expect(await f.alarm()).toBeNull();
@@ -327,19 +456,20 @@ it("V5: missing alarm detected on inspection revokes the pilot even after reopen
 it("V5: a pinned packet alone never reports RUNNING; STOP arriving during the first ACK prevents another wake", async () => {
 	const f = fixture();
 	await f.ready();
-	let seen;
-	f.owner.pilotPulse.mockImplementationOnce(async ({ id, at }) => {
-		seen = await f.service.supervisorInspect();
-		const { ackAt } = await f.service.alert({
+	const seen = [];
+	f.owner.pilotPulse.mockImplementationOnce(async ({ pulse }) => {
+		seen.push((await f.service.supervisorInspect()).status);
+		const reply = await f.service.alert({
+			pulse,
 			id: crypto.randomUUID(),
-			at,
 			status: "HEALTHY",
 		});
+		seen.push((await f.service.supervisorInspect()).status);
 		f.put("STOP");
-		return { id, ackAt };
+		return reply;
 	});
 	await f.wake();
-	expect(seen.status).toBe("PENDING");
+	expect(seen).toEqual(["PENDING", "PENDING"]);
 	expect(f.owner.pilotStop).toHaveBeenCalledTimes(1);
 	expect(await f.alarm()).toBeNull();
 });

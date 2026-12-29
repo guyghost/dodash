@@ -163,7 +163,18 @@ async function exercise(mode) {
 					});
 					return;
 				}
-				if (mode === "STOP") {
+				if (mode === "SKEW") {
+					// Offset only the supervisor after signed admission. Each interval
+					// exceeds its 10s alarm, including when the offset decreases.
+					let count = 1;
+					for (const skew of [0, 1, -1, 10, -10]) {
+						at += 11000;
+						await pilot.tick(at, false);
+						expect((await supervisor.tick(at + skew)).status).toBe("RUNNING");
+						expect(await supervisor.confirmations()).toBe(++count);
+					}
+				}
+				if (mode === "STOP" || mode === "SKEW") {
 					await bucket.put(key("STOP"), "veto");
 					expect(await step(at + 10000)).toBe("FAILED");
 					expect(box.summary().marketCalls).toBe(0);
@@ -207,6 +218,11 @@ async function exercise(mode) {
 		else await rm(path, { recursive: true, force: true });
 	}
 }
+it(
+	"H1: signed workerd round trips with independent clocks at 0, ±1 and ±10 ms then STOP",
+	() => exercise("SKEW"),
+	60000,
+);
 it.each(["EMPTY", "COLLISION", "REPLACED", "STOP", "RATE_LIMIT", "C1"])(
 	"V5: private workerd pair, signed handoff, R2 and causal watch: %s",
 	exercise,

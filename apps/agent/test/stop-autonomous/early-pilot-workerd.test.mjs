@@ -24,7 +24,7 @@ export class Bench extends DurableObject {
  this.make();
  }
  make(){const env=this.env;
- const Pilot=earlyPilotOwner(Delegate,{pins:env.SETUP.pins,now:()=>this.time,ports:(ctx,env,guard)=>({...defaultPilotPorts(ctx,env,guard),alert:async({id})=>({id,ackAt:this.time}),waitUntil:async at=>{this.time=at;}})});
+ const Pilot=earlyPilotOwner(Delegate,{pins:env.SETUP.pins,now:()=>this.time,ports:(ctx,env,guard)=>({...defaultPilotPorts(ctx,env,guard),alert:async({pulse,id,status})=>{if(!["HEALTHY","WAITING"].includes(status))throw Error("INVALID");return {pulse,id,receipt:crypto.randomUUID()};},waitUntil:async at=>{this.time=at;}})});
  this.pilot=new Pilot({storage:this.storage,id:this.ctx.id,container:this.container},env);
  }
  observe(){if(this.ctx.id.toString()!==this.env.OWNER.idFromName('P2.1z10-v1-qualification').toString())throw Error('INVALID');return {status:'STOPPED',confirmed:true};}
@@ -36,7 +36,9 @@ export class Bench extends DurableObject {
  if(armed.status!=='RUNNING')return armed;
  for(let i=0;i<10;i++){
  const at=await this.storage.getAlarm();if(at===null)break;
- while(this.time+20000<at){this.time+=20000;const id=crypto.randomUUID();const ack=await this.pilot.pulse({id,at:this.time},control);if(ack.id!==id)return {status:'NO_ACK'};}
+ while(this.time+20000<at){this.time+=20000;const pulse=crypto.randomUUID();const ack=await this.pilot.pulse({pulse},control);if(ack.pulse!==pulse)return {status:'NO_ACK'};
+ const row=this.storage.sql.exec('SELECT at,id,receipt FROM early_pulse WHERE pulse=?',pulse).one();
+ if(row.at!==this.time||row.id!==ack.id||row.receipt!==ack.receipt||new Set([ack.pulse,ack.id,ack.receipt]).size!==3||Object.keys(ack).length!==3)return {status:'MISMATCH'};}
  this.time=at;
  if(i===1)this.make();
  await this.storage.deleteAlarm();await this.pilot.alarm();

@@ -1,8 +1,11 @@
 // The operational trigger is a wakeup, never an authorization. No packet or
 // caller gets to select an identity, clock, window, storage key or RPC method.
 import { boundedRelease } from "./control-limit.mjs";
+import { earlyAlarmCommit } from "./early-alarm.mjs";
+import { exactFrame, validToken } from "./early-closure.mjs";
 import { earlyControl } from "./early-control-worker.mjs";
 import { createEarlyMailbox } from "./early-mailbox.mjs";
+import { pulseWindow } from "./early-pulse.mjs";
 
 const singleton = "P2.1z10a-supervisor";
 const qualification = "P2.1z10-v1-control";
@@ -88,16 +91,23 @@ export function earlySupervisor(DO, Worker, now, clockStorage = (s) => s) {
 	class EarlySupervisor extends DO {
 		#db;
 		#pulse;
+		#turning = false;
+		#commit;
+		#installing;
+		#life = new AbortController();
 		#closing;
 		constructor(ctx, env) {
 			super(ctx, env);
 			this.#db = clockStorage(ctx.storage);
+			this.#commit = earlyAlarmCommit(ctx, this.#db, this.#life.signal);
 			this.#db.sql.exec(`CREATE TABLE IF NOT EXISTS early_supervisor(
     id INTEGER PRIMARY KEY CHECK(id=1), phase TEXT NOT NULL, start INTEGER NOT NULL,
     stamp INTEGER NOT NULL, due INTEGER NOT NULL, worker TEXT NOT NULL, control TEXT NOT NULL,
     qualified TEXT NOT NULL, challenge TEXT NOT NULL, packet TEXT NOT NULL) STRICT`);
 			this.#db.sql.exec(
-				"CREATE TABLE IF NOT EXISTS early_alert(id TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT",
+				`CREATE TABLE IF NOT EXISTS early_alert(
+ id TEXT PRIMARY KEY, at INTEGER NOT NULL, pulse TEXT NOT NULL UNIQUE,
+ receipt TEXT NOT NULL UNIQUE, confirmed INTEGER) STRICT`,
 			);
 		}
 		fetch() {
@@ -137,16 +147,33 @@ export function earlySupervisor(DO, Worker, now, clockStorage = (s) => s) {
 		}
 		#guard() {
 			const r = this.#read(),
-				at = now();
+				at = this.#pulse ? this.#pulse.window.read() : now();
 			check(r?.phase === "ACTIVE" && this.#live(r, at) && at < r.due);
 			return r;
 		}
+		async #install(change, window) {
+			const pending = this.#commit(change, window);
+			this.#installing = pending;
+			try {
+				await pending;
+			} finally {
+				if (this.#installing === pending) this.#installing = null;
+			}
+		}
 		async #schedule(due) {
-			await this.#db.setAlarm(due);
-			await this.#db.sync();
-			check((await this.#db.getAlarm()) === due);
+			await this.#install(async ({ schedule }) => {
+				// A concurrent wake may already have moved the durable deadline.
+				if (this.#read().due === due) await schedule(due);
+			});
 		}
 		async inspect() {
+			// A duplicate trigger may arrive between the phase write and setAlarm.
+			// Join just the local commit, never the RPC that can call back into us.
+			try {
+				while (this.#installing) await this.#installing;
+			} catch {
+				return this.stop();
+			}
 			const before = this.#read();
 			const alarm = await this.#db.getAlarm(),
 				r = this.#read();
@@ -158,7 +185,10 @@ export function earlySupervisor(DO, Worker, now, clockStorage = (s) => s) {
 			)
 				return inactive("COMPLETE");
 			if (r.phase === "WAIT" || r.phase === "ACTIVE") {
-				if (!this.#live(r, now()) || (r.phase === "ACTIVE" && now() >= r.due))
+				if (
+					!this.#live(r, now()) ||
+					(r.phase === "ACTIVE" && (!this.#turning || now() >= r.due))
+				)
 					return this.stop();
 				if (alarm !== r.due) {
 					// A concurrent alarm delivery can advance the row across getAlarm().
@@ -168,8 +198,12 @@ export function earlySupervisor(DO, Worker, now, clockStorage = (s) => s) {
 				}
 				const running =
 					r.packet &&
-					this.#db.sql.exec("SELECT 1 FROM early_alert LIMIT 1").toArray()
-						.length === 1;
+					!this.#pulse &&
+					this.#db.sql
+						.exec(
+							"SELECT 1 FROM early_alert WHERE confirmed IS NOT NULL LIMIT 1",
+						)
+						.toArray().length === 1;
 				return {
 					status: running ? "RUNNING" : "PENDING",
 					alive: true,
@@ -195,9 +229,10 @@ export function earlySupervisor(DO, Worker, now, clockStorage = (s) => s) {
 		}
 		async alarm() {
 			try {
+				while (this.#installing) await this.#installing;
 				const r = this.#read();
 				if (!r || !["ACTIVE", "WAIT"].includes(r.phase)) return;
-				check(this.#live(r, now()));
+				check(this.#live(r, now()) && (r.phase !== "ACTIVE" || this.#turning));
 				if (now() < r.due) {
 					const alarm = await this.#db.getAlarm(),
 						current = this.#read();
@@ -218,14 +253,17 @@ export function earlySupervisor(DO, Worker, now, clockStorage = (s) => s) {
 			}
 		}
 		async #turn() {
+			this.#turning = true;
 			try {
 				await this.#schedule(this.#guard().due);
 				const row = this.#guard();
-				const complete = await boundedRelease(row.due - now(), () =>
-					this.#poll(row),
+				const complete = await boundedRelease(
+					row.due - now(),
+					() => this.#poll(row),
+					this.#life.signal,
 				);
 				const current = this.#guard(),
-					at = now();
+					at = this.#pulse ? this.#pulse.window.read() : now();
 				if (complete) {
 					await this.#db.deleteAlarm();
 					await this.#db.sync();
@@ -238,12 +276,21 @@ export function earlySupervisor(DO, Worker, now, clockStorage = (s) => s) {
 						at + 10000,
 						current.start + (current.packet ? lease : 0),
 					);
-					this.#update("phase='WAIT',stamp=?,due=?", at, due);
-					await this.#schedule(due);
+					const window = this.#pulse?.window;
+					await this.#install(async ({ schedule }) => {
+						this.#guard();
+						this.#update("phase='WAIT',stamp=?,due=?", at, due);
+						await schedule(due);
+					}, window);
+					window?.read();
+					check(this.#read().phase === "WAIT");
+					this.#pulse = null;
 				}
 				return await this.inspect();
 			} catch {
 				return this.stop();
+			} finally {
+				this.#turning = false;
 			}
 		}
 		async #pin(field, seal) {
@@ -322,68 +369,117 @@ export function earlySupervisor(DO, Worker, now, clockStorage = (s) => s) {
 				confirmed(report, "RUNNING");
 			}
 			check(!(await mail.stopped()));
-			this.#guard();
-			const message = { id: crypto.randomUUID(), at: now() };
-			const pulse = { at: message.at, ack: null };
-			this.#pulse = pulse;
-			try {
-				const ack = await boundedRelease(2000, () =>
-					owner.pilotPulse(message, control),
-				);
-				this.#guard();
-				const received = now();
-				check(
-					this.#pulse === pulse &&
-						pulse.ack !== null &&
-						pulse.ack >= pulse.at &&
-						ack?.id === message.id &&
-						Object.keys(ack).length === 2 &&
-						time(ack.ackAt) &&
-						ack.ackAt >= pulse.ack &&
-						ack.ackAt <= received &&
-						received - message.at < 2000,
-				);
-			} finally {
-				this.#pulse = null;
-			}
-			check(!(await mail.stopped()));
+			const current = this.#guard();
+			const window = pulseWindow(
+				now,
+				current.stamp,
+				Math.min(current.due, current.stamp + 60000, start + lease),
+				() => {
+					throw Error("WATCH_LOST");
+				},
+			);
+			check(!this.#pulse);
+			const pulse = crypto.randomUUID();
+			const pending = { pulse, window, id: null, receipt: null };
+			this.#pulse = pending;
+			await boundedRelease(
+				window.limit,
+				async () => {
+					const ack = await owner.pilotPulse({ pulse }, control);
+					this.#guard();
+					check(
+						this.#pulse === pending &&
+							pending.receipt !== null &&
+							exactFrame(ack, ["pulse", "id", "receipt"], true) &&
+							ack.pulse === pulse &&
+							ack.id === pending.id &&
+							ack.receipt === pending.receipt,
+					);
+					check(!(await mail.stopped()));
+					this.#guard();
+					const confirmedAt = window.read();
+					check(
+						this.#db.sql.exec(
+							"UPDATE early_alert SET confirmed=? WHERE pulse=? AND id=? AND receipt=? AND confirmed IS NULL",
+							confirmedAt,
+							pulse,
+							pending.id,
+							pending.receipt,
+						).rowsWritten === 1,
+					);
+					await this.#db.sync();
+					this.#guard();
+					this.#checkLink(pending, pending.receipt, confirmedAt);
+				},
+				this.#life.signal,
+			);
 			return false;
 		}
-		// The pilot's watch must make a separate, causal round trip to this object.
-		// A pulse reply alone cannot mint its own ACK. Never log the projection.
+		#checkLink(turn, receipt, confirmed) {
+			const [row] = this.#db.sql
+				.exec(
+					"SELECT id,at,receipt,confirmed FROM early_alert WHERE pulse=?",
+					turn.pulse,
+				)
+				.toArray();
+			check(
+				row?.id === turn.id &&
+					row.at === turn.at &&
+					row.receipt === receipt &&
+					row.confirmed === confirmed,
+			);
+		}
+		// A receipt exists only after the independent alert has been synchronized.
+		// Neither the projection nor a timestamp crosses the RPC boundary.
 		async alert(message) {
 			try {
-				const pulse = this.#pulse,
-					at = now();
+				const pending = this.#pulse;
 				this.#guard();
 				check(
-					pulse &&
-						pulse.ack === null &&
-						uuid(message?.id) &&
-						Object.keys(message).length === 3 &&
-						["HEALTHY", "WAITING"].includes(message.status) &&
-						time(message.at) &&
-						message.at >= pulse.at &&
-						message.at <= at &&
-						at - pulse.at < 2000,
+					pending &&
+						pending.id === null &&
+						exactFrame(message, ["pulse", "id", "status"]) &&
+						message.pulse === pending.pulse &&
+						validToken(message.id) &&
+						["HEALTHY", "WAITING"].includes(message.status),
 				);
-				pulse.ack = -1;
+				const { pulse, id } = message;
+				const receipt = crypto.randomUUID();
+				check(new Set([pulse, id, receipt]).size === 3);
+				pending.id = id;
+				// Reject reuse across roles as well as within a column.
+				const tokens = [pulse, id, receipt];
+				check(
+					!this.#db.sql
+						.exec(
+							`SELECT 1 FROM early_alert WHERE pulse IN (?,?,?)
+ OR id IN (?,?,?) OR receipt IN (?,?,?) LIMIT 1`,
+							...tokens,
+							...tokens,
+							...tokens,
+						)
+						.toArray().length,
+				);
+				pending.at = pending.window.read();
 				this.#db.sql.exec(
-					"INSERT INTO early_alert VALUES(?,?)",
-					message.id,
-					message.at,
+					"INSERT INTO early_alert(id,at,pulse,receipt) VALUES(?,?,?,?)",
+					id,
+					pending.at,
+					pulse,
+					receipt,
 				);
 				await this.#db.sync();
 				this.#guard();
-				const ackAt = now();
-				check(this.#pulse === pulse && ackAt >= at && ackAt - pulse.at < 2000);
-				pulse.ack = ackAt;
-				return { id: message.id, ackAt };
+				check(this.#pulse === pending);
+				this.#checkLink(pending, receipt, null);
+				pending.receipt = receipt;
+				return { pulse, id, receipt };
 			} catch {
 				return this.stop();
 			}
 		}
 		stop() {
+			this.#life.abort();
 			this.#closing ??= this.#halt().catch(() => emergency(this.env));
 			return this.#closing;
 		}
