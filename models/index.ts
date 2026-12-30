@@ -850,6 +850,7 @@ export * from "./paper-stop-autonomous-early.js";
 export * from "./paper-stop-autonomous-early.machine.js";
 export * from "./paper-stop-autonomous-handoff.js";
 export * from "./paper-stop-autonomous-handoff.machine.js";
+export * from "./paper-stop-autonomous-verifier.js";
 export * from "./paper-stop-autonomous-link.js";
 export * from "./paper-stop-autonomous-link.machine.js";
 export * from "./paper-stop-autonomous-replay.js";

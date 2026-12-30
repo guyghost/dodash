@@ -25,7 +25,7 @@ function setup(b, early) {
 		const source = await readFile(path, "utf8");
 		return {
 			contents: source.replace(
-				/^export \* from "\.\/paper-stop-autonomous-(?:qualification|link|shared|signed|early|handoff|network(?:-budget)?)(?:\.machine)?\.js";$/gm,
+				/^export \* from "\.\/paper-stop-autonomous-(?:qualification|link|shared|signed|early|handoff|verifier|network(?:-budget)?)(?:\.machine)?\.js";$/gm,
 				(line) => (early && line.endsWith('-early.js";') ? line : ""),
 			),
 		};
@@ -123,7 +123,9 @@ async function generate(destination, early) {
 				(i) => !isBuiltin(i.path) && i.path !== `./${pool}.mjs`,
 			) ||
 			Object.keys(out.inputs).some((path) =>
-				/(?:early|autonomous)-handoff|fixture|\.test\.|oracle\.json/.test(path),
+				/(?:early|autonomous)-(?:handoff|verifier)|fixture|\.test\.|oracle\.json/.test(
+					path,
+				),
 			)
 		)
 			throw Error("INVALID_IMAGE");

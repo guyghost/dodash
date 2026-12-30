@@ -91,7 +91,7 @@ async function buildOwner(entry, fixture) {
 	for (const path of paths)
 		assert.doesNotMatch(
 			path,
-			/(?:early|autonomous)-handoff|admission-fixture|signed-journal\.mjs|\.test\.|server\.mjs|oracle\.json|worker_threads|day-engine|early-journal-disabled|early-linux/,
+			/(?:early|autonomous)-(?:handoff|verifier)|admission-fixture|signed-journal\.mjs|\.test\.|server\.mjs|oracle\.json|worker_threads|day-engine|early-journal-disabled|early-linux/,
 		);
 	const code = outputFiles[0].text;
 	if (entry === "x64.mjs") {
