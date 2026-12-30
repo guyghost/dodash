@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { autonomousPolicy, STOP_DAY } from "@dodash/models";
 import { digest } from "../../scripts/paper-stop-autonomous-proof.mjs";
+import { verifierProfiles } from "./early-verifier-profiles.mjs";
 import { qualifyLinux } from "./linux.mjs";
 import { rehearseWorker } from "./workerd.mjs";
 
@@ -42,12 +43,20 @@ export async function compileAutonomousProfile(
 	probeAt,
 	earlyTrust,
 ) {
-	const control = [
-		"early-control",
-		"early-control-rest",
-		"x64-control",
-		"x64-control-rest",
-	].includes(mode);
+	const verifier = verifierProfiles.some((profile) => profile.mode === mode);
+	if (
+		(typeof mode === "string" && mode.startsWith("verify-") && !verifier) ||
+		(verifier && [reference, probeAt, earlyTrust].some((v) => v !== undefined))
+	)
+		throw Error("INVALID_PROFILE");
+	const control =
+		verifier ||
+		[
+			"early-control",
+			"early-control-rest",
+			"x64-control",
+			"x64-control-rest",
+		].includes(mode);
 	const application =
 		mode === "x64" || mode === "x64-rest" ? "dodash-paper-early-x64" : name;
 	const modules = join(cwd, "node_modules");
