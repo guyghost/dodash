@@ -252,14 +252,25 @@ it("V2: generic handler errors, lost replies and cancellation never cause retrie
 });
 
 it("V2: shutdown also closes a socket stuck before its TLS handshake", async () => {
-	const link = await listenLink(server, async () => body);
+	const handler = vi.fn(async () => body);
+	const link = await listenLink(server, handler);
 	const socket = connect(link.port, host);
 	try {
 		await once(socket, "connect");
-		await Promise.all([once(socket, "close"), link.close()]);
+		// Destroying a pre-handshake socket can send FIN or RST. events.once
+		// rejects on error before close, so wait for the actual close in both cases.
+		const closed = new Promise((resolve, reject) => {
+			socket.once("close", resolve);
+			socket.once("error", (error) => {
+				if (error.code !== "ECONNRESET") reject(error);
+			});
+		});
+		await Promise.all([closed, link.close()]);
+		expect(socket.destroyed).toBe(true);
 		await expect(postLink(client, link.port, body)).rejects.toThrow(
 			"UNCERTAIN",
 		);
+		expect(handler).not.toHaveBeenCalled();
 	} finally {
 		socket.destroy();
 		await link.close();
