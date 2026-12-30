@@ -34,8 +34,8 @@ overrides:
   # Audit du 2026-12-02 (pnpm audit --audit-level=high), transitifs sans changement de majeure :
   # GHSA-ghv9-86vm-4v8m — cross-spawn < 7.1.0 (agents>@modelcontextprotocol/*).
   "cross-spawn@>=7 <8": ^7.1.0
-  # GHSA-37g9-w4hg-h9qr — ws < 8.23.0 (miniflare / ethers).
-  "ws@>=8 <9": ^8.23.0
+  # GHSA-rx28-c24h-x234 / GHSA-w7p6-25gg-jppr — ws < 8.23.2 (miniflare / ethers).
+  "ws@>=8 <9": ^8.23.2
 allowBuilds:
   core-js-pure: false
   esbuild: true
