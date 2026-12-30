@@ -2,7 +2,7 @@
 
 **Le pilote reste en veille.** Le compartiment R2 dédié est créé, vide et sans accès public constaté. Le correctif de supervision est local. Il n’y a pas encore d’émetteurs opérationnels configurés, de Worker de contrôle d’exploitation déployé, de qualification V7 ni de créneau réservé. La [qualification native](paper-stop-autonomous-x64-receipts-2026-12-29.md) reste celle du banc synthétique distinct.
 
-**30 décembre, 11:02 UTC.** [Retrait des deux anciens Cron confirmé](paper-stop-autonomous-cron-2026-12-30.md) ; les quatre listes sont vides.
+**30 décembre, 11:02 UTC.** [Retrait des deux anciens Cron confirmé](paper-stop-autonomous-cron-2026-12-30.md) ; les quatre listes sont vides. [Organisation proposée des douze rôles sur Cloudflare](paper-stop-autonomous-issuers-2026-12-30.md), sans création de clés ni attribution de droits.
 
 ## À fournir avant la compilation d’exploitation
 
