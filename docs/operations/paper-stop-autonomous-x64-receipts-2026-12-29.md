@@ -4,6 +4,8 @@
 
 **Complément à 23:03 UTC.** La [comparaison distante des déclencheurs](paper-stop-autonomous-standby-2026-12-29.md) confirme que la programmation `45 13 29 12 *` est restée sur le contrôle v6, sans gestionnaire planifié dans le module de veille. Le propriétaire du banc n’a pas de Cron. Ne pas interpréter le repli comme une suppression de programmation.
 
+**30 décembre.** [Cron retiré du contrôle v6](paper-stop-autonomous-cron-2026-12-30.md) sans redéploiement.
+
 ## V6-G2 — observations du 29 décembre, UTC
 
 | Heure | Observation |

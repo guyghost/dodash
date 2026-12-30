@@ -2,6 +2,8 @@
 
 **Le pilote reste en veille.** Le compartiment R2 dédié est créé, vide et sans accès public constaté. Le correctif de supervision est local. Il n’y a pas encore d’émetteurs opérationnels configurés, de Worker de contrôle d’exploitation déployé, de qualification V7 ni de créneau réservé. La [qualification native](paper-stop-autonomous-x64-receipts-2026-12-29.md) reste celle du banc synthétique distinct.
 
+**30 décembre, 11:02 UTC.** [Retrait des deux anciens Cron confirmé](paper-stop-autonomous-cron-2026-12-30.md) ; les quatre listes sont vides.
+
 ## À fournir avant la compilation d’exploitation
 
 1. Désigner les détenteurs des douze rôles. Chaque émetteur conserve sa clé privée hors de l’application et remet uniquement son identifiant et sa clé **publique** Ed25519 par un canal authentifié. Confirmer indépendamment l’association de chaque rôle à son détenteur et à sa clé. Ne pas générer les douze signatures dans le pilote, réutiliser les identités de test ou déposer les clés dans la boîte R2.

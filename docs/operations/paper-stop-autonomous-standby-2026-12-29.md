@@ -2,6 +2,8 @@
 
 **29 décembre 2026, 23:03 UTC — I3 `VERIFIED`.** Un seul Worker privé inerte `dodash-paper-autonomous-control`, v1 exclusive, deux namespaces SQLite vides. Un seul aller-retour Cron, sans changement de déploiement ni de version. Autorisation [I1–I2](../../models/paper-stop-autonomous-early.md) et [I3](../../models/paper-stop-autonomous-release.md) consommée. **Pas de lancement paper connecté au marché**, de message de contrôle, de changement des services historiques ou de retrait d’instance. L’accord ne couvre pas V7.
 
+**Suite du 30 décembre à 11:02 UTC.** [Les deux programmations historiques ont été retirées](paper-stop-autonomous-cron-2026-12-30.md) sur accord distinct. Les relevés ci-dessous décrivent le 29 décembre.
+
 ## État distant et deux déclencheurs historiques
 
 À 22:54 UTC : 45 Workers, six applications, 21 namespaces, propriétaire historique v7 inchangé, contrôle absent. À 22:55 UTC, session Wrangler expirée. Après reconnexion par le titulaire, concordance du compte actif Wrangler et `cf` constatée à 22:56 UTC puis revérifiée avant création, avant modification des déclencheurs et après clôture. Aucune copie de jeton entre CLI. Une session valide ne vaut pas autorisation de signature.

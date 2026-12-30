@@ -8,6 +8,8 @@
 
 **Mise à jour à 23:03 UTC.** [Contrôle inerte privé v1 déployé, sans Cron après vérification](paper-stop-autonomous-standby-2026-12-29.md). Il n’est pas relié au pilote. Deux anciens Cron persistent sur le propriétaire historique v7 et le contrôle du banc x64 v6, sans gestionnaire planifié dans ces modules de veille. Aucune modification de ces versions ou programmations. V7 reste bloquée.
 
+**30 décembre à 11:02 UTC.** [Deux retraits Cron confirmés](paper-stop-autonomous-cron-2026-12-30.md), quatre listes vides. Versions et instances paper inchangées. Ni retrait d’instance ni lancement.
+
 ## État observé
 
 - 14 Workers `dodash-paper-*`, trois applications de calcul paper sur six et 21 namespaces sur le compte. Dernier déploiement exclusif pour chacun des six Workers examinés. Les listes d’instances des trois applications paper ne présentent aucun calcul actif ou en démarrage. Ceci ne mesure pas l’activité des sessions `TradingAgent`.
