@@ -61,3 +61,17 @@ statique. Le hook `pre-push` exécute le gate complet identique au job CI.
     secret suivi est détecté.
 11. Le scan de secrets est déterministe, ne lit que les fichiers suivis et
     refuse une erreur d'outil au lieu de la traiter comme un scan vide.
+
+## Publication locale autour du gate
+
+Le hook `commit-msg` refuse un titre non conventionnel. Sur push et PR, la CI
+contrôle chaque nouveau titre et refuse tout commit à plusieurs parents.
+Chaque push sur `main` conserve son contrôle des commits ; le job `verify` peut être annulé par un push plus récent.
+
+`land:main` attend et prend le verrou commun aux worktrees puis, sur branche propre,
+récupère `main`, refuse les merges locaux et rebase. Un conflit annule le rebase.
+Titres et linéarité valides → `verify:push` → `verify:formal` si Lake disponible
+(sinon avertissement) → contrôle du SHA et de la propreté → fin en simulation
+ou push fast-forward de la seule branche `main`. Seul un rejet avec avancée
+distante confirmée relance la séquence complète (trois essais au total).
+Tout autre échec arrête la publication. La sortie libère le verrou acquis.

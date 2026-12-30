@@ -65,3 +65,11 @@ calcul Prolog complet alors que son assertion porte sur un rejet préalable. La
 correction approuvée construit un cache structurel minimal et conserve la même
 assertion métier ; la durée doit être mesurée avant/après et rester largement
 sous le timeout par défaut.
+
+## Revue de la publication locale
+
+Contrôler les parents avant rebase évite de masquer un merge. Figer la base
+récupérée évite qu’un fetch concurrent change la plage testée. Une nouvelle
+base invalide tous les résultats précédents. Aucun échec de test ne se rejoue.
+Sur PR, comparer base et tête réelles exclut le merge synthétique de GitHub.
+Le contrôle de plage ne s’applique pas au déclenchement manuel.

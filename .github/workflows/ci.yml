@@ -20,15 +20,39 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 env:
   CI: "true"
 
 jobs:
+  commits:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Check commit titles and linear history
+        env:
+          BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.after || github.event.pull_request.head.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            git merge-base --is-ancestor "$BASE" "$HEAD_SHA"
+          fi
+          node scripts/check-commit-msg.mjs --range "$BASE" "$HEAD_SHA"
+
   verify:
     runs-on: ubuntu-latest
+    concurrency:
+      group: ci-verify-${{ github.event_name == 'push' && github.ref || github.run_id }}
+      cancel-in-progress: true
     steps:
       - name: Validate immutable release SHA input
         if: github.event_name == 'workflow_dispatch'

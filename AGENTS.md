@@ -13,3 +13,7 @@ Les LLM vivent uniquement dans des AI Workers dédiés. Un LLM peut proposer, ex
 
 Si le comportement ne peut pas être modélisé, il n’est pas prêt à être implémenté.
 
+Le hook `commit-msg` exige un titre Conventional Commits, par exemple `fix(agent): corriger le calcul`.
+Seule la forme `revert: sujet` est admise pour une annulation.
+Utiliser `pnpm land:main` depuis une branche propre et linéaire.
+La [simulation](docs/landing.md) peut rebaser la branche locale.
