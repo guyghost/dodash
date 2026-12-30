@@ -1,6 +1,6 @@
 # Pilote C — qui vérifie et qui signe sur Cloudflare ?
 
-**Proposition du 30 décembre 2026, non déployée.** Neuf services de vérification privés et trois responsables humains distincts. Aucune identité opérationnelle enregistrée ici. Pas de nouvelle ressource, clé, attribution de droits ou autorisation de démarrage. Les [quatre Workers en veille](paper-stop-autonomous-cron-2026-12-30.md) ne sont pas des signataires.
+**30 décembre 2026 — les [neuf diagnostics privés](paper-stop-autonomous-services-2026-12-30.md) sont déployés, pas les signataires.** Aucun appelant, accès aux justificatifs réels, droit de signature ou accord de démarrage. L’organisation ci-dessous reste proposée : ni les trois responsables humains ni les identités opérationnelles des services ne sont établis. Les [quatre Workers en veille](paper-stop-autonomous-cron-2026-12-30.md) ne sont pas des signataires.
 
 ## Décision à prendre en premier
 
